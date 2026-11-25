@@ -1,0 +1,23 @@
+{
+  "name": "sprout-family-server",
+  "version": "1.0.0",
+  "description": "Family learning app backend",
+  "main": "index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "seed": "node src/seed.js",
+    "test": "node tools/smoke-test.mjs",
+    "import:content": "node tools/import-content.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "multer": "^2.5.0"
+  },
+  "type": "module"
+}

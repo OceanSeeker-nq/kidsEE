@@ -1,0 +1,622 @@
+{
+  "videos": [
+    {
+      "slug": "sunny-garden",
+      "title": "小芽的花园",
+      "title_en": "Sprout Garden",
+      "type": "video",
+      "level": 3,
+      "role": "core",
+      "category": "自然",
+      "description": "跟着小芽认识花园里的颜色、声音和小生命。",
+      "cover": "covers/sunny-garden.png",
+      "language": "zh",
+      "episodes": [
+        {
+          "slug": "sunny-garden-1",
+          "title": "第1集 种子醒来了",
+          "episode_no": 1,
+          "duration_sec": 24,
+          "media": "videos/sunny-garden-1.mp4"
+        },
+        {
+          "slug": "sunny-garden-2",
+          "title": "第2集 雨后的彩虹",
+          "episode_no": 2,
+          "duration_sec": 24,
+          "media": "videos/sunny-garden-2.mp4"
+        }
+      ]
+    },
+    {
+      "slug": "little-blue-bird",
+      "title": "蓝鸟学飞",
+      "title_en": "Little Blue Bird",
+      "type": "video",
+      "level": 5,
+      "role": "core",
+      "category": "动物",
+      "description": "一只小鸟练习起飞，在朋友帮助下找到勇气。",
+      "cover": "covers/little-blue-bird.png",
+      "language": "zh",
+      "episodes": [
+        {
+          "slug": "little-blue-bird-1",
+          "title": "第1集 第一次张开翅膀",
+          "episode_no": 1,
+          "duration_sec": 24,
+          "media": "videos/little-blue-bird-1.mp4"
+        },
+        {
+          "slug": "little-blue-bird-2",
+          "title": "第2集 风里的方向",
+          "episode_no": 2,
+          "duration_sec": 24,
+          "media": "videos/little-blue-bird-2.mp4"
+        }
+      ]
+    },
+    {
+      "slug": "market-day",
+      "title": "热闹小集市",
+      "title_en": "Market Day",
+      "type": "video",
+      "level": 5,
+      "role": "expand",
+      "category": "生活",
+      "description": "数一数集市上的水果，学会简单的买卖表达。",
+      "cover": "covers/market-day.png",
+      "language": "zh",
+      "episodes": [
+        {
+          "slug": "market-day-1",
+          "title": "第1集 苹果和橘子",
+          "episode_no": 1,
+          "duration_sec": 24,
+          "media": "videos/market-day-1.mp4"
+        },
+        {
+          "slug": "market-day-2",
+          "title": "第2集 找回小钱包",
+          "episode_no": 2,
+          "duration_sec": 24,
+          "media": "videos/market-day-2.mp4"
+        }
+      ]
+    },
+    {
+      "slug": "feelings-cloud",
+      "title": "情绪小云朵",
+      "title_en": "Feelings Cloud",
+      "type": "video",
+      "level": 7,
+      "role": "core",
+      "category": "情绪",
+      "description": "认识开心、难过和生气，并试着说出自己的感受。",
+      "cover": "covers/feelings-cloud.png",
+      "language": "zh",
+      "episodes": [
+        {
+          "slug": "feelings-cloud-1",
+          "title": "第1集 一朵灰色的云",
+          "episode_no": 1,
+          "duration_sec": 24,
+          "media": "videos/feelings-cloud-1.mp4"
+        },
+        {
+          "slug": "feelings-cloud-2",
+          "title": "第2集 把心情说出来",
+          "episode_no": 2,
+          "duration_sec": 24,
+          "media": "videos/feelings-cloud-2.mp4"
+        }
+      ]
+    },
+    {
+      "slug": "ocean-friends",
+      "title": "海洋朋友",
+      "title_en": "Ocean Friends",
+      "type": "video",
+      "level": 7,
+      "role": "expand",
+      "category": "自然",
+      "description": "潜入蓝色海洋，认识会发光、会唱歌的海洋朋友。",
+      "cover": "covers/ocean-friends.png",
+      "language": "zh",
+      "episodes": [
+        {
+          "slug": "ocean-friends-1",
+          "title": "第1集 珊瑚城早安",
+          "episode_no": 1,
+          "duration_sec": 24,
+          "media": "videos/ocean-friends-1.mp4"
+        },
+        {
+          "slug": "ocean-friends-2",
+          "title": "第2集 鲸鱼的低音歌",
+          "episode_no": 2,
+          "duration_sec": 24,
+          "media": "videos/ocean-friends-2.mp4"
+        }
+      ]
+    },
+    {
+      "slug": "tiny-scientist",
+      "title": "小小科学家",
+      "title_en": "Tiny Scientist",
+      "type": "video",
+      "level": 9,
+      "role": "core",
+      "category": "科学",
+      "description": "用厨房里的小实验理解沉浮、光和空气。",
+      "cover": "covers/tiny-scientist.png",
+      "language": "zh",
+      "episodes": [
+        {
+          "slug": "tiny-scientist-1",
+          "title": "第1集 谁会浮起来",
+          "episode_no": 1,
+          "duration_sec": 24,
+          "media": "videos/tiny-scientist-1.mp4"
+        },
+        {
+          "slug": "tiny-scientist-2",
+          "title": "第2集 影子的秘密",
+          "episode_no": 2,
+          "duration_sec": 24,
+          "media": "videos/tiny-scientist-2.mp4"
+        }
+      ]
+    },
+    {
+      "slug": "story-train",
+      "title": "故事小火车",
+      "title_en": "Story Train",
+      "type": "video",
+      "level": 11,
+      "role": "core",
+      "category": "故事",
+      "description": "每节车厢都有一个短故事，练习听懂开头、经过和结尾。",
+      "cover": "covers/story-train.png",
+      "language": "zh",
+      "episodes": [
+        {
+          "slug": "story-train-1",
+          "title": "第1集 丢失的车票",
+          "episode_no": 1,
+          "duration_sec": 24,
+          "media": "videos/story-train-1.mp4"
+        },
+        {
+          "slug": "story-train-2",
+          "title": "第2集 下一站，月亮",
+          "episode_no": 2,
+          "duration_sec": 24,
+          "media": "videos/story-train-2.mp4"
+        }
+      ]
+    },
+    {
+      "slug": "world-kids",
+      "title": "世界小朋友",
+      "title_en": "World Kids",
+      "type": "video",
+      "level": 13,
+      "role": "core",
+      "category": "文化",
+      "description": "看看不同地方的孩子怎样问好、吃饭和庆祝节日。",
+      "cover": "covers/world-kids.png",
+      "language": "zh",
+      "episodes": [
+        {
+          "slug": "world-kids-1",
+          "title": "第1集 早安，世界",
+          "episode_no": 1,
+          "duration_sec": 24,
+          "media": "videos/world-kids-1.mp4"
+        },
+        {
+          "slug": "world-kids-2",
+          "title": "第2集 一起过节日",
+          "episode_no": 2,
+          "duration_sec": 24,
+          "media": "videos/world-kids-2.mp4"
+        }
+      ]
+    },
+    {
+      "slug": "dino-day",
+      "title": "恐龙的一天",
+      "title_en": "Dino Day",
+      "type": "video",
+      "level": 15,
+      "role": "expand",
+      "category": "自然",
+      "description": "跟随一只小恐龙度过它忙碌又好笑的一天。",
+      "cover": "covers/dino-day.png",
+      "language": "zh",
+      "episodes": [
+        {
+          "slug": "dino-day-1",
+          "title": "第1集 早餐大作战",
+          "episode_no": 1,
+          "duration_sec": 24,
+          "media": "videos/dino-day-1.mp4"
+        },
+        {
+          "slug": "dino-day-2",
+          "title": "第2集 午后的脚印",
+          "episode_no": 2,
+          "duration_sec": 24,
+          "media": "videos/dino-day-2.mp4"
+        }
+      ]
+    },
+    {
+      "slug": "space-postcard",
+      "title": "太空明信片",
+      "title_en": "Space Postcard",
+      "type": "video",
+      "level": 17,
+      "role": "core",
+      "category": "科学",
+      "description": "从月球寄出一张明信片，认识行星和昼夜。",
+      "cover": "covers/space-postcard.png",
+      "language": "zh",
+      "episodes": [
+        {
+          "slug": "space-postcard-1",
+          "title": "第1集 月球上的脚印",
+          "episode_no": 1,
+          "duration_sec": 24,
+          "media": "videos/space-postcard-1.mp4"
+        },
+        {
+          "slug": "space-postcard-2",
+          "title": "第2集 写给地球的信",
+          "episode_no": 2,
+          "duration_sec": 24,
+          "media": "videos/space-postcard-2.mp4"
+        }
+      ]
+    },
+    {
+      "slug": "brave-knight",
+      "title": "勇敢小骑士",
+      "title_en": "Brave Little Knight",
+      "type": "video",
+      "level": 19,
+      "role": "core",
+      "category": "故事",
+      "description": "小骑士不靠魔法，用观察和合作解决城堡里的难题。",
+      "cover": "covers/brave-knight.png",
+      "language": "zh",
+      "episodes": [
+        {
+          "slug": "brave-knight-1",
+          "title": "第1集 没有龙的城堡",
+          "episode_no": 1,
+          "duration_sec": 24,
+          "media": "videos/brave-knight-1.mp4"
+        },
+        {
+          "slug": "brave-knight-2",
+          "title": "第2集 桥的另一边",
+          "episode_no": 2,
+          "duration_sec": 24,
+          "media": "videos/brave-knight-2.mp4"
+        }
+      ]
+    },
+    {
+      "slug": "deep-sea",
+      "title": "深海探秘",
+      "title_en": "Deep Sea",
+      "type": "video",
+      "level": 21,
+      "role": "expand",
+      "category": "纪录",
+      "description": "下潜到阳光照不到的地方，寻找奇特的深海生命。",
+      "cover": "covers/deep-sea.png",
+      "language": "zh",
+      "episodes": [
+        {
+          "slug": "deep-sea-1",
+          "title": "第1集 一千米之下",
+          "episode_no": 1,
+          "duration_sec": 24,
+          "media": "videos/deep-sea-1.mp4"
+        },
+        {
+          "slug": "deep-sea-2",
+          "title": "第2集 会发光的居民",
+          "episode_no": 2,
+          "duration_sec": 24,
+          "media": "videos/deep-sea-2.mp4"
+        }
+      ]
+    }
+  ],
+  "audios": [
+    {
+      "slug": "rhythm-rain",
+      "title": "雨滴节奏",
+      "title_en": "Rhythm Rain",
+      "type": "audio",
+      "level": 3,
+      "role": "core",
+      "category": "儿歌",
+      "description": "跟着雨滴拍手，感受快和慢、长和短。",
+      "cover": "audio-covers/rhythm-rain.png",
+      "language": "zh",
+      "episodes": [
+        {
+          "slug": "rhythm-rain-1",
+          "title": "第1首 雨滴节奏 1",
+          "episode_no": 1,
+          "duration_sec": 60,
+          "media": "audio/rhythm-rain-1.mp3"
+        },
+        {
+          "slug": "rhythm-rain-2",
+          "title": "第2首 雨滴节奏 2",
+          "episode_no": 2,
+          "duration_sec": 60,
+          "media": "audio/rhythm-rain-2.mp3"
+        },
+        {
+          "slug": "rhythm-rain-3",
+          "title": "第3首 雨滴节奏 3",
+          "episode_no": 3,
+          "duration_sec": 60,
+          "media": "audio/rhythm-rain-3.mp3"
+        }
+      ]
+    },
+    {
+      "slug": "animal-band",
+      "title": "动物乐队",
+      "title_en": "Animal Band",
+      "type": "audio",
+      "level": 5,
+      "role": "core",
+      "category": "儿歌",
+      "description": "听辨不同乐器的声音，认识高音和低音。",
+      "cover": "audio-covers/animal-band.png",
+      "language": "zh",
+      "episodes": [
+        {
+          "slug": "animal-band-1",
+          "title": "第1首 动物乐队 1",
+          "episode_no": 1,
+          "duration_sec": 60,
+          "media": "audio/animal-band-1.mp3"
+        },
+        {
+          "slug": "animal-band-2",
+          "title": "第2首 动物乐队 2",
+          "episode_no": 2,
+          "duration_sec": 60,
+          "media": "audio/animal-band-2.mp3"
+        },
+        {
+          "slug": "animal-band-3",
+          "title": "第3首 动物乐队 3",
+          "episode_no": 3,
+          "duration_sec": 60,
+          "media": "audio/animal-band-3.mp3"
+        }
+      ]
+    },
+    {
+      "slug": "bedtime-stars",
+      "title": "星星晚安",
+      "title_en": "Goodnight Stars",
+      "type": "audio",
+      "level": 5,
+      "role": "core",
+      "category": "睡前",
+      "description": "轻柔的睡前旋律，陪孩子慢慢安静下来。",
+      "cover": "audio-covers/bedtime-stars.png",
+      "language": "zh",
+      "episodes": [
+        {
+          "slug": "bedtime-stars-1",
+          "title": "第1首 星星晚安 1",
+          "episode_no": 1,
+          "duration_sec": 60,
+          "media": "audio/bedtime-stars-1.mp3"
+        },
+        {
+          "slug": "bedtime-stars-2",
+          "title": "第2首 星星晚安 2",
+          "episode_no": 2,
+          "duration_sec": 60,
+          "media": "audio/bedtime-stars-2.mp3"
+        },
+        {
+          "slug": "bedtime-stars-3",
+          "title": "第3首 星星晚安 3",
+          "episode_no": 3,
+          "duration_sec": 60,
+          "media": "audio/bedtime-stars-3.mp3"
+        }
+      ]
+    },
+    {
+      "slug": "word-garden",
+      "title": "单词花园",
+      "title_en": "Word Garden",
+      "type": "audio",
+      "level": 7,
+      "role": "core",
+      "category": "熏听",
+      "description": "在旋律里反复听见日常高频词，适合早晨熏听。",
+      "cover": "audio-covers/word-garden.png",
+      "language": "zh",
+      "episodes": [
+        {
+          "slug": "word-garden-1",
+          "title": "第1首 单词花园 1",
+          "episode_no": 1,
+          "duration_sec": 60,
+          "media": "audio/word-garden-1.mp3"
+        },
+        {
+          "slug": "word-garden-2",
+          "title": "第2首 单词花园 2",
+          "episode_no": 2,
+          "duration_sec": 60,
+          "media": "audio/word-garden-2.mp3"
+        },
+        {
+          "slug": "word-garden-3",
+          "title": "第3首 单词花园 3",
+          "episode_no": 3,
+          "duration_sec": 60,
+          "media": "audio/word-garden-3.mp3"
+        }
+      ]
+    },
+    {
+      "slug": "story-radio",
+      "title": "故事电台",
+      "title_en": "Story Radio",
+      "type": "audio",
+      "level": 9,
+      "role": "core",
+      "category": "故事",
+      "description": "短小的中文故事，练习听完一段完整情节。",
+      "cover": "audio-covers/story-radio.png",
+      "language": "zh",
+      "episodes": [
+        {
+          "slug": "story-radio-1",
+          "title": "第1首 故事电台 1",
+          "episode_no": 1,
+          "duration_sec": 60,
+          "media": "audio/story-radio-1.mp3"
+        },
+        {
+          "slug": "story-radio-2",
+          "title": "第2首 故事电台 2",
+          "episode_no": 2,
+          "duration_sec": 60,
+          "media": "audio/story-radio-2.mp3"
+        },
+        {
+          "slug": "story-radio-3",
+          "title": "第3首 故事电台 3",
+          "episode_no": 3,
+          "duration_sec": 60,
+          "media": "audio/story-radio-3.mp3"
+        }
+      ]
+    },
+    {
+      "slug": "world-sounds",
+      "title": "世界声音",
+      "title_en": "World Sounds",
+      "type": "audio",
+      "level": 11,
+      "role": "expand",
+      "category": "文化",
+      "description": "从钟声到海浪，用耳朵旅行。",
+      "cover": "audio-covers/world-sounds.png",
+      "language": "zh",
+      "episodes": [
+        {
+          "slug": "world-sounds-1",
+          "title": "第1首 世界声音 1",
+          "episode_no": 1,
+          "duration_sec": 60,
+          "media": "audio/world-sounds-1.mp3"
+        },
+        {
+          "slug": "world-sounds-2",
+          "title": "第2首 世界声音 2",
+          "episode_no": 2,
+          "duration_sec": 60,
+          "media": "audio/world-sounds-2.mp3"
+        },
+        {
+          "slug": "world-sounds-3",
+          "title": "第3首 世界声音 3",
+          "episode_no": 3,
+          "duration_sec": 60,
+          "media": "audio/world-sounds-3.mp3"
+        }
+      ]
+    },
+    {
+      "slug": "science-radio",
+      "title": "科学小电台",
+      "title_en": "Science Radio",
+      "type": "audio",
+      "level": 13,
+      "role": "core",
+      "category": "科普",
+      "description": "每期回答一个为什么，鼓励孩子先猜再听。",
+      "cover": "audio-covers/science-radio.png",
+      "language": "zh",
+      "episodes": [
+        {
+          "slug": "science-radio-1",
+          "title": "第1首 科学小电台 1",
+          "episode_no": 1,
+          "duration_sec": 60,
+          "media": "audio/science-radio-1.mp3"
+        },
+        {
+          "slug": "science-radio-2",
+          "title": "第2首 科学小电台 2",
+          "episode_no": 2,
+          "duration_sec": 60,
+          "media": "audio/science-radio-2.mp3"
+        },
+        {
+          "slug": "science-radio-3",
+          "title": "第3首 科学小电台 3",
+          "episode_no": 3,
+          "duration_sec": 60,
+          "media": "audio/science-radio-3.mp3"
+        }
+      ]
+    },
+    {
+      "slug": "piano-clouds",
+      "title": "云朵钢琴",
+      "title_en": "Piano Clouds",
+      "type": "audio",
+      "level": 15,
+      "role": "core",
+      "category": "轻音乐",
+      "description": "没有歌词的钢琴旋律，适合画画和安静玩耍。",
+      "cover": "audio-covers/piano-clouds.png",
+      "language": "zh",
+      "episodes": [
+        {
+          "slug": "piano-clouds-1",
+          "title": "第1首 云朵钢琴 1",
+          "episode_no": 1,
+          "duration_sec": 60,
+          "media": "audio/piano-clouds-1.mp3"
+        },
+        {
+          "slug": "piano-clouds-2",
+          "title": "第2首 云朵钢琴 2",
+          "episode_no": 2,
+          "duration_sec": 60,
+          "media": "audio/piano-clouds-2.mp3"
+        },
+        {
+          "slug": "piano-clouds-3",
+          "title": "第3首 云朵钢琴 3",
+          "episode_no": 3,
+          "duration_sec": 60,
+          "media": "audio/piano-clouds-3.mp3"
+        }
+      ]
+    }
+  ]
+}

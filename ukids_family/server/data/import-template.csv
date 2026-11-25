@@ -1,0 +1,3 @@
+﻿系列slug,系列名,系列英文名,类型,等级,角色,分类,集号,集名,时长秒,媒体文件,封面文件,简介
+my-first-songs,示例儿歌系列,Example Songs,video,1,core,儿歌,1,第1集 示例标题,60,my-first-songs-1.mp4,my-first-songs.png,这一行是格式示例，导入前请删除
+my-first-songs,示例儿歌系列,Example Songs,video,1,core,儿歌,2,第2集 示例标题,60,my-first-songs-2.mp4,my-first-songs.png,

@@ -1,0 +1,339 @@
+import 'package:flutter/material.dart';
+
+class AppColors {
+  static const cream = Color(0xFFFAF6EB);
+  static const paper = Color(0xFFFFFDF7);
+  static const ink = Color(0xFF233D30);
+  static const inkSoft = Color(0xFF5C6F63);
+  static const moss = Color(0xFF3F8B60);
+  static const forest = Color(0xFF245E44);
+  static const lime = Color(0xFF93C47D);
+  static const sun = Color(0xFFF7C357);
+  static const coral = Color(0xFFEE896C);
+  static const sky = Color(0xFFA8D6D6);
+  static const lilac = Color(0xFF7870B0);
+  static const peach = Color(0xFFF6D7B0);
+  static const line = Color(0xFFE7E0CF);
+  // Validated two-series chart palette (light surface #FFFDF7):
+  // CVD ΔE 27.4, normal-vision ΔE 28.2, both ≥3:1 contrast.
+  static const chartVideo = Color(0xFFB7791F);
+  static const chartAudio = Color(0xFF6B4EAF);
+  static const chartTrack = Color(0xFFEDE6D6);
+  // Sequential heat ramp, validated on #FFFDF7: monotone L, visible steps,
+  // light end 2.11:1. Empty days use chartTrack, not the first step.
+  static const heatSteps = [Color(0xFF93BC86), Color(0xFF6CA46D), Color(0xFF4E8F5D), Color(0xFF34754B), Color(0xFF245E44)];
+}
+
+const List<Color> kStageColors = [
+  Color(0xFFF4A261),
+  Color(0xFF5C8D89),
+  Color(0xFF7870B0),
+  Color(0xFFD28F49),
+];
+
+const List<String> kStageNames = ['入门', '提高', '进阶', '熟练'];
+
+int stageIndexFor(String? stage) {
+  final i = kStageNames.indexOf(stage ?? '');
+  return i < 0 ? 0 : i;
+}
+
+Color stageColor(String? stage) => kStageColors[stageIndexFor(stage)];
+
+String stageAsset(String? stage) {
+  switch (stageIndexFor(stage)) {
+    case 1:
+      return 'assets/branding/stage-grow.png';
+    case 2:
+      return 'assets/branding/stage-advance.png';
+    case 3:
+      return 'assets/branding/stage-master.png';
+    default:
+      return 'assets/branding/stage-start.png';
+  }
+}
+
+ThemeData buildAppTheme({bool tv = false}) {
+  final scheme = const ColorScheme(
+    brightness: Brightness.light,
+    primary: AppColors.forest,
+    onPrimary: Colors.white,
+    primaryContainer: Color(0xFFDDEBDD),
+    onPrimaryContainer: AppColors.forest,
+    secondary: AppColors.sun,
+    onSecondary: AppColors.ink,
+    secondaryContainer: Color(0xFFF9E7BB),
+    onSecondaryContainer: Color(0xFF6A4B13),
+    tertiary: AppColors.coral,
+    onTertiary: Colors.white,
+    tertiaryContainer: Color(0xFFF9DED4),
+    onTertiaryContainer: Color(0xFF7E3E2E),
+    error: Color(0xFFB4533F),
+    onError: Colors.white,
+    surface: AppColors.paper,
+    onSurface: AppColors.ink,
+    surfaceContainerHighest: Color(0xFFF1ECDF),
+    onSurfaceVariant: AppColors.inkSoft,
+    outline: AppColors.line,
+    outlineVariant: Color(0xFFEFE9DB),
+    shadow: Color(0x1A233D30),
+    scrim: Color(0x66233D30),
+    inverseSurface: AppColors.ink,
+    onInverseSurface: AppColors.cream,
+    inversePrimary: AppColors.lime,
+  );
+
+  final base = ThemeData(
+    useMaterial3: true,
+    colorScheme: scheme,
+    scaffoldBackgroundColor: AppColors.cream,
+    fontFamilyFallback: const [
+      'PingFang SC',
+      'Microsoft YaHei',
+      'Noto Sans SC',
+      'Source Han Sans SC',
+      'sans-serif',
+    ],
+    visualDensity: tv ? VisualDensity.comfortable : VisualDensity.standard,
+    splashFactory: InkSparkle.splashFactory,
+  );
+
+  final text = base.textTheme.copyWith(
+    displayLarge: const TextStyle(fontSize: 54, height: 1.06, fontWeight: FontWeight.w900, color: AppColors.ink, letterSpacing: -1.2),
+    displayMedium: const TextStyle(fontSize: 42, height: 1.08, fontWeight: FontWeight.w900, color: AppColors.ink, letterSpacing: -0.8),
+    displaySmall: const TextStyle(fontSize: 34, height: 1.1, fontWeight: FontWeight.w900, color: AppColors.ink, letterSpacing: -0.4),
+    headlineLarge: const TextStyle(fontSize: 28, height: 1.18, fontWeight: FontWeight.w800, color: AppColors.ink),
+    headlineMedium: const TextStyle(fontSize: 24, height: 1.2, fontWeight: FontWeight.w800, color: AppColors.ink),
+    headlineSmall: const TextStyle(fontSize: 21, height: 1.22, fontWeight: FontWeight.w800, color: AppColors.ink),
+    titleLarge: const TextStyle(fontSize: 19, height: 1.28, fontWeight: FontWeight.w800, color: AppColors.ink),
+    titleMedium: const TextStyle(fontSize: 16, height: 1.3, fontWeight: FontWeight.w700, color: AppColors.ink),
+    titleSmall: const TextStyle(fontSize: 14, height: 1.3, fontWeight: FontWeight.w700, color: AppColors.ink),
+    bodyLarge: const TextStyle(fontSize: 16, height: 1.62, color: AppColors.ink),
+    bodyMedium: const TextStyle(fontSize: 14, height: 1.6, color: AppColors.ink),
+    bodySmall: const TextStyle(fontSize: 12.5, height: 1.5, color: AppColors.inkSoft),
+    labelLarge: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.ink),
+    labelMedium: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.inkSoft),
+    labelSmall: const TextStyle(fontSize: 11, height: 1.3, fontWeight: FontWeight.w700, color: AppColors.inkSoft),
+  );
+
+  return base.copyWith(
+    textTheme: text,
+    dividerColor: AppColors.line,
+    cardTheme: CardThemeData(
+      elevation: 0,
+      color: AppColors.paper,
+      surfaceTintColor: Colors.transparent,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+    ),
+    appBarTheme: AppBarTheme(
+      backgroundColor: AppColors.cream,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      centerTitle: false,
+      titleTextStyle: text.titleLarge,
+      iconTheme: const IconThemeData(color: AppColors.ink),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: AppColors.forest,
+        foregroundColor: Colors.white,
+        minimumSize: Size(tv ? 64 : 52, tv ? 58 : 52),
+        padding: EdgeInsets.symmetric(horizontal: tv ? 30 : 22, vertical: tv ? 17 : 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        textStyle: TextStyle(fontSize: tv ? 17 : 15, fontWeight: FontWeight.w800),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: AppColors.forest,
+        minimumSize: Size(tv ? 64 : 48, tv ? 56 : 48),
+        padding: EdgeInsets.symmetric(horizontal: tv ? 26 : 18, vertical: tv ? 15 : 12),
+        side: const BorderSide(color: AppColors.line, width: 1.2),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        textStyle: TextStyle(fontSize: tv ? 16 : 14, fontWeight: FontWeight.w700),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: AppColors.forest,
+        padding: EdgeInsets.symmetric(horizontal: tv ? 20 : 12, vertical: 10),
+        textStyle: TextStyle(fontSize: tv ? 16 : 14, fontWeight: FontWeight.w700),
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding: EdgeInsets.symmetric(horizontal: 18, vertical: tv ? 20 : 16),
+      hintStyle: text.bodyMedium?.copyWith(color: AppColors.inkSoft.withValues(alpha: 0.65)),
+      labelStyle: text.bodyMedium?.copyWith(color: AppColors.inkSoft),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: AppColors.line)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: AppColors.line)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: AppColors.moss, width: 1.8)),
+      errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: AppColors.coral)),
+      focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: AppColors.coral, width: 1.8)),
+    ),
+    chipTheme: base.chipTheme.copyWith(
+      backgroundColor: Colors.white,
+      selectedColor: const Color(0xFFDDEBDD),
+      side: const BorderSide(color: AppColors.line),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(99)),
+      labelStyle: text.labelMedium?.copyWith(color: AppColors.inkSoft),
+      secondaryLabelStyle: text.labelMedium?.copyWith(color: AppColors.forest),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      height: tv ? 86 : 72,
+      backgroundColor: AppColors.paper,
+      surfaceTintColor: Colors.transparent,
+      indicatorColor: const Color(0xFFDDEBDD),
+      labelTextStyle: WidgetStatePropertyAll(text.labelMedium?.copyWith(fontSize: tv ? 14 : 12.5)),
+      iconTheme: WidgetStateProperty.resolveWith((states) {
+        final selected = states.contains(WidgetState.selected);
+        return IconThemeData(size: tv ? 30 : 25, color: selected ? AppColors.forest : AppColors.inkSoft);
+      }),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: AppColors.paper,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      titleTextStyle: text.headlineSmall,
+      contentTextStyle: text.bodyMedium,
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: AppColors.ink,
+      contentTextStyle: text.bodyMedium?.copyWith(color: AppColors.cream),
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    ),
+    sliderTheme: base.sliderTheme.copyWith(
+      activeTrackColor: AppColors.moss,
+      inactiveTrackColor: AppColors.line,
+      thumbColor: AppColors.forest,
+      overlayColor: AppColors.moss.withValues(alpha: 0.12),
+      trackHeight: 5,
+    ),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(color: AppColors.moss, linearTrackColor: AppColors.line),
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(color: AppColors.ink, borderRadius: BorderRadius.circular(8)),
+      textStyle: text.bodySmall?.copyWith(color: AppColors.cream),
+    ),
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Date & display helpers                                                     */
+/* -------------------------------------------------------------------------- */
+
+const List<String> _weekdayCn = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+
+String pad2(int n) => n.toString().padLeft(2, '0');
+
+String todayIso() {
+  final now = DateTime.now();
+  if (now.hour < 4) {
+    final yesterday = now.subtract(const Duration(days: 1));
+    return '${yesterday.year}-${pad2(yesterday.month)}-${pad2(yesterday.day)}';
+  }
+  return '${now.year}-${pad2(now.month)}-${pad2(now.day)}';
+}
+
+DateTime? parseIsoDate(String value) {
+  final parts = value.split('-');
+  if (parts.length != 3) return null;
+  final y = int.tryParse(parts[0]);
+  final m = int.tryParse(parts[1]);
+  final d = int.tryParse(parts[2]);
+  if (y == null || m == null || d == null) return null;
+  return DateTime(y, m, d);
+}
+
+String dateLabel(String? iso, {bool weekday = true, bool todayWord = true}) {
+  if (iso == null || iso.isEmpty) return '';
+  final date = parseIsoDate(iso);
+  if (date == null) return iso;
+  final nowIso = todayIso();
+  final now = parseIsoDate(nowIso);
+  var prefix = '${date.month}月${date.day}日';
+  if (todayWord && now != null) {
+    final diff = date.difference(now).inDays;
+    if (diff == 0) prefix = '今天';
+    if (diff == -1) prefix = '昨天';
+  }
+  if (!weekday) return prefix;
+  return '$prefix · ${_weekdayCn[date.weekday - 1]}';
+}
+
+String weekdayLabel(String? iso) {
+  final date = parseIsoDate(iso ?? '');
+  if (date == null) return '';
+  return _weekdayCn[date.weekday - 1];
+}
+
+String shortDate(String? iso) {
+  final date = parseIsoDate(iso ?? '');
+  if (date == null) return iso ?? '';
+  return '${date.month}/${date.day}';
+}
+
+String greeting() {
+  final hour = DateTime.now().hour;
+  if (hour < 6) return '晚安';
+  if (hour < 11) return '早上好';
+  if (hour < 14) return '中午好';
+  if (hour < 18) return '下午好';
+  return '晚上好';
+}
+
+String durationLabel(int seconds) {
+  if (seconds <= 0) return '0 秒';
+  final minutes = seconds ~/ 60;
+  final rest = seconds % 60;
+  if (minutes == 0) return '$rest 秒';
+  if (rest == 0) return '$minutes 分钟';
+  return '$minutes 分 $rest 秒';
+}
+
+String quotaRemainingLabel(int seconds) {
+  if (seconds < 0) return '不限时';
+  if (seconds < 60) return '$seconds 秒';
+  return '${seconds ~/ 60} 分钟';
+}
+
+String mediaLabel(String type, {bool verb = false}) {
+  if (type == 'audio') return verb ? '听' : '音频';
+  return verb ? '看' : '动画';
+}
+
+Color mediaColor(String type) => type == 'audio' ? AppColors.lilac : AppColors.sun;
+
+IconData mediaIcon(String type) => type == 'audio' ? Icons.headphones_rounded : Icons.play_circle_fill_rounded;
+
+String roleLabel(String role) => role == 'core' ? '核心' : '拓展';
+
+String statusLabel(String status) {
+  switch (status) {
+    case 'completed':
+      return '已完成';
+    case 'in_progress':
+      return '进行中';
+    case 'locked':
+      return '已锁定';
+    case 'ended':
+      return '已结束';
+    case 'archived':
+      return '已下架';
+    case 'active':
+      return '已上架';
+    case 'draft':
+      return '草稿';
+    case 'pending':
+      return '待开始';
+    case 'expired':
+      return '已过期';
+    case 'skipped':
+      return '已跳过';
+    default:
+      return '待开始';
+  }
+}

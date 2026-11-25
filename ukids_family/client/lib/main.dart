@@ -1,0 +1,656 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'app_scope.dart';
+import 'app_state.dart';
+import 'audio_handler.dart';
+import 'local/local_db.dart';
+import 'local/local_mode.dart';
+import 'parent_gate.dart';
+import 'screens/explore_screen.dart';
+import 'screens/profile_picker_screen.dart';
+import 'screens/home_screen.dart';
+import 'screens/parent_screens.dart';
+import 'theme.dart';
+import 'widgets.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // 单机模式：先把本地库开起来，再 runApp。
+  //
+  // 为什么必须在这里做：
+  //   `flutter_cache_manager`（图片缓存）也会抢 sqflite 去建自己的库。
+  //   两边同时 `BEGIN EXCLUSIVE` 会报 `SQLITE_BUSY: database is locked`。
+  //   在 runApp 之前初始化，就错开了窗口。
+  //
+  // 失败不阻塞启动：宁可首页报「数据库不可用」，也不要白屏。
+  if (kLocalMode) {
+    try {
+      await LocalDb.open();
+    } catch (e, st) {
+      debugPrint('[local] 本地库初始化失败: $e\n$st');
+    }
+  }
+
+  runApp(const SproutApp());
+}
+
+class SproutApp extends StatefulWidget {
+  const SproutApp({super.key});
+
+  @override
+  State<SproutApp> createState() => _SproutAppState();
+}
+
+class _SproutAppState extends State<SproutApp> {
+  late final AppState _state;
+
+  @override
+  void initState() {
+    super.initState();
+    _state = AppState();
+    // 阶段 C1：先把后台音频服务起起来，再 boot。
+    // 不 await：它可能要注册前台服务，慢一点不该拖住首屏。
+    unawaited(AudioHandlerHolder.init());
+    _state.boot();
+  }
+
+  @override
+  void dispose() {
+    _state.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppScope(
+      state: _state,
+      child: AnimatedBuilder(
+        animation: _state,
+        builder: (context, _) {
+          return MaterialApp(
+            title: '小芽成长',
+            debugShowCheckedModeBanner: false,
+            theme: buildAppTheme(tv: _state.useTvLayout),
+            scrollBehavior: const _AppScrollBehavior(),
+            builder: (context, child) {
+              final media = MediaQuery.of(context);
+              return MediaQuery(
+                data: media.copyWith(
+                  textScaler: TextScaler.linear(_state.useTvLayout ? 1.08 : 1),
+                  viewInsets: media.viewInsets,
+                ),
+                child: TvNavigationScope(child: child ?? const SizedBox.shrink()),
+              );
+            },
+            home: const RootGate(),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _AppScrollBehavior extends MaterialScrollBehavior {
+  const _AppScrollBehavior();
+
+  @override
+  Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) {
+    return child;
+  }
+}
+
+class RootGate extends StatelessWidget {
+  const RootGate({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    if (state.booting) return const SplashScreen();
+    if (state.bootError != null && !state.isLoggedIn) {
+      return BootErrorScreen(message: state.bootError!);
+    }
+    // 单机模式没有登录页，isLoggedIn 恒为 true，直接进选孩子。
+    if (state.activeProfile == null) return const ProfilePickerScreen();
+    return const ChildShell();
+  }
+}
+
+class SplashScreen extends StatefulWidget {
+  const SplashScreen({super.key});
+
+  @override
+  State<SplashScreen> createState() => _SplashScreenState();
+}
+
+class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1600),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFFDF8EC), Color(0xFFF3EEDD), Color(0xFFE8F1E4)],
+          ),
+        ),
+        child: Stack(
+          children: [
+            const Positioned(top: -120, right: -80, child: _Glow(size: 380, color: Color(0x44F7C357))),
+            const Positioned(bottom: -160, left: -100, child: _Glow(size: 420, color: Color(0x3A93C47D))),
+            Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ScaleTransition(
+                    scale: Tween<double>(begin: 0.96, end: 1.03).animate(
+                      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+                    ),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(34),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.ink.withValues(alpha: 0.16),
+                            blurRadius: 44,
+                            offset: const Offset(0, 20),
+                          ),
+                        ],
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Image.asset(
+                        'assets/branding/app-icon.png',
+                        width: 132,
+                        height: 132,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  const BrandMark(size: 46, compact: false),
+                  const SizedBox(height: 14),
+                  Text(
+                    '每天一点点，长成自己的样子',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: AppColors.inkSoft,
+                          letterSpacing: 1.2,
+                        ),
+                  ),
+                  const SizedBox(height: 38),
+                  const SizedBox(
+                    width: 26,
+                    height: 26,
+                    child: CircularProgressIndicator(strokeWidth: 2.6),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Glow extends StatelessWidget {
+  const _Glow({required this.size, required this.color});
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    );
+  }
+}
+
+class BootErrorScreen extends StatelessWidget {
+  const BootErrorScreen({super.key, required this.message});
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    return Scaffold(
+      body: PageFrame(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: SoftCard(
+              padding: const EdgeInsets.all(32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const BrandMark(size: 48),
+                  const SizedBox(height: 28),
+                  const Icon(Icons.cloud_off_rounded, size: 52, color: AppColors.coral),
+                  const SizedBox(height: 16),
+                  Text('暂时连不上服务器', style: Theme.of(context).textTheme.headlineSmall, textAlign: TextAlign.center),
+                  const SizedBox(height: 10),
+                  Text(
+                    message,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '服务器地址：${state.serverUrl}',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                  const SizedBox(height: 24),
+                  AsyncActionButton(
+                    label: '重新连接',
+                    icon: Icons.refresh_rounded,
+                    expand: true,
+                    onPressed: () => state.boot(),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton(
+                    style: ButtonStyle(
+                      minimumSize: const WidgetStatePropertyAll(Size.fromHeight(48)),
+                    ),
+                    onPressed: () => state.logout(),
+                    child: const Text('换一个家庭账号'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class ChildShell extends StatefulWidget {
+  const ChildShell({super.key});
+
+  @override
+  State<ChildShell> createState() => _ChildShellState();
+}
+
+class _ChildShellState extends State<ChildShell> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    HardwareKeyboard.instance.addHandler(_handleKey);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleKey);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  bool _handleKey(KeyEvent event) {
+    if (event is! KeyDownEvent) return false;
+    if (event.logicalKey == LogicalKeyboardKey.escape) {
+      final state = AppScope.read(context);
+      if (state.childTab != 0) {
+        state.setChildTab(0);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      AppScope.read(context).refreshHomeSilently();
+    }
+  }
+
+  Future<void> _openParent(BuildContext context) async {
+    final allowed = await ensureParentAccess(context);
+    if (!allowed || !context.mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const ParentShell()),
+    );
+    if (context.mounted) {
+      AppScope.read(context).refreshHomeSilently();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final pages = const [
+      HomeScreen(),
+      ExploreScreen(),
+    ];
+    final body = IndexedStack(index: state.childTab, children: pages);
+    final subtitle = state.home?.level.name ?? state.activeProfile?.level?.name ?? '';
+
+    return Scaffold(
+      body: wide
+          ? Row(
+              children: [
+                _ChildRail(
+                  selected: state.childTab,
+                  onSelect: state.setChildTab,
+                  profileName: state.displayName,
+                  levelName: subtitle,
+                  onParent: () => _openParent(context),
+                  tv: state.useTvLayout,
+                ),
+                Expanded(child: body),
+              ],
+            )
+          : body,
+      bottomNavigationBar: wide
+          ? null
+          : _ChildBottomNav(
+              selected: state.childTab,
+              onSelect: state.setChildTab,
+              onParent: () => _openParent(context),
+              tv: state.useTvLayout,
+            ),
+    );
+  }
+}
+
+class _NavItem {
+  const _NavItem(this.icon, this.selectedIcon, this.label);
+  final IconData icon;
+  final IconData selectedIcon;
+  final String label;
+}
+
+const _childNavItems = [
+  _NavItem(Icons.wb_sunny_outlined, Icons.wb_sunny_rounded, '今日'),
+  _NavItem(Icons.explore_outlined, Icons.explore_rounded, '探索'),
+];
+
+class _ChildRail extends StatelessWidget {
+  const _ChildRail({
+    required this.selected,
+    required this.onSelect,
+    required this.profileName,
+    required this.levelName,
+    required this.onParent,
+    required this.tv,
+  });
+
+  final int selected;
+  final ValueChanged<int> onSelect;
+  final String profileName;
+  final String levelName;
+  final VoidCallback onParent;
+  final bool tv;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    return Container(
+      width: tv ? 236 : 214,
+      decoration: BoxDecoration(
+        color: AppColors.paper,
+        border: const Border(right: BorderSide(color: AppColors.line)),
+      ),
+      child: SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(18, 22, 18, 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 8),
+                child: BrandMark(size: 40),
+              ),
+              const SizedBox(height: 28),
+              Expanded(
+                child: ListView(
+                  children: [
+                    for (var i = 0; i < _childNavItems.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _RailItem(
+                          icon: _childNavItems[i].icon,
+                          selectedIcon: _childNavItems[i].selectedIcon,
+                          label: _childNavItems[i].label,
+                          selected: selected == i,
+                          tv: tv,
+                          onTap: () => onSelect(i),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const Divider(height: 24),
+              _ProfileChip(
+                name: profileName,
+                levelName: levelName,
+                avatar: state.activeProfile?.avatar ?? '🌱',
+                color: state.activeProfile?.color ?? AppColors.sun,
+                onTap: onParent,
+              ),
+              const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: onParent,
+                icon: const Icon(Icons.lock_outline_rounded, size: 17),
+                label: const Text('家长中心'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RailItem extends StatelessWidget {
+  const _RailItem({
+    required this.icon,
+    required this.selectedIcon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    required this.tv,
+  });
+
+  final IconData icon;
+  final IconData selectedIcon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final bool tv;
+
+  @override
+  Widget build(BuildContext context) {
+    return TvFocus(
+      borderRadius: 16,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: EdgeInsets.symmetric(horizontal: 16, vertical: tv ? 17 : 14),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFFDDEBDD) : Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            Icon(selected ? selectedIcon : icon, size: tv ? 25 : 22, color: selected ? AppColors.forest : AppColors.inkSoft),
+            const SizedBox(width: 13),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: tv ? 16 : 15,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                color: selected ? AppColors.forest : AppColors.inkSoft,
+              ),
+            ),
+            const Spacer(),
+            if (selected)
+              Container(
+                width: 6,
+                height: 6,
+                decoration: const BoxDecoration(color: AppColors.sun, shape: BoxShape.circle),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileChip extends StatelessWidget {
+  const _ProfileChip({
+    required this.name,
+    required this.levelName,
+    required this.avatar,
+    required this.color,
+    required this.onTap,
+  });
+
+  final String name;
+  final String levelName;
+  final String avatar;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return TvFocus(
+      borderRadius: 16,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(11),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 19,
+              backgroundColor: Colors.white,
+              child: Text(avatar, style: const TextStyle(fontSize: 20)),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleSmall),
+                  if (levelName.isNotEmpty)
+                    Text(
+                      levelName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                ],
+              ),
+            ),
+            const Icon(Icons.swap_horiz_rounded, size: 18, color: AppColors.inkSoft),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ChildBottomNav extends StatelessWidget {
+  const _ChildBottomNav({
+    required this.selected,
+    required this.onSelect,
+    required this.onParent,
+    required this.tv,
+  });
+
+  final int selected;
+  final ValueChanged<int> onSelect;
+  final VoidCallback onParent;
+  final bool tv;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.paper,
+        border: Border(top: BorderSide(color: AppColors.line)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: tv ? 78 : 68,
+          child: Row(
+            children: [
+              for (var i = 0; i < _childNavItems.length; i++)
+                Expanded(
+                  child: TvFocus(
+                    borderRadius: 14,
+                    onTap: () => onSelect(i),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          selected == i ? _childNavItems[i].selectedIcon : _childNavItems[i].icon,
+                          size: tv ? 27 : 23,
+                          color: selected == i ? AppColors.forest : AppColors.inkSoft,
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          _childNavItems[i].label,
+                          style: TextStyle(
+                            fontSize: tv ? 13 : 11,
+                            fontWeight: selected == i ? FontWeight.w800 : FontWeight.w600,
+                            color: selected == i ? AppColors.forest : AppColors.inkSoft,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              Expanded(
+                child: TvFocus(
+                  borderRadius: 14,
+                  onTap: onParent,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.lock_outline_rounded, size: tv ? 25 : 21, color: AppColors.inkSoft),
+                      const SizedBox(height: 3),
+                      Text(
+                        '家长',
+                        style: TextStyle(
+                          fontSize: tv ? 13 : 11,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.inkSoft,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,2954 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:video_player/video_player.dart';
+
+import '../app_scope.dart';
+import '../audio_handler.dart';
+import '../downloads.dart';
+import '../local/local_app.dart';
+import '../local/local_mode.dart';
+import '../local/local_time.dart';
+import '../models.dart';
+import '../models_growth.dart';
+import '../models_media.dart';
+import '../parent_gate.dart';
+import '../playback_error.dart';
+import '../speech.dart';
+import '../subtitles.dart';
+import '../theme.dart';
+import '../widgets.dart';
+import 'badge_unlock.dart';
+import 'dubbing_screen.dart';
+import 'point_word_bubble.dart';
+
+/// P2：字幕四档。家长不需要理解“轨道”，只需要选“中/英/双语/关”。
+enum SubtitleMode { chinese, english, bilingual, off }
+
+Future<void> openPlayer(
+  BuildContext context, {
+  required String profileId,
+  required String episodeId,
+  String? taskId,
+  String? mediaType,
+  String? title,
+  List<Episode>? queue,
+}) async {
+  await Navigator.of(context).push(
+    MaterialPageRoute(
+      fullscreenDialog: true,
+      builder: (_) => PlayerScreen(
+        profileId: profileId,
+        episodeId: episodeId,
+        taskId: taskId,
+        mediaType: mediaType,
+        titleHint: title,
+        queue: queue,
+      ),
+    ),
+  );
+}
+
+class PlayerScreen extends StatefulWidget {
+  const PlayerScreen({
+    super.key,
+    required this.profileId,
+    required this.episodeId,
+    this.taskId,
+    this.mediaType,
+    this.titleHint,
+    this.queue,
+  });
+
+  final String profileId;
+  final String episodeId;
+  final String? taskId;
+  final String? mediaType;
+  final String? titleHint;
+  final List<Episode>? queue;
+
+  @override
+  State<PlayerScreen> createState() => _PlayerScreenState();
+}
+
+class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver {
+  late String _episodeId = widget.episodeId;
+  String? _taskId;
+  String? _sessionId;
+  String? _mediaUrl;
+  String _mediaType = 'video';
+  String _title = '';
+  String _contentId = '';
+  String _coverUrl = '';
+  int _durationSec = 0;
+
+  VideoPlayerController? _controller;
+
+  /// 阶段 C1：后台音频 handler（音频内容/只听模式用）
+  SproutAudioHandler? _audioHandler;
+  Timer? _ticker;
+  int _tickCount = 0;
+  int _pendingSec = 0;
+  int _seq = 0;
+  int _lastKnownPosition = 0;
+  bool _beating = false;
+  bool _authorizing = true;
+  bool _initializing = false;
+  bool _locked = false;
+  String? _lockReason;
+  bool _completionShown = false;
+  bool _exiting = false;
+  bool _allowPop = false;
+  bool _needsGesture = false;
+  bool _taskBadge = false;
+  double _speed = 1.0;
+  Quota? _quota;
+  String? _error;
+  Map<String, dynamic>? _authErrorData;
+  String? _syncWarning;
+  List<Episode> _queue = const [];
+  int _queueIndex = -1;
+
+  List<SubtitleTrack> _subtitleTracks = const [];
+  List<SubtitleCue> _cues = const [];
+  SubtitleTrack? _activeSubtitle;
+  bool _subtitlesOn = false;
+
+  /// P2：字幕四档（中 / 英 / 双语 / 无）。
+  /// 双语需要两条轨道同时加载并叠加渲染，所以多存一份英文 cues。
+  List<SubtitleCue> _secondaryCues = const [];
+  SubtitleMode _subtitleMode = SubtitleMode.off;
+  bool _allowSubtitleToggle = true;
+  bool _autoplayNext = false;
+  double _defaultSpeed = 1.0;
+  int _repeatMode = 0; // 0 off, 1 all, 2 one
+  bool _shuffle = false;
+  String _subtitleLang = '';
+  bool _skipIntro = true;
+  bool _skipOutro = true;
+  bool _audioOnly = false;
+
+  /// 阶段 1.6：本集的点读词（带 atSec）
+  List<Map<String, dynamic>> _pointWords = [];
+
+  /// 当前正在展示的词气泡（null = 不显示）
+  Map<String, dynamic>? _activePointWord;
+
+  /// 已经点开/关掉的词，避免反复弹
+  final Set<String> _dismissedPointWords = {};
+
+  /// 阶段 2.5：看完动画后推荐的配套音频
+  ContentItem? _relatedAudio;
+
+  /// P2：推荐理由（例如「该复习一下了」），让推荐不显得突兀
+  String _relatedReason = '';
+
+  /// 阶段 2.1：本次播放是否走本地已下载文件
+  bool _playingLocalFile = false;
+  String? _localFilePath;
+
+  /// 修复：徽章弹窗是否正在显示（防止心跳重复触发叠多个）
+  bool _badgesShowing = false;
+  // 阶段 2：多音轨 / 清晰度 / 线路
+  PlaybackOptions _mediaOptions = PlaybackOptions.empty;
+  String _selectedTrack = '';
+  String _selectedQuality = '';
+  int _selectedLineNo = 1;
+  int _introEndSec = 0;
+  int _outroStartSec = 0;
+  bool _outroHandled = false;
+  int _sleepRemainingSec = 0;
+  Timer? _autoNextTimer;
+  int _autoNextRemaining = 0;
+  final math.Random _random = math.Random();
+
+  bool get _isAudio => _mediaType == 'audio';
+
+  /// 统一播放状态：后台音频优先，否则看 video_player。
+  bool get _playing {
+    final handler = _audioHandler;
+    if (handler != null) return handler.playing;
+    return _controller?.value.isPlaying ?? false;
+  }
+
+  /// 统一当前位置（秒）。
+  int get _positionSec {
+    final handler = _audioHandler;
+    if (handler != null) return handler.position.inSeconds;
+    return _controller?.value.position.inSeconds ?? _lastKnownPosition;
+  }
+
+  /// 统一总时长（秒）。
+  int get _durationSecSafe {
+    final handler = _audioHandler;
+    if (handler != null) {
+      final d = handler.duration?.inSeconds ?? 0;
+      if (d > 0) return d;
+    }
+    return _controller?.value.duration.inSeconds ?? _durationSec;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _taskId = widget.taskId;
+    _mediaType = widget.mediaType ?? 'video';
+    _title = widget.titleHint ?? '';
+    _prepare();
+  }
+
+  Future<void> _prepare() async {
+    try {
+      final data = await (await localApp(context)).settings.profileSettings(widget.profileId);
+      final settings = Map<String, dynamic>.from(data['settings'] as Map? ?? {});
+      _autoplayNext = _flag(settings['autoplay_next']);
+      _subtitlesOn = _flag(settings['show_subtitles']);
+      _allowSubtitleToggle = settings['allow_subtitle_toggle'] == null
+          ? true
+          : _flag(settings['allow_subtitle_toggle']);
+      _defaultSpeed = _speedValue(settings['default_speed']);
+      _speed = _defaultSpeed;
+      _repeatMode = _repeatValue(settings['repeat_mode']);
+      _subtitleLang = '${settings['subtitle_lang'] ?? ''}';
+      _skipIntro = settings['skip_intro'] == null ? true : _flag(settings['skip_intro']);
+      _skipOutro = settings['skip_outro'] == null ? true : _flag(settings['skip_outro']);
+    } catch (_) {
+      // Preferences are optional; playback should still work.
+    }
+    if (mounted) await _authorize();
+  }
+
+  bool _flag(dynamic value) =>
+      value == true || value == 1 || value == '1' || value == 'true' || value == 'on';
+
+  /// 阶段 2：加载剧集的线路/清晰度/音轨选项。
+  /// 没有多版本时静默退化为单轨播放。
+  Future<void> _loadMediaOptions() async {
+    if (_episodeId.isEmpty) return;
+    try {
+      // 单机：本地多版本媒体表（没有多版本时返回空线路，静默退化为单轨）。
+      final data = await (await LocalApp.instance()).media.playbackOptions(_episodeId);
+      final opts = PlaybackOptions.fromJson(
+        Map<String, dynamic>.from(data['options'] as Map? ?? {}),
+      );
+      if (!mounted) return;
+      setState(() {
+        _mediaOptions = opts;
+        if (opts.lines.isNotEmpty) {
+          _selectedLineNo = opts.lines.first.no;
+          final qs = opts.lines.first.qualities;
+          _selectedQuality = qs.isNotEmpty ? qs.first.quality : '';
+        }
+        if (opts.audioTracks.isNotEmpty) {
+          _selectedTrack = opts.audioTracks.first.code;
+        }
+      });
+    } catch (_) {
+      // 多版本是可选的，拉不到就用默认单轨
+    }
+  }
+
+  /// 切换音轨 / 清晰度 / 线路。
+  /// 真实切换：找到匹配的媒体版本 → 保持进度 → 重建播放器。
+  Future<void> _selectMedia({String? track, String? quality, int? lineNo}) async {
+    setState(() {
+      if (track != null) _selectedTrack = track;
+      if (quality != null) _selectedQuality = quality;
+      if (lineNo != null) _selectedLineNo = lineNo;
+    });
+
+    final target = _resolveMedia();
+    if (target == null) {
+      showAppSnack(context, '没有找到匹配的版本');
+      return;
+    }
+
+    final parts = <String>[];
+    if (track != null) parts.add(_trackLabel(track));
+    if (quality != null) parts.add(target.qualityLabel);
+    if (lineNo != null) parts.add(target.lineName.isEmpty ? '线路 $lineNo' : target.lineName);
+
+    final resumeAt = _controller?.value.position.inSeconds ?? _lastKnownPosition;
+    await _switchMedia(target, resumeAt, parts.join(' · '));
+  }
+
+  /// 按当前选择（音轨/清晰度/线路）从媒体版本里挑一条。
+  MediaVariant? _resolveMedia() {
+    final all = <MediaVariant>[];
+    for (final line in _mediaOptions.lines) {
+      if (line.no != _selectedLineNo) continue;
+      for (final q in line.qualities) {
+        all.add(
+          MediaVariant(
+            id: q.id,
+            episodeId: _episodeId,
+            lineNo: line.no,
+            lineName: line.name,
+            quality: q.quality,
+            widthPx: q.widthPx,
+            heightPx: q.heightPx,
+            bitrateKbps: q.bitrateKbps,
+            audioTrack: q.audioTrack,
+            audioTrackName: '',
+            isDefault: q.isDefault,
+          ),
+        );
+      }
+    }
+    if (all.isEmpty) return null;
+    var candidates = all;
+    if (_selectedTrack.isNotEmpty) {
+      final byTrack = all.where((m) => m.audioTrack == _selectedTrack).toList();
+      if (byTrack.isNotEmpty) candidates = byTrack;
+    }
+    if (_selectedQuality.isNotEmpty) {
+      final byQuality = candidates.where((m) => m.quality == _selectedQuality).toList();
+      if (byQuality.isNotEmpty) candidates = byQuality;
+    }
+    return candidates.first;
+  }
+
+  /// 切换媒体：拿新地址 → 保持进度 → 重建 controller。
+  Future<void> _switchMedia(MediaVariant target, int resumeAt, String label) async {
+    String? absolute;
+    if (target.mediaUrl != null && target.mediaUrl!.isNotEmpty) {
+      absolute = _absoluteMediaUrl(target.mediaUrl!);
+    } else if (target.mediaPath != null && target.mediaPath!.isNotEmpty) {
+      absolute = _absoluteMediaUrl(target.mediaPath!);
+    }
+    if (absolute == null) {
+      showAppSnack(context, '这个版本没有可播放的地址', error: true);
+      return;
+    }
+    if (absolute == _mediaUrl) {
+      showAppSnack(context, '已经是 $label');
+      return;
+    }
+
+    final wasPlaying = _controller?.value.isPlaying ?? false;
+    setState(() => _initializing = true);
+    try {
+      _ticker?.cancel();
+      _controller?.removeListener(_onControllerUpdate);
+      await _controller?.pause();
+      await _controller?.dispose();
+      _controller = null;
+
+      _mediaUrl = absolute;
+      await _initPlayer(resumeAt);
+      if (!mounted) return;
+      if (wasPlaying) await _controller?.play();
+      showAppSnack(context, '已切换到 $label');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _initializing = false);
+      showAppSnack(context, '切换失败：${friendlyError(e)}', error: true);
+    }
+  }
+
+  String _trackLabel(String code) {
+    switch (code) {
+      case 'zh':
+        return '中文';
+      case 'en':
+        return 'English';
+      case 'original':
+        return '原声';
+      default:
+        return code;
+    }
+  }
+
+  SubtitleTrack? _pickSubtitleTrack() {
+    if (_subtitleTracks.isEmpty) return null;
+    if (_subtitleLang.isNotEmpty) {
+      for (final track in _subtitleTracks) {
+        if (track.lang == _subtitleLang) return track;
+      }
+    }
+    return _subtitleTracks.firstWhere(
+      (track) => track.isDefault,
+      orElse: () => _subtitleTracks.first,
+    );
+  }
+
+  /// 单机模式的媒体地址就是它本身：
+  ///   * 网络地址（`http(s)://`）原样返回
+  ///   * 本地文件路径（`file://` / 绝对路径 / `media/a.mp4` 这类相对路径）也原样返回
+  /// 单机没有服务器，没有再拼 `baseUrl` 的必要。
+  String _absoluteMediaUrl(String url) => url;
+
+  double _speedValue(dynamic value) {
+    final parsed = double.tryParse('${value ?? ''}');
+    if (parsed == null) return 1.0;
+    return parsed.clamp(0.75, 1.5).toDouble();
+  }
+
+  int _repeatValue(dynamic value) {
+    switch ('${value ?? ''}') {
+      case 'all':
+      case '1':
+        return 1;
+      case 'one':
+      case '2':
+        return 2;
+      default:
+        return 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _ticker?.cancel();
+    _autoNextTimer?.cancel();
+    _controller?.dispose();
+    // 阶段 C1：离开页面必须停掉后台音频，否则会一直响。
+    unawaited(_audioHandler?.stop());
+    _audioHandler = null;
+    SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.dark);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // 阶段 C1：走后台音频通道时，切后台/锁屏不能暂停 ——
+    // 这正是引入 audio_service 的目的。视频仍照旧暂停（后台放视频没有意义，也费流量）。
+    if (_audioHandler != null) return;
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _pause();
+    }
+  }
+
+  Future<void> _authorize() async {
+    setState(() {
+      _authorizing = true;
+      _error = null;
+      _authErrorData = null;
+      _locked = false;
+      _lockReason = null;
+      _completionShown = false;
+      _pendingSec = 0;
+      _seq = 0;
+      _tickCount = 0;
+      _controller?.dispose();
+      _controller = null;
+      _sessionId = null;
+      _subtitleTracks = const [];
+      _cues = const [];
+      _activeSubtitle = null;
+      _introEndSec = 0;
+      _outroStartSec = 0;
+      _outroHandled = false;
+      _autoNextTimer?.cancel();
+      _autoNextRemaining = 0;
+    });
+    try {
+      // 单机：本地跑完「播放前检查 → 开会话」，抛的拒绝异常结构与
+      // ApiException 对齐（code / message / data），下面的 catch 分支通用。
+      final data = await (await LocalApp.instance()).authorizePlay(
+        widget.profileId,
+        _episodeId,
+        taskId: _taskId,
+      );
+      if (!mounted) return;
+      _sessionId = data['sessionId'] as String?;
+      _mediaUrl = _absoluteMediaUrl(data['mediaUrl']?.toString() ?? '');
+
+      // 阶段 2.1（C2）：优先读本地已下载的文件 —— 断网也能播。
+      // 注意：仍然要先 authorize 拿到 sessionId，因为观看时长需要计数，
+      // 这是家庭版的时长管控基础，不能因为离线就绕过。
+      try {
+        final localPath = await DownloadService.localPathFor(_episodeId);
+        if (localPath != null && localPath.isNotEmpty) {
+          _playingLocalFile = true;
+          _localFilePath = localPath;
+        }
+      } catch (_) {
+        /* 查不到就当没下载 */
+      }
+      _mediaType = data['mediaType']?.toString() ?? _mediaType;
+      _quota = data['quota'] is Map ? Quota.fromJson(Map<String, dynamic>.from(data['quota'] as Map)) : _quota;
+      final episode = data['episode'] is Map ? Map<String, dynamic>.from(data['episode'] as Map) : <String, dynamic>{};
+      final parsedEpisode = Episode.fromJson(episode);
+      _title = parsedEpisode.title.isNotEmpty ? parsedEpisode.title : _title;
+      _coverUrl = parsedEpisode.coverUrl;
+      _contentId = parsedEpisode.contentId;
+      _durationSec = parsedEpisode.durationSec;
+      _subtitleTracks = parsedEpisode.subtitles;
+      _introEndSec = parsedEpisode.introEndSec;
+      _outroStartSec = parsedEpisode.outroStartSec;
+      // 阶段 1.6：点读词表（后端授权响应直接带 episode.pointWords）
+      _pointWords = (episode['pointWords'] as List? ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      _dismissedPointWords.clear();
+      _activeSubtitle = _pickSubtitleTrack();
+      // P2：根据已有轨道推断初始档位
+      _subtitleMode = _inferSubtitleMode();
+      final resume = asInt(data['resumePositionSec']);
+      _lastKnownPosition = resume;
+      setState(() => _authorizing = false);
+      if (_contentId.isNotEmpty) _loadQueue();
+      if (_subtitlesOn && _activeSubtitle != null) {
+        unawaited(_loadSubtitle(_activeSubtitle!));
+      }
+      unawaited(_loadMediaOptions());
+      // 阶段 2.5：视频播完后推荐配套音频
+      if (!_isAudio) unawaited(_loadRelatedAudio());
+      await _initPlayer(resume);
+    } on LocalPlayException catch (e) {
+      _handleAuthorizeRejection(e.code, e.message, e.data);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _authorizing = false;
+        _error = friendlyError(e);
+      });
+    }
+  }
+
+  /// 播放被拒（禁播时段 / 额度用完 / 先完成计划）时统一落到这里。
+  ///
+  /// 两种模式共用：联网抛 `ApiException`，单机抛 `LocalPlayException`，
+  /// 两者的 `code / message / data` 语义一致。
+  void _handleAuthorizeRejection(String code, String message, Map<String, dynamic>? data) {
+    if (!mounted) return;
+    setState(() {
+      _authorizing = false;
+      _error = message;
+      _authErrorData = data;
+      _locked = code == 'QUOTA_EXHAUSTED' || code == 'QUIET_HOURS' || code == 'SESSION_LIMIT';
+      _lockReason = code;
+      if (data?['quota'] is Map) {
+        _quota = Quota.fromJson(Map<String, dynamic>.from(data!['quota'] as Map));
+      }
+    });
+  }
+
+  Future<void> _loadQueue() async {
+    final preset = widget.queue;
+    if (preset != null && preset.isNotEmpty) {
+      final index = preset.indexWhere((e) => e.id == _episodeId);
+      setState(() {
+        _queue = preset;
+        _queueIndex = index;
+      });
+      return;
+    }
+    try {
+      final detail = await (await LocalApp.instance()).contentDetail(
+        _contentId,
+        profileId: widget.profileId,
+      );
+      if (detail == null || !mounted) return;
+      final content = ContentItem.fromJson(Map<String, dynamic>.from(detail));
+      final active = content.episodes.where((e) => e.status == 'active' && e.mediaAvailable).toList();
+      final index = active.indexWhere((e) => e.id == _episodeId);
+      setState(() {
+        _queue = active;
+        _queueIndex = index;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _loadSubtitle(SubtitleTrack track) async {
+    try {
+      final raw = await _readSubtitleText(track);
+      final cues = parseSubtitleCues(raw);
+      if (!mounted) return;
+      setState(() {
+        _activeSubtitle = track;
+        _cues = cues;
+        _subtitlesOn = cues.isNotEmpty;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _cues = const [];
+        _subtitlesOn = false;
+      });
+      showAppSnack(context, friendlyError(error), error: true);
+    }
+  }
+
+  Future<void> _initPlayer(int resumeSec) async {
+    if (_mediaUrl == null || _mediaUrl!.isEmpty) {
+      setState(() => _error = '这个节目还没有可播放的媒体文件');
+      return;
+    }
+    setState(() => _initializing = true);
+
+    // 阶段 C1：音频（或只听模式）走后台服务，
+    // 否则关屏幕/切后台系统会回收 video_player，声音就断了。
+    if (_shouldUseBackgroundAudio) {
+      await _initBackgroundAudio(resumeSec);
+      return;
+    }
+
+    // 阶段 2.1：优先本地文件（离线可播）
+    final localPath = _playingLocalFile ? _localFilePath : null;
+    final controller = (localPath != null && localPath.isNotEmpty)
+        ? VideoPlayerController.file(File(localPath))
+        : VideoPlayerController.networkUrl(Uri.parse(_mediaUrl!));
+    try {
+      await controller.initialize();
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      controller.addListener(_onControllerUpdate);
+      await controller.setLooping(false);
+      await controller.setPlaybackSpeed(_speed);
+      final durationSec = controller.value.duration.inSeconds;
+      if (resumeSec > 3 && durationSec > resumeSec + 4) {
+        await controller.seekTo(Duration(seconds: resumeSec));
+      }
+      if (_skipIntro && _introEndSec > 3 && _introEndSec < durationSec - 5) {
+        final current = controller.value.position.inSeconds;
+        if (current < _introEndSec) {
+          await controller.seekTo(Duration(seconds: _introEndSec));
+        }
+      }
+      setState(() {
+        _controller = controller;
+        _initializing = false;
+      });
+      _startTicker();
+      try {
+        await controller.play();
+        _needsGesture = false;
+      } catch (_) {
+        if (mounted) setState(() => _needsGesture = true);
+      }
+      if (mounted) setState(() {});
+    } catch (e) {
+      await controller.dispose();
+      if (!mounted) return;
+      setState(() {
+        _initializing = false;
+        _error = '媒体加载失败：$e';
+      });
+    }
+  }
+
+  /// 是否走后台音频通道（C1）。
+  ///
+  /// 音频内容与「只听模式」都需要关屏幕不断音，
+  /// 但只在原生平台且有可用 handler 时启用；
+  /// Web/桌面/handler 初始化失败时退回 video_player。
+  bool get _shouldUseBackgroundAudio =>
+      (_isAudio || _audioOnly) && AudioHandlerHolder.handler != null;
+
+  /// 用后台服务载入并播放。时间/播放状态由 handler 提供，
+  /// 心跳上报仍由本页的 ticker 负责，不改变计费逻辑。
+  Future<void> _initBackgroundAudio(int resumeSec) async {
+    final handler = AudioHandlerHolder.handler;
+    if (handler == null) {
+      setState(() {
+        _initializing = false;
+        _error = '后台音频不可用';
+      });
+      return;
+    }
+    try {
+      // 先把旧视频控制器拆掉，避开两路声音同时响
+      _controller?.removeListener(_onControllerUpdate);
+      await _controller?.pause();
+      await _controller?.dispose();
+      _controller = null;
+
+      final durationSec = _durationSec;
+      var startAt = resumeSec > 3 && durationSec > resumeSec + 4 ? resumeSec : 0;
+      if (_skipIntro && _introEndSec > 3 && _introEndSec < durationSec - 5 && startAt < _introEndSec) {
+        startAt = _introEndSec;
+      }
+
+      await handler.load(
+        // 阶段 2.1：本地文件优先
+        (_playingLocalFile && (_localFilePath ?? '').isNotEmpty) ? _localFilePath! : _mediaUrl!,
+        title: _title,
+        coverUrl: _coverUrl,
+        initialPosition: Duration(seconds: startAt),
+        autoPlay: true,
+      );
+      await handler.setSpeed(_speed);
+
+      if (!mounted) return;
+      setState(() {
+        _audioHandler = handler;
+        _initializing = false;
+        _needsGesture = false;
+        _lastKnownPosition = startAt;
+      });
+      _startTicker();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _initializing = false;
+        _error = '音频加载失败：$e';
+      });
+    }
+  }
+
+  /// 阶段 1.7：打开剧情配音。
+  ///
+  /// 带上当前播放位置作为默认起点 —— 孩子通常是「听到这儿想试试」
+  /// 才点进来的，默认从当前位置开始最自然。
+  Future<void> _openDubbing() async {
+    final url = _mediaUrl;
+    if (url == null || url.isEmpty) {
+      showAppSnack(context, '媒体还没准备好', error: true);
+      return;
+    }
+    final wasPlaying = _playing;
+    await _pause();
+    if (!mounted) return;
+    final startAt = _positionSec;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => DubbingScreen(
+          episodeId: _episodeId,
+          episodeTitle: _title,
+          mediaUrl: url,
+          durationSec: _durationSecSafe,
+          startSec: startAt,
+          endSec: (startAt + 12).clamp(0, _durationSecSafe > 0 ? _durationSecSafe : 9999),
+        ),
+      ),
+    );
+    if (mounted && wasPlaying) {
+      await _playPause();
+    }
+  }
+
+  /// 阶段 2.5：找一段与本集同系列的音频（看完动画后推荐）。
+  ///
+  /// 原版的学习理念是「先看后听」：同一套内容换模态再输入一遍，
+  /// 孩子对剧情已经有预期，听力理解就容易得多。
+  Future<void> _loadRelatedAudio() async {
+    if (!_isAudio) return;
+    final state = AppScope.read(context);
+    final local = await localApp(context);
+    if (!mounted) return;
+    final profile = state.activeProfile;
+    if (profile == null) return;
+
+    // P2：优先调个性化推荐接口（完播率 + 遗忘曲线 + 级别接近度）。
+    // 拿不到时退回原来的「按级别取第一条」，保证有东西可推荐。
+    try {
+      final data = await local.recommendAudio(
+        profile.id,
+        limit: 5,
+        excludeContentId: _contentId,
+      );
+      final recs = (data['items'] as List? ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      if (!mounted) return;
+      if (recs.isNotEmpty) {
+        final top = recs.first;
+        final contentId = asString(top['id']);
+        // 推荐只给了内容，还需要拿到它的 episodes 才能播放
+        final all = await local.contentList(
+          profileId: profile.id,
+          type: 'audio',
+          limit: 40,
+        );
+        if (!mounted) return;
+        final items = (all['items'] as List? ?? [])
+            .map((e) => ContentItem.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList();
+        final match = items.where((c) => c.id == contentId).toList();
+        if (match.isNotEmpty) {
+          setState(() {
+            _relatedAudio = match.first;
+            _relatedReason = asString(top['reason']);
+          });
+          return;
+        }
+      }
+    } catch (_) {
+      // 推荐接口失败就走回头路
+    }
+
+    try {
+      final data = await local.contentList(
+        profileId: profile.id,
+        type: 'audio',
+        limit: 8,
+      );
+      if (!mounted) return;
+      final items = (data['items'] as List? ?? [])
+          .map((e) => ContentItem.fromJson(Map<String, dynamic>.from(e as Map)))
+          .where((c) => c.id != _contentId)
+          .toList();
+      if (items.isEmpty) return;
+      // 优先同级别
+      items.sort((a, b) {
+        final aSame = a.levelId == profile.currentLevelId ? 0 : 1;
+        final bSame = b.levelId == profile.currentLevelId ? 0 : 1;
+        return aSame.compareTo(bSame);
+      });
+      setState(() {
+        _relatedAudio = items.first;
+        _relatedReason = '';
+      });
+    } catch (_) {
+      /* 推荐失败不打扰 */
+    }
+  }
+
+  /// 跳到推荐的音频：结束当前会话，开一个新的播放器。
+  Future<void> _openRelatedAudio() async {
+    final target = _relatedAudio;
+    if (target == null) return;
+    final state = AppScope.read(context);
+    final profile = state.activeProfile;
+    final ep = target.episodes.isNotEmpty ? target.episodes.first : null;
+    if (profile == null || ep == null) {
+      showAppSnack(context, '这段音频还没有可播放的节目', error: true);
+      return;
+    }
+    await _endCurrentSession();
+    if (!mounted) return;
+    await Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => PlayerScreen(
+          profileId: profile.id,
+          episodeId: ep.id,
+          mediaType: 'audio',
+          titleHint: target.title,
+        ),
+      ),
+    );
+  }
+
+  /// 播一个单词的素材音频（家长上传过 audio_url 时用）。
+  /// 成功播放返回 true；失败返回 false，调用方降级到 TTS。
+  Future<bool> _playWordAudio(String url) async {
+    final absolute = _absoluteMediaUrl(url);
+    if (absolute.isEmpty) return false;
+    try {
+      final c = VideoPlayerController.networkUrl(Uri.parse(absolute));
+      await c.initialize();
+      await c.setVolume(1);
+      await c.play();
+      // 单词音频通常短，播完就释放
+      final dur = c.value.duration;
+      Future.delayed(dur + const Duration(milliseconds: 200), () {
+        c.pause();
+        c.dispose();
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 阶段 1.6：根据当前播放位置，决定要不要弹点读词。
+  void _syncPointWord() {
+    if (_pointWords.isEmpty) return;
+    final pos = _positionSec;
+    // 已经有一个在显示，且仍在窗口内 → 保持不动
+    final current = _activePointWord;
+    if (current != null && shouldShowPointWord(current, pos, _dismissedPointWords)) {
+      return;
+    }
+    // 否则找一个新的
+    Map<String, dynamic>? next;
+    for (final w in _pointWords) {
+      if (shouldShowPointWord(w, pos, _dismissedPointWords)) {
+        next = w;
+        break;
+      }
+    }
+    if (next != current) {
+      setState(() => _activePointWord = next);
+    }
+  }
+
+  void _onControllerUpdate() {
+    final controller = _controller;
+    if (controller == null || !mounted) return;
+    final value = controller.value;
+    _lastKnownPosition = value.position.inSeconds;
+    if (value.hasError) {
+      setState(() => _error = value.errorDescription ?? '播放出错了');
+      return;
+    }
+    if (!_completionShown &&
+        !_locked &&
+        value.duration.inMilliseconds > 0 &&
+        value.position.inMilliseconds >= value.duration.inMilliseconds - 350) {
+      _onPlaybackEnded();
+      return;
+    }
+    if (!_completionShown &&
+        !_locked &&
+        _skipOutro &&
+        !_outroHandled &&
+        _outroStartSec > 0 &&
+        value.duration.inSeconds > _outroStartSec + 2 &&
+        value.position.inSeconds >= _outroStartSec) {
+      _outroHandled = true;
+      _onPlaybackEnded();
+    }
+  }
+
+  void _startTicker() {
+    _ticker?.cancel();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+  }
+
+  void _tick() {
+    if (!mounted || _locked || _completionShown || _exiting) return;
+    // 两条通道二选一：后台音频时没有 video controller
+    final controller = _controller;
+    final handler = _audioHandler;
+    if (controller == null && handler == null) return;
+    if (_sleepRemainingSec > 0) {
+      _sleepRemainingSec -= 1;
+      if (_sleepRemainingSec <= 0) {
+        _sleepRemainingSec = 0;
+        unawaited(_pause());
+        if (mounted) showAppSnack(context, '定时关闭时间到，已经暂停播放');
+        setState(() {});
+        return;
+      }
+      setState(() {});
+    }
+    // 只有真的在播才计时，避免暂停时白扣额度
+    if (handler != null) {
+      if (handler.playing) _pendingSec += 1;
+    } else {
+      final value = controller!.value;
+      if (value.isPlaying && !value.isBuffering && !value.hasError) {
+        _pendingSec += 1;
+      }
+    }
+    _tickCount += 1;
+    if (_tickCount % 15 == 0) {
+      _beat();
+    }
+    // 阶段 1.6：检查是否有该弹出来的点读词
+    _syncPointWord();
+    // 后台音频没有 controller listener 帮忙刷新，
+    // 由 ticker 每秒重建一次，否则进度条与时间不动。
+    if (handler != null && mounted) {
+      setState(() {
+        _lastKnownPosition = _positionSec;
+      });
+    }
+  }
+
+  Future<void> _beat({String? state, bool force = false}) async {
+    if (!mounted || _sessionId == null || _beating || _exiting) return;
+    final pending = _pendingSec;
+    if (!force && pending <= 0 && state != 'paused') {
+      // Still send an occasional zero heartbeat to learn about quiet hours / locks.
+      if (_tickCount % 60 != 0) return;
+    }
+    _beating = true;
+    final sendSec = math.min(pending, 20);
+    final seq = _seq + 1;
+    final position = _positionSec;
+    await _beatLocally(sendSec: sendSec, seq: seq, position: position);
+  }
+
+  /// 单机版心跳：本地累计时长 / 推进任务 / 重算配额。
+  ///
+  /// 本地不拉网络，所以不会出现「网络有点慢」的提示；这里也顺手把
+  /// 本地自动解锁的徽章交给同一个弹窗队列（与联网行为一致）。
+  Future<void> _beatLocally({
+    required int sendSec,
+    required int seq,
+    required int position,
+  }) async {
+    try {
+      final data = await LocalApp.instance();
+      // 心跳：本地只认位置增量，sendSec 仅用于对齐联网日志语义。
+      await data.plans.heartbeat(_sessionId!, positionSec: position, seq: seq);
+      _seq = seq;
+      _pendingSec = math.max(0, _pendingSec - sendSec);
+      if (!mounted) return;
+
+      // 任务是否被心跳自动标成完成（看完 80% 就完成）。
+      final beforeTask = _taskId;
+      final taskDone = await _localTaskCompleted(beforeTask);
+      if (taskDone) _showTaskBadge();
+
+      // 重算配额 + 锁状态（额度用完 / 单次上限到）。
+      final quota = await data.plans.homeQuota(widget.profileId);
+      final mediaQuota = quota[_mediaType == 'audio' ? 'audio' : 'video'];
+      if (!mounted) return;
+      setState(() {
+        if (mediaQuota is Map) {
+          _quota = Quota.fromJson(Map<String, dynamic>.from(mediaQuota));
+        }
+        _syncWarning = null;
+        final remaining = _quota?.remainingSec ?? -1;
+        final unlimited = _quota?.unlimited ?? false;
+        if (!unlimited && remaining == 0) {
+          _locked = true;
+          _lockReason = 'QUOTA_EXHAUSTED';
+        }
+      });
+      if (_locked) _onLocked();
+
+      // 本地自动徽章：心跳推进任务后重新检查一遍，新解锁的排队弹窗。
+      await _checkLocalBadges();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _syncWarning = '记录进度时出了点问题，下次会自动补上');
+    } finally {
+      _beating = false;
+    }
+  }
+
+  /// 本地：某个任务是否已经完成。
+  Future<bool> _localTaskCompleted(String? taskId) async {
+    if (taskId == null || taskId.isEmpty) return false;
+    final local = await LocalApp.instance();
+    final rows = await local.db.query(
+      'daily_tasks',
+      columns: <String>['status'],
+      where: 'id = ?',
+      whereArgs: <Object?>[taskId],
+      limit: 1,
+    );
+    return rows.isNotEmpty && (rows.first['status'] as String?) == 'completed';
+  }
+
+  /// 本地：跑一遍自动徽章，把新解锁的交给弹窗队列。
+  Future<void> _checkLocalBadges() async {
+    if (_profileIdForBadges.isEmpty) return;
+    final local = await LocalApp.instance();
+    final doneRows = await local.db.rawQuery(
+      '''
+      SELECT COUNT(1) AS n FROM daily_tasks t
+      JOIN daily_plans p ON p.id = t.plan_id
+      WHERE p.profile_id = ? AND t.status = 'completed'
+      ''',
+      <Object?>[_profileIdForBadges],
+    );
+    final done = (doneRows.first['n'] as int?) ?? 0;
+    final stats = await local.wordStats(_profileIdForBadges, 999);
+    final codes = await local.growth.checkAutoBadges(
+      _profileIdForBadges,
+      totalTasksDone: done,
+      masteredWords: toInt(stats['mastered']),
+    );
+    if (codes.isEmpty) return;
+    final all = await local.growth.badges(_profileIdForBadges);
+    final badges = all
+        .where((b) => codes.contains('${b["code"]}'))
+        .map((b) => GrowthBadge.fromJson(Map<String, dynamic>.from(b)))
+        .toList();
+    if (badges.isEmpty) return;
+    _maybeShowNewBadges(
+      badges
+          .map((b) => <String, dynamic>{
+                'id': b.id,
+                'code': b.code,
+                'title': b.title,
+                'description': b.description,
+                'icon': b.icon,
+                'earned': true,
+              })
+          .toList(),
+    );
+  }
+
+  void _showTaskBadge() {
+    if (!mounted) return;
+    setState(() => _taskBadge = true);
+    Future.delayed(const Duration(seconds: 4), () {
+      if (mounted) setState(() => _taskBadge = false);
+    });
+  }
+
+  /// 当前孩子的 id（播放心跳的自动徽章检查用）。
+  String get _profileIdForBadges => widget.profileId;
+
+  /// 弹新解锁的徽章（修复：徽章弹窗时机）。
+  ///
+  /// 后端在任务完成时返回 `newBadges`，这里排队逐个弹。
+  /// 播放中弹窗会遮挡画面，所以先暂停，关掉后恢复。
+  void _maybeShowNewBadges(dynamic raw) {
+    if (raw is! List || raw.isEmpty) return;
+    if (_badgesShowing) return;
+    final badges = raw
+        .map((e) => GrowthBadge.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+    unawaited(_queueBadgeDialogs(badges));
+  }
+
+  Future<void> _queueBadgeDialogs(List<GrowthBadge> badges) async {
+    _badgesShowing = true;
+    final wasPlaying = _playing;
+    try {
+      if (wasPlaying) await _pause();
+      for (var i = 0; i < badges.length; i++) {
+        if (!mounted) return;
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => BadgeUnlockDialog(
+            badge: badges[i],
+            remaining: badges.length - i - 1,
+          ),
+        );
+      }
+    } finally {
+      _badgesShowing = false;
+      // 弹完继续播，不让弹窗打断学习节奏
+      if (mounted && wasPlaying && !_locked && !_completionShown) {
+        await _playPause();
+      }
+    }
+  }
+
+  Future<void> _onPlaybackEnded() async {
+    if (_completionShown || !mounted) return;
+    setState(() => _completionShown = true);
+    await _controller?.pause();
+    await _beat(force: true, state: 'paused');
+    if (!mounted) return;
+    if (_repeatMode == 2) {
+      await _replay();
+      return;
+    }
+    if (_autoplayNext && _canAdvance) {
+      _startAutoNext();
+      return;
+    }
+    setState(() {});
+  }
+
+  void _startAutoNext() {
+    _autoNextTimer?.cancel();
+    setState(() => _autoNextRemaining = 3);
+    _autoNextTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_autoNextRemaining <= 1) {
+        timer.cancel();
+        setState(() => _autoNextRemaining = 0);
+        unawaited(_playNextEpisode());
+      } else {
+        setState(() => _autoNextRemaining -= 1);
+      }
+    });
+  }
+
+  void _onLocked() {
+    _pauseBoth();
+    if (_syncWarning != null) return;
+    if (mounted) setState(() {});
+  }
+
+  /// 两条通道都要停：锁定时不能让后台音频继续响。
+  void _pauseBoth() {
+    _controller?.pause();
+    unawaited(_audioHandler?.pause());
+  }
+
+  Future<void> _pause() async {
+    final handler = _audioHandler;
+    if (handler != null) {
+      if (handler.playing) {
+        await handler.pause();
+        await _beat(force: true, state: 'paused');
+      }
+      if (mounted) setState(() {});
+      return;
+    }
+    final controller = _controller;
+    if (controller == null) return;
+    if (controller.value.isPlaying) {
+      await controller.pause();
+      await _beat(force: true, state: 'paused');
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _playPause() async {
+    if (_locked || _completionShown) return;
+
+    // 后台音频通道
+    final handler = _audioHandler;
+    if (handler != null) {
+      try {
+        if (handler.playing) {
+          await _pause();
+        } else {
+          await handler.play();
+          if (mounted) setState(() {});
+        }
+      } catch (e) {
+        if (mounted) showAppSnack(context, '播放失败：$e', error: true);
+      }
+      return;
+    }
+
+    final controller = _controller;
+    if (controller == null) return;
+    if (_needsGesture) {
+      try {
+        await controller.play();
+        if (mounted) setState(() => _needsGesture = false);
+        return;
+      } catch (e) {
+        if (mounted) showAppSnack(context, '请再点一次播放：$e', error: true);
+        return;
+      }
+    }
+    if (controller.value.isPlaying) {
+      await _pause();
+    } else {
+      await controller.play();
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _seekRelative(int seconds) async {
+    // 后台音频：handler 自己管 position/duration
+    final handler = _audioHandler;
+    if (handler != null) {
+      final target = handler.position + Duration(seconds: seconds);
+      final duration = handler.duration ?? Duration.zero;
+      final clamped = Duration(
+        milliseconds: target.inMilliseconds.clamp(0, math.max(0, duration.inMilliseconds)),
+      );
+      await handler.seek(clamped);
+      _lastKnownPosition = clamped.inSeconds;
+      if (mounted) setState(() {});
+      return;
+    }
+
+    final controller = _controller;
+    if (controller == null) return;
+    final target = controller.value.position + Duration(seconds: seconds);
+    final duration = controller.value.duration;
+    final clamped = Duration(
+      milliseconds: target.inMilliseconds.clamp(0, math.max(0, duration.inMilliseconds)),
+    );
+    await controller.seekTo(clamped);
+    _lastKnownPosition = clamped.inSeconds;
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _setSpeed(double speed) async {
+    setState(() {
+      _speed = speed;
+    });
+    await _controller?.setPlaybackSpeed(speed);
+    await _audioHandler?.setSpeed(speed);
+  }
+
+  Future<void> _unlockByParent() async {
+    final allowed = await requestParentPin(
+      context,
+      title: '家长解锁',
+      message: _lockReason == 'QUIET_HOURS'
+          ? '当前属于休息时段。输入家长密码后仍需要在家长中心调整休息时段。'
+          : '输入家长密码，为这次观看增加 15 分钟。',
+    );
+    if (!allowed || !mounted) return;
+    try {
+      // 单机：本地把已用时长减回去（等价于补额度）。
+      final data = await (await LocalApp.instance()).unlockSession(
+        profileId: widget.profileId,
+        mediaType: _mediaType,
+        minutes: 15,
+      );
+      if (!mounted) return;
+      setState(() {
+        if (data['quota'] is Map) {
+          _quota = Quota.fromJson(Map<String, dynamic>.from(data['quota'] as Map));
+        }
+        _locked = false;
+        _lockReason = null;
+        _authErrorData = null;
+        _error = null;
+      });
+      if (_sessionId != null && _controller != null) {
+        await _controller!.play();
+        _startTicker();
+      } else {
+        await _authorize();
+      }
+    } catch (e) {
+      if (mounted) showAppSnack(context, '解锁失败：$e', error: true);
+    }
+  }
+
+  int? _nextIndex({required bool wrap}) {
+    if (_queue.length <= 1 || _queueIndex < 0) return null;
+    if (_shuffle) {
+      final candidates = [
+        for (var i = 0; i < _queue.length; i++)
+          if (i != _queueIndex) i,
+      ];
+      return candidates[_random.nextInt(candidates.length)];
+    }
+    final next = _queueIndex + 1;
+    if (next < _queue.length) return next;
+    return wrap ? 0 : null;
+  }
+
+  int? _previousIndex({required bool wrap}) {
+    if (_queue.length <= 1 || _queueIndex < 0) return null;
+    final previous = _queueIndex - 1;
+    if (previous >= 0) return previous;
+    return wrap ? _queue.length - 1 : null;
+  }
+
+  bool get _canAdvance => _nextIndex(wrap: _repeatMode == 1 || _shuffle) != null;
+  bool get _canGoPrevious => _previousIndex(wrap: _repeatMode == 1) != null;
+
+  Future<void> _playNextEpisode() async {
+    final index = _nextIndex(wrap: _repeatMode == 1 || _shuffle);
+    if (index == null) return;
+    await _playEpisodeAt(index);
+  }
+
+  Future<void> _playPreviousEpisode() async {
+    final index = _previousIndex(wrap: _repeatMode == 1);
+    if (index == null) return;
+    await _playEpisodeAt(index);
+  }
+
+  Future<void> _playEpisodeAt(int index) async {
+    if (_exiting || index < 0 || index >= _queue.length) return;
+    if (index == _queueIndex) {
+      await _replay();
+      return;
+    }
+    _autoNextTimer?.cancel();
+    final next = _queue[index];
+    await _endCurrentSession();
+    final oldController = _controller;
+    _controller = null;
+    await oldController?.pause();
+    await oldController?.dispose();
+    if (!mounted) return;
+    setState(() {
+      _episodeId = next.id;
+      _taskId = null;
+      _title = next.title;
+      _coverUrl = next.coverUrl;
+      _durationSec = next.durationSec;
+      _completionShown = false;
+      _locked = false;
+      _lockReason = null;
+      _queueIndex = index;
+      _autoNextRemaining = 0;
+      _error = null;
+      _mediaUrl = null;
+    });
+    await _authorize();
+  }
+
+  Future<void> _replay() async {
+    final controller = _controller;
+    if (controller == null) return;
+    _autoNextTimer?.cancel();
+    _outroHandled = false;
+    await controller.seekTo(Duration.zero);
+    _lastKnownPosition = 0;
+    setState(() {
+      _completionShown = false;
+      _autoNextRemaining = 0;
+    });
+    await controller.play();
+  }
+
+  void _cycleRepeat() {
+    final nextMode = (_repeatMode + 1) % 3;
+    setState(() => _repeatMode = nextMode);
+    final label = switch (nextMode) {
+      1 => '列表循环',
+      2 => '单集循环',
+      _ => '不循环',
+    };
+    showAppSnack(context, '播放模式：$label');
+  }
+
+  void _toggleShuffle() {
+    setState(() => _shuffle = !_shuffle);
+    showAppSnack(context, _shuffle ? '随机播放已开启' : '随机播放已关闭');
+  }
+
+  void _toggleAudioOnly() {
+    setState(() => _audioOnly = !_audioOnly);
+    showAppSnack(context, _audioOnly ? '已切换到只听模式，画面已收起' : '已恢复视频画面');
+  }
+
+  void _setSleepTimer(int minutes) {
+    setState(() => _sleepRemainingSec = minutes * 60);
+    if (minutes == 0) {
+      showAppSnack(context, '已取消定时关闭');
+    } else {
+      showAppSnack(context, '$minutes 分钟后自动暂停');
+    }
+  }
+
+  /// P2：字幕菜单从「按轨道列出」改为「四档选择」。
+  /// 家长不需要理解什么是“轨道”，只需要「中文 / 英文 / 双语 / 关」。
+  Future<void> _showSubtitleMenu() async {
+    if (!_allowSubtitleToggle) return;
+    final modes = _availableSubtitleModes;
+    final selected = await showModalBottomSheet<SubtitleMode>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const ListTile(
+              dense: true,
+              title: Text('字幕', style: TextStyle(fontWeight: FontWeight.w800)),
+            ),
+            for (final mode in modes)
+              ListTile(
+                leading: Icon(
+                  switch (mode) {
+                    SubtitleMode.off => Icons.subtitles_off_rounded,
+                    SubtitleMode.bilingual => Icons.translate_rounded,
+                    _ => Icons.subtitles_rounded,
+                  },
+                ),
+                title: Text(_modeLabel(mode)),
+                trailing: _subtitleMode == mode
+                    ? const Icon(Icons.check_rounded, size: 20)
+                    : null,
+                onTap: () => Navigator.of(sheetContext).pop(mode),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || selected == null) return;
+    await _applySubtitleMode(selected);
+  }
+
+  Future<void> _endCurrentSession() async {
+    final sessionId = _sessionId;
+    if (sessionId == null) return;
+    _ticker?.cancel();
+    if (_beating) {
+      var waited = 0;
+      while (_beating && waited < 3000) {
+        await Future.delayed(const Duration(milliseconds: 120));
+        waited += 120;
+      }
+    }
+    final sendSec = math.min(_pendingSec, 20);
+    final position = _controller?.value.position.inSeconds ?? _lastKnownPosition;
+    final seq = _seq + 1;
+    try {
+      // 单机：把最后一段时长结掉（与心跳同一套记账逻辑）。
+      await (await LocalApp.instance()).plans.endSession(sessionId, positionSec: position);
+      _seq = seq;
+      _pendingSec = math.max(0, _pendingSec - sendSec);
+    } catch (_) {}
+    _sessionId = null;
+  }
+
+  Future<void> _requestExit() async {
+    if (_exiting) return;
+    if (_completionShown) {
+      await _exit();
+      return;
+    }
+    final elapsed = _controller?.value.position.inSeconds ?? 0;
+    final ok = await showConfirmDialog(
+      context,
+      title: '结束这次观看？',
+      message: elapsed > 0
+          ? '已经进行 ${durationLabel(elapsed)}。已观看的时长会自动记入今天。'
+          : '还没有开始播放，确定离开吗？',
+      confirmLabel: '结束观看',
+      cancelLabel: '继续看',
+    );
+    if (ok && mounted) await _exit();
+  }
+
+  Future<void> _exit() async {
+    if (_exiting) return;
+    _autoNextTimer?.cancel();
+    setState(() => _exiting = true);
+    await _controller?.pause();
+    await _endCurrentSession();
+    if (!mounted) return;
+    setState(() => _allowPop = true);
+    _ticker?.cancel();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.of(context).pop();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lockMessage = _lockMessage();
+    return PopScope(
+      canPop: _allowPop,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _requestExit();
+      },
+      child: Scaffold(
+        backgroundColor: _isAudio ? const Color(0xFF263C32) : Colors.black,
+        body: AnimatedContainer(
+          duration: const Duration(milliseconds: 260),
+          decoration: BoxDecoration(
+            gradient: _isAudio
+                ? const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF1F352B), Color(0xFF2F5040), Color(0xFF1D2E38)],
+                  )
+                : null,
+            color: _isAudio ? null : Colors.black,
+          ),
+          child: SafeArea(
+            child: Stack(
+              children: [
+                Positioned.fill(child: _buildStage()),
+                Positioned.fill(child: _buildControls()),
+                if (_authorizing)
+                  const Positioned.fill(
+                    child: ColoredBox(
+                      color: Colors.black54,
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            CircularProgressIndicator(color: Colors.white),
+                            SizedBox(height: 14),
+                            Text('正在准备播放…', style: TextStyle(color: Colors.white70)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                if (_error != null && !_locked) _buildErrorOverlay(lockMessage),
+                if (_locked) _buildLockOverlay(lockMessage),
+                if (_subtitlesOn &&
+                    _cues.isNotEmpty &&
+                    !_completionShown &&
+                    !_locked &&
+                    !_authorizing &&
+                    _controller != null)
+                  _buildSubtitleOverlay(_controller!),
+                // 阶段 1.6：点读词气泡（不锁屏、不弹完成页时显示）
+          if (_activePointWord != null && !_locked && !_completionShown && !_authorizing)
+            Positioned(
+              right: 20,
+              bottom: _isAudio || _audioOnly ? 210 : 150,
+              child: PointWordBubble(
+                word: _activePointWord!,
+                onDismiss: () {
+                  final id = (_activePointWord!['id'] ?? '').toString();
+                  setState(() {
+                    _dismissedPointWords.add(id);
+                    _activePointWord = null;
+                  });
+                },
+                onSpeak: () async {
+                  final w = _activePointWord!;
+                  final text = (w['text'] ?? '').toString();
+                  if (text.isEmpty) return;
+                  HapticFeedback.selectionClick();
+                  // 先停掉播放，否则 TTS 和视频声音会叠在一起
+                  final wasPlaying = _playing;
+                  if (wasPlaying) await _pause();
+                  // 有素材音频优先用素材，否则用 TTS
+                  final audioUrl = (w['audioUrl'] ?? '').toString();
+                  var ok = false;
+                  if (audioUrl.isNotEmpty) {
+                    ok = await _playWordAudio(audioUrl);
+                  }
+                  if (!ok) {
+                    ok = await SpeechService.speakWord(text);
+                  }
+                  if (!mounted) return;
+                  if (!ok) {
+                    showAppSnack(context, '这台设备没有语音引擎，暂时读不出来', error: true);
+                  }
+                  if (wasPlaying) await _playPause();
+                },
+              ),
+            ),
+          if (_completionShown) _buildCompletionOverlay(),
+                if (_taskBadge) _buildTaskBadge(),
+                if (_syncWarning != null) _buildSyncWarning(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _lockMessage() {
+    switch (_lockReason) {
+      case 'QUIET_HOURS':
+        return '现在是休息时段，让眼睛和小脑袋都休息一下吧。';
+      case 'SESSION_LIMIT':
+        return '这次已经看得够久啦，起来走一走、喝口水吧。';
+      case 'TASKS_REQUIRED':
+      case 'FREE_PLAY_DISABLED':
+        return '今天的核心计划还没完成，先从今日计划开始吧。';
+      case 'CONTENT_UNAVAILABLE':
+        return '这个内容刚刚被下架了，换一个试试。';
+      default:
+        return _mediaType == 'audio' ? '今天的音频时间用完啦。' : '今天的动画时间用完啦。';
+    }
+  }
+
+  Widget _buildStage() {
+    final controller = _controller;
+    if (_isAudio || _audioOnly) {
+      return _AudioStage(
+        title: _title,
+        coverUrl: _coverUrl,
+        playing: _playing,
+        // 后台音频时 controller 为 null，用统一访问器取时间和时长
+        durationSec: _durationSecSafe,
+        positionSec: _positionSec,
+        speed: _speed,
+      );
+    }
+    if (controller == null || !controller.value.isInitialized) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          if (_coverUrl.isNotEmpty)
+            Opacity(
+              opacity: 0.35,
+              child: NetworkCover(url: _coverUrl, radius: 0, fit: BoxFit.cover),
+            ),
+          const Center(
+            child: Icon(Icons.play_circle_outline_rounded, size: 72, color: Colors.white24),
+          ),
+          if (_initializing)
+            const Center(
+              child: SizedBox(width: 34, height: 34, child: CircularProgressIndicator(color: Colors.white)),
+            ),
+        ],
+      );
+    }
+    final aspect = controller.value.aspectRatio <= 0 ? 16 / 9 : controller.value.aspectRatio;
+    return Center(
+      child: AspectRatio(
+        aspectRatio: aspect,
+        child: VideoPlayer(controller),
+      ),
+    );
+  }
+
+  /// P2：从可用轨道推断出四档（中文/英文/双语/无）。
+  /// 只有一种语言时退化为单一档位，不会出现选了却空白的情况。
+  List<SubtitleMode> get _availableSubtitleModes {
+    if (_subtitleTracks.isEmpty) return const [SubtitleMode.off];
+    final hasZh = _trackForLang('zh') != null;
+    final hasEn = _trackForLang('en') != null;
+    final modes = <SubtitleMode>[SubtitleMode.off];
+    if (hasZh) modes.insert(0, SubtitleMode.chinese);
+    if (hasEn) {
+      if (!hasZh) modes.insert(0, SubtitleMode.english);
+      else modes.insert(0, SubtitleMode.english);
+      if (hasZh) modes.insert(0, SubtitleMode.bilingual);
+    }
+    return modes;
+  }
+
+  /// 根据实际存在的轨道推断一个合理的初始档位。
+  SubtitleMode _inferSubtitleMode() {
+    if (!_subtitlesOn) return SubtitleMode.off;
+    final hasZh = _trackForLang('zh') != null;
+    final hasEn = _trackForLang('en') != null;
+    if (hasZh && hasEn) return SubtitleMode.bilingual;
+    if (hasEn) return SubtitleMode.english;
+    return SubtitleMode.chinese;
+  }
+
+  SubtitleTrack? _trackForLang(String lang) {
+    for (final t in _subtitleTracks) {
+      if (t.lang.toLowerCase().startsWith(lang)) return t;
+    }
+    return null;
+  }
+
+  String _modeLabel(SubtitleMode m) {
+    switch (m) {
+      case SubtitleMode.chinese:
+        return '中文';
+      case SubtitleMode.english:
+        return '英文';
+      case SubtitleMode.bilingual:
+        return '中英双语';
+      case SubtitleMode.off:
+        return '关闭字幕';
+    }
+  }
+
+  /// 切换到某个档位：加载需要的轨道。
+  Future<void> _applySubtitleMode(SubtitleMode mode) async {
+    if (mode == SubtitleMode.off) {
+      setState(() {
+        _subtitleMode = SubtitleMode.off;
+        _subtitlesOn = false;
+        _cues = const [];
+        _secondaryCues = const [];
+      });
+      return;
+    }
+
+    final zh = _trackForLang('zh');
+    final en = _trackForLang('en');
+
+    switch (mode) {
+      case SubtitleMode.chinese:
+        setState(() {
+          _subtitleMode = mode;
+          _secondaryCues = const [];
+        });
+        if (zh != null) await _loadSubtitle(zh);
+        break;
+      case SubtitleMode.english:
+        setState(() {
+          _subtitleMode = mode;
+          _secondaryCues = const [];
+        });
+        if (en != null) await _loadSubtitle(en);
+        break;
+      case SubtitleMode.bilingual:
+        setState(() => _subtitleMode = mode);
+        if (zh != null) await _loadSubtitle(zh);
+        if (en != null) await _loadSecondarySubtitle(en);
+        break;
+      case SubtitleMode.off:
+        break;
+    }
+  }
+
+  Future<void> _loadSecondarySubtitle(SubtitleTrack track) async {
+    try {
+      final raw = await _readSubtitleText(track);
+      if (!mounted) return;
+      setState(() {
+        _secondaryCues = parseSubtitleCues(raw);
+        _subtitlesOn = true;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _secondaryCues = const []);
+    }
+  }
+
+  /// P2：字幕优先读本地缓存（离线也能看），再回退远程。
+  ///
+  /// 单机模式：字幕地址要么是本机绝对路径，要么是 http(s) 地址（NAS / 网盘）。
+  /// 前者直接当文件读，读取失败就当没字幕。
+  Future<String> _readSubtitleText(SubtitleTrack track) async {
+    final local = await DownloadService.localSubtitlePathFor(_episodeId, track.lang);
+    if (local != null) {
+      try {
+        return await File(local).readAsString();
+      } catch (_) {
+        // 本地读失败就回退到原始地址
+      }
+    }
+    final path = track.url;
+    if (path.isNotEmpty && !path.startsWith('http://') && !path.startsWith('https://')) {
+      try {
+        return await File(path).readAsString();
+      } catch (_) {
+        // 读不到就当没字幕
+      }
+    }
+    return '';
+  }
+
+  SubtitleCue? _cueAt(int milliseconds) {
+    for (final cue in _cues) {
+      if (cue.start.inMilliseconds > milliseconds) break;
+      if (cue.contains(milliseconds)) return cue;
+    }
+    return null;
+  }
+
+  /// 双语模式下的第二条（英文）cue。
+  SubtitleCue? _secondaryCueAt(int milliseconds) {
+    for (final cue in _secondaryCues) {
+      if (cue.start.inMilliseconds > milliseconds) break;
+      if (cue.contains(milliseconds)) return cue;
+    }
+    return null;
+  }
+
+  Widget _buildSubtitleOverlay(VideoPlayerController controller) {
+    return Positioned(
+      left: 20,
+      right: 20,
+      bottom: _isAudio || _audioOnly ? 200 : 132,
+      child: IgnorePointer(
+        child: ValueListenableBuilder<VideoPlayerValue>(
+          valueListenable: controller,
+          builder: (context, value, child) {
+            if (!_subtitlesOn) return const SizedBox.shrink();
+            final ms = value.position.inMilliseconds;
+            final cue = _cueAt(ms);
+            // 双语：主轨之下再画一条英文
+            final second = _subtitleMode == SubtitleMode.bilingual
+                ? _secondaryCueAt(ms)
+                : null;
+            if (cue == null && second == null) return const SizedBox.shrink();
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 820),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.6),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (cue != null)
+                        Text(
+                          cue.text,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 17,
+                            height: 1.35,
+                            fontWeight: FontWeight.w600,
+                            shadows: [Shadow(color: Colors.black87, blurRadius: 4)],
+                          ),
+                        ),
+                      if (second != null) ...[
+                        if (cue != null) const SizedBox(height: 3),
+                        Text(
+                          second.text,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Color(0xFFE8E8E8),
+                            fontSize: 14.5,
+                            height: 1.3,
+                            fontWeight: FontWeight.w500,
+                            shadows: [Shadow(color: Colors.black87, blurRadius: 4)],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildControls() {
+    final controller = _controller;
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.fromLTRB(12, 8, 14, 16),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Colors.black.withValues(alpha: 0.65), Colors.transparent],
+            ),
+          ),
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: '返回',
+                onPressed: _requestExit,
+                icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _title.isEmpty ? '正在播放' : _title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _isAudio
+                          ? '音频熏听'
+                          : _audioOnly
+                              ? '动画时间 · 只听模式'
+                              : '动画时间',
+                      style: const TextStyle(color: Colors.white60, fontSize: 11.5),
+                    ),
+                  ],
+                ),
+              ),
+              if (_quota != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        _quota!.unlimited ? Icons.all_inclusive_rounded : Icons.timelapse_rounded,
+                        size: 15,
+                        color: AppColors.sun,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        _quota!.unlimited
+                            ? '不限时'
+                            : '还剩 ${quotaRemainingLabel(_quota!.remainingSec)}',
+                        style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(width: 4),
+              PopupMenuButton<double>(
+                tooltip: '播放速度',
+                initialValue: _speed,
+                onSelected: _setSpeed,
+                itemBuilder: (context) => const [
+                  PopupMenuItem(value: 0.75, child: Text('0.75× 慢一点')),
+                  PopupMenuItem(value: 1.0, child: Text('1.0× 正常')),
+                  PopupMenuItem(value: 1.25, child: Text('1.25× 稍快')),
+                  PopupMenuItem(value: 1.5, child: Text('1.5× 快一点')),
+                ],
+                icon: const Icon(Icons.speed_rounded, color: Colors.white70, size: 22),
+              ),
+              if (_allowSubtitleToggle && _subtitleTracks.isNotEmpty)
+                IconButton(
+                  tooltip: _subtitlesOn ? '关闭字幕' : '选择字幕',
+                  onPressed: _showSubtitleMenu,
+                  icon: Icon(
+                    _subtitlesOn ? Icons.subtitles_rounded : Icons.subtitles_off_rounded,
+                    color: _subtitlesOn ? AppColors.sun : Colors.white70,
+                    size: 22,
+                  ),
+                ),
+              // 阶段 2：多音轨 / 清晰度 / 线路切换（仅当内容有多个版本时显示）
+              if (_mediaOptions.hasVariants)
+                PopupMenuButton<String>(
+                  tooltip: '音轨与画质',
+                  icon: const Icon(Icons.tune_rounded, color: Colors.white70, size: 22),
+                  onSelected: (value) {
+                    if (value.startsWith('track:')) {
+                      _selectMedia(track: value.substring(6));
+                    } else if (value.startsWith('quality:')) {
+                      _selectMedia(quality: value.substring(8));
+                    } else if (value.startsWith('line:')) {
+                      _selectMedia(lineNo: int.tryParse(value.substring(5)));
+                    }
+                  },
+                  itemBuilder: (context) {
+                    final items = <PopupMenuEntry<String>>[];
+                    if (_mediaOptions.audioTracks.length > 1) {
+                      items.add(
+                        const PopupMenuItem<String>(
+                          enabled: false,
+                          height: 34,
+                          child: Text('音轨', style: TextStyle(fontWeight: FontWeight.w800)),
+                        ),
+                      );
+                      for (final t in _mediaOptions.audioTracks) {
+                        items.add(
+                          CheckedPopupMenuItem<String>(
+                            value: 'track:${t.code}',
+                            checked: _selectedTrack == t.code,
+                            child: Text(t.label),
+                          ),
+                        );
+                      }
+                      items.add(const PopupMenuDivider());
+                    }
+                    if (_mediaOptions.lines.length > 1) {
+                      items.add(
+                        const PopupMenuItem<String>(
+                          enabled: false,
+                          height: 34,
+                          child: Text('线路', style: TextStyle(fontWeight: FontWeight.w800)),
+                        ),
+                      );
+                      for (final line in _mediaOptions.lines) {
+                        items.add(
+                          CheckedPopupMenuItem<String>(
+                            value: 'line:${line.no}',
+                            checked: _selectedLineNo == line.no,
+                            child: Text(line.name),
+                          ),
+                        );
+                      }
+                      items.add(const PopupMenuDivider());
+                    }
+                    final qualities = <MediaQuality>[];
+                    for (final line in _mediaOptions.lines) {
+                      for (final q in line.qualities) {
+                        if (!qualities.any((e) => e.quality == q.quality)) {
+                          qualities.add(q);
+                        }
+                      }
+                    }
+                    if (qualities.length > 1) {
+                      items.add(
+                        const PopupMenuItem<String>(
+                          enabled: false,
+                          height: 34,
+                          child: Text('清晰度', style: TextStyle(fontWeight: FontWeight.w800)),
+                        ),
+                      );
+                      for (final q in qualities) {
+                        items.add(
+                          CheckedPopupMenuItem<String>(
+                            value: 'quality:${q.quality}',
+                            checked: _selectedQuality == q.quality,
+                            child: Text(q.label),
+                          ),
+                        );
+                      }
+                    }
+                    return items;
+                  },
+                ),
+            ],
+          ),
+        ),
+        const Spacer(),
+        if (!_locked && !_completionShown && !_authorizing) _buildBottomBar(controller),
+      ],
+    );
+  }
+
+  Widget _buildBottomBar(VideoPlayerController? controller) {
+    if (controller == null) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 30, 18, 12),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.transparent, Colors.black.withValues(alpha: 0.78)],
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _PlayerProgress(
+            controller: controller,
+            onSeek: (position) {
+              _lastKnownPosition = position.inSeconds;
+            },
+          ),
+          const SizedBox(height: 2),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (_queue.length > 1)
+                IconButton(
+                  tooltip: '上一集',
+                  onPressed: _canGoPrevious ? _playPreviousEpisode : null,
+                  icon: const Icon(Icons.skip_previous_rounded, size: 28),
+                  color: Colors.white,
+                  disabledColor: Colors.white24,
+                ),
+              IconButton(
+                tooltip: '后退 10 秒',
+                onPressed: () => _seekRelative(-10),
+                icon: const Icon(Icons.replay_10_rounded, color: Colors.white, size: 30),
+              ),
+              const SizedBox(width: 4),
+              TvFocus(
+                borderRadius: 99,
+                onTap: _playPause,
+                child: Container(
+                  width: 62,
+                  height: 62,
+                  decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                  child: Icon(
+                    _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                    size: 36,
+                    color: AppColors.forest,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                tooltip: '前进 10 秒',
+                onPressed: () => _seekRelative(10),
+                icon: const Icon(Icons.forward_10_rounded, color: Colors.white, size: 30),
+              ),
+              if (_queue.length > 1)
+                IconButton(
+                  tooltip: '下一集',
+                  onPressed: _canAdvance ? _playNextEpisode : null,
+                  icon: const Icon(Icons.skip_next_rounded, size: 28),
+                  color: Colors.white,
+                  disabledColor: Colors.white24,
+                ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (_queue.length > 1)
+                IconButton(
+                  tooltip: _shuffle ? '关闭随机播放' : '随机播放',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: _toggleShuffle,
+                  icon: Icon(
+                    Icons.shuffle_rounded,
+                    size: 21,
+                    color: _shuffle ? AppColors.sun : Colors.white54,
+                  ),
+                ),
+              if (!_isAudio)
+                IconButton(
+                  tooltip: _audioOnly ? '退出只听模式' : '只听模式',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: _toggleAudioOnly,
+                  icon: Icon(
+                    _audioOnly ? Icons.headphones_rounded : Icons.headphones_outlined,
+                    size: 21,
+                    color: _audioOnly ? AppColors.sun : Colors.white54,
+                  ),
+                ),
+              // 阶段 1.7：剧情配音入口
+              if (!_isAudio)
+                IconButton(
+                  tooltip: '给这段配音',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: _openDubbing,
+                  icon: const Icon(
+                    Icons.mic_rounded,
+                    size: 21,
+                    color: Colors.white54,
+                  ),
+                ),
+              IconButton(
+                tooltip: switch (_repeatMode) {
+                  1 => '列表循环',
+                  2 => '单集循环',
+                  _ => '不循环',
+                },
+                visualDensity: VisualDensity.compact,
+                onPressed: _cycleRepeat,
+                icon: Icon(
+                  _repeatMode == 2 ? Icons.repeat_one_rounded : Icons.repeat_rounded,
+                  size: 21,
+                  color: _repeatMode == 0 ? Colors.white54 : AppColors.sun,
+                ),
+              ),
+              PopupMenuButton<int>(
+                tooltip: _sleepRemainingSec > 0
+                    ? '定时关闭：剩余 ${durationLabel(_sleepRemainingSec)}'
+                    : '定时关闭',
+                onSelected: _setSleepTimer,
+                itemBuilder: (context) => const [
+                  PopupMenuItem(value: 15, child: Text('15 分钟后暂停')),
+                  PopupMenuItem(value: 30, child: Text('30 分钟后暂停')),
+                  PopupMenuItem(value: 45, child: Text('45 分钟后暂停')),
+                  PopupMenuItem(value: 60, child: Text('60 分钟后暂停')),
+                  PopupMenuItem(value: 0, child: Text('关闭定时')),
+                ],
+                icon: Icon(
+                  Icons.bedtime_outlined,
+                  size: 21,
+                  color: _sleepRemainingSec > 0 ? AppColors.sun : Colors.white54,
+                ),
+              ),
+              if (_sleepRemainingSec > 0)
+                Text(
+                  durationLabel(_sleepRemainingSec),
+                  style: const TextStyle(color: AppColors.sun, fontSize: 11.5, fontWeight: FontWeight.w700),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.shield_outlined, size: 13, color: Colors.white38),
+              const SizedBox(width: 5),
+              Text(
+                '只记录真正播放的时间 · 每 15 秒同步一次',
+                style: TextStyle(color: Colors.white.withValues(alpha: 0.42), fontSize: 11),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildErrorOverlay(String message) {
+    final tasks = _authErrorData?['openTasks'];
+    // 阶段 2.4：把原始错误文案翻译成人话 + 可操作建议
+    final info = PlaybackError.from(_error ?? message);
+    return _OverlayScrim(
+      child: SoftCard(
+        color: const Color(0xFFFFFDF7),
+        padding: const EdgeInsets.all(26),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(_errorIcon(info.kind), size: 44, color: AppColors.coral),
+              const SizedBox(height: 14),
+              Text(
+                info.title,
+                style: Theme.of(context).textTheme.headlineSmall,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                info.message,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              // 技术原文收起来，家长展开才看（排障时有用）
+              if ((_error ?? message).isNotEmpty) ...[
+                const SizedBox(height: 10),
+                ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  childrenPadding: EdgeInsets.zero,
+                  title: const Text(
+                    '技术信息',
+                    style: TextStyle(fontSize: 11.5, color: AppColors.inkSoft),
+                  ),
+                  children: [
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.cream,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: SelectableText(
+                        _error ?? message,
+                        style: const TextStyle(fontSize: 11, color: AppColors.inkSoft),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              if (tasks is List && tasks.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                ...tasks.take(4).map(
+                  (t) => Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.radio_button_unchecked, size: 14, color: AppColors.inkSoft),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            '${t is Map ? t['title'] ?? '' : t}',
+                            style: Theme.of(context).textTheme.labelSmall,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 18),
+              // 网络类额外提供「换线路」——多条线路时才有意义
+              if (info.shouldTryAnotherLine && _mediaOptions.lines.length > 1) ...[
+                OutlinedButton.icon(
+                  onPressed: _tryAnotherLine,
+                  icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+                  label: Text('换一条线路（${_mediaOptions.lines.length} 条可用）'),
+                ),
+                const SizedBox(height: 8),
+              ],
+              FilledButton(
+                onPressed: info.retryable ? _authorize : () => Navigator.of(context).maybePop(),
+                child: Text(info.action ?? '重试'),
+              ),
+              const SizedBox(height: 6),
+              TextButton(
+                onPressed: () => Navigator.of(context).maybePop(),
+                child: const Text('返回'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  IconData _errorIcon(PlaybackErrorKind kind) => switch (kind) {
+        PlaybackErrorKind.network => Icons.wifi_off_rounded,
+        PlaybackErrorKind.notFound => Icons.search_off_rounded,
+        PlaybackErrorKind.format => Icons.videocam_off_rounded,
+        PlaybackErrorKind.auth => Icons.lock_outline_rounded,
+        PlaybackErrorKind.quota => Icons.timer_outlined,
+        PlaybackErrorKind.concurrency => Icons.devices_other_rounded,
+        PlaybackErrorKind.unknown => Icons.movie_filter_outlined,
+      };
+
+  /// 阶段 2.4：换一条线路重试。
+  Future<void> _tryAnotherLine() async {
+    final lines = _mediaOptions.lines;
+    if (lines.length < 2) return;
+    final idx = lines.indexWhere((l) => l.no == _selectedLineNo);
+    final next = lines[(idx + 1) % lines.length];
+    setState(() {
+      _selectedLineNo = next.no;
+      _error = null;
+    });
+    await _authorize();
+  }
+
+  Widget _buildLockOverlay(String message) {
+    final canUnlock = _lockReason != 'QUIET_HOURS' && _lockReason != 'CONTENT_UNAVAILABLE';
+    final isTasks = _lockReason == 'TASKS_REQUIRED' || _lockReason == 'FREE_PLAY_DISABLED';
+    final tasks = _authErrorData?['openTasks'];
+    return _OverlayScrim(
+      child: SoftCard(
+        color: const Color(0xFFFFFDF7),
+        padding: const EdgeInsets.all(26),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 74,
+                height: 74,
+                decoration: BoxDecoration(
+                  color: AppColors.sun.withValues(alpha: 0.24),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  isTasks
+                      ? Icons.checklist_rounded
+                      : _lockReason == 'QUIET_HOURS'
+                          ? Icons.nightlight_round
+                          : Icons.hourglass_bottom_rounded,
+                  size: 36,
+                  color: AppColors.forest,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                isTasks
+                    ? '先完成今天的小计划'
+                    : _lockReason == 'QUIET_HOURS'
+                        ? '该休息啦'
+                        : '今天的时间到啦',
+                style: Theme.of(context).textTheme.headlineSmall,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(_error ?? message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+              if (tasks is List && tasks.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                ...tasks.take(5).map(
+                      (t) => Padding(
+                        padding: const EdgeInsets.only(bottom: 5),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.circle_outlined, size: 14, color: AppColors.inkSoft),
+                            const SizedBox(width: 7),
+                            Expanded(
+                              child: Text(
+                                '${t is Map ? t['title'] ?? '' : t}',
+                                style: Theme.of(context).textTheme.bodySmall,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+              ],
+              if (_quota != null && !_quota!.unlimited) ...[
+                const SizedBox(height: 12),
+                AppProgressBar(value: _quota!.progress, color: mediaColor(_mediaType), height: 7),
+                const SizedBox(height: 5),
+                Text(
+                  '${_mediaType == 'video' ? '动画' : '音频'}已用 ${minutesLabel(_quota!.usedSec / 60)} / ${minutesLabel((_quota!.dailySec + _quota!.bonusSec) / 60)}',
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+              ],
+              const SizedBox(height: 18),
+              if (canUnlock && !isTasks) ...[
+                FilledButton.icon(
+                  onPressed: _unlockByParent,
+                  icon: const Icon(Icons.lock_open_rounded, size: 19),
+                  label: const Text('家长解锁 15 分钟'),
+                ),
+                const SizedBox(height: 8),
+              ],
+              Row(
+                children: [
+                  if (isTasks)
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        child: const Text('去看今日计划'),
+                      ),
+                    )
+                  else
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        child: const Text('先休息一下'),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCompletionOverlay() {
+    return _OverlayScrim(
+      allowBackdropTap: false,
+      child: SoftCard(
+        color: const Color(0xFFFFFDF7),
+        padding: const EdgeInsets.all(28),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 80,
+                height: 80,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xFFFFE3A3), AppColors.sun]),
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(color: AppColors.sun.withValues(alpha: 0.4), blurRadius: 26),
+                  ],
+                ),
+                child: const Icon(Icons.auto_awesome_rounded, size: 40, color: Color(0xFF6A4B13)),
+              ),
+              const SizedBox(height: 16),
+              Text('这一集完成啦', style: Theme.of(context).textTheme.headlineSmall, textAlign: TextAlign.center),
+              const SizedBox(height: 6),
+              Text(
+                _isAudio ? '耳朵又旅行了一小段。' : '眼睛和小脑袋都收获满满。',
+                style: Theme.of(context).textTheme.bodySmall,
+                textAlign: TextAlign.center,
+              ),
+              if (_autoNextRemaining > 0) ...[
+                const SizedBox(height: 10),
+                Text(
+                  '$_autoNextRemaining 秒后自动播放下一集',
+                  style: const TextStyle(
+                    color: AppColors.forest,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+              if (_quota != null) ...[
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 7,
+                  children: [
+                    Pill(
+                      label: '已用 ${minutesLabel(_quota!.usedSec / 60)}',
+                      color: AppColors.forest,
+                      compact: true,
+                    ),
+                    if (!_quota!.unlimited)
+                      Pill(
+                        label: '剩余 ${quotaRemainingLabel(_quota!.remainingSec)}',
+                        color: const Color(0xFF9A6A12),
+                        compact: true,
+                      ),
+                  ],
+                ),
+              ],
+              // 阶段 2.5：观看顺序联动 —— 看完动画推荐同系列的音频
+              // （原版的学习理念：先看后听，同一内容换模态再输入一遍）
+              if (_relatedAudio != null) ...[
+                const SizedBox(height: 14),
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: _openRelatedAudio,
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.lilac.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppColors.lilac.withValues(alpha: 0.35)),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 36,
+                            height: 36,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: AppColors.lilac.withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(
+                              Icons.headphones_rounded,
+                              size: 18,
+                              color: AppColors.lilac,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _relatedReason.isEmpty ? '接着听一遍' : _relatedReason,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    color: AppColors.inkSoft,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                Text(
+                                  _relatedAudio!.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.ink,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            color: AppColors.inkSoft,
+                            size: 20,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _replay,
+                      icon: const Icon(Icons.replay_rounded, size: 19),
+                      label: const Text('再看一遍'),
+                    ),
+                  ),
+                  if (_canAdvance) ...[
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: _playNextEpisode,
+                        icon: const Icon(Icons.skip_next_rounded, size: 19),
+                        label: Text(_autoNextRemaining > 0 ? '立即播放下一集' : '下一集'),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 6),
+              TextButton(
+                onPressed: _exit,
+                child: const Text('收好今天的小进步'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTaskBadge() {
+    return Positioned(
+      top: 74,
+      right: 18,
+      child: IgnorePointer(
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 280),
+          builder: (context, value, child) => Opacity(
+            opacity: value,
+            child: Transform.translate(offset: Offset(0, (1 - value) * -12), child: child),
+          ),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.paper,
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: [
+                BoxShadow(color: Colors.black.withValues(alpha: 0.16), blurRadius: 18, offset: const Offset(0, 8)),
+              ],
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.check_circle_rounded, color: AppColors.moss, size: 20),
+                SizedBox(width: 7),
+                Text('今天的任务完成一项', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSyncWarning() {
+    return Positioned(
+      bottom: 16,
+      left: 16,
+      right: 16,
+      child: IgnorePointer(
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(99),
+            ),
+            child: Text(
+              _syncWarning!,
+              style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PlayerProgress extends StatefulWidget {
+  const _PlayerProgress({required this.controller, required this.onSeek});
+  final VideoPlayerController controller;
+  final ValueChanged<Duration> onSeek;
+
+  @override
+  State<_PlayerProgress> createState() => _PlayerProgressState();
+}
+
+class _PlayerProgressState extends State<_PlayerProgress> {
+  double? _dragValue;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<VideoPlayerValue>(
+      valueListenable: widget.controller,
+      builder: (context, value, _) {
+        final duration = value.duration.inMilliseconds.toDouble();
+        final position = value.position.inMilliseconds.toDouble().clamp(0.0, math.max(0.0, duration));
+        final current = (_dragValue ?? position).clamp(0.0, math.max(0.1, duration)).toDouble();
+        return Column(
+          children: [
+            SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: 3,
+                activeTrackColor: AppColors.sun,
+                inactiveTrackColor: Colors.white.withValues(alpha: 0.24),
+                thumbColor: Colors.white,
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+              ),
+              child: Slider(
+                value: current,
+                max: math.max(1.0, duration),
+                onChanged: duration <= 0 ? null : (v) => setState(() => _dragValue = v),
+                onChangeEnd: duration <= 0
+                    ? null
+                    : (v) async {
+                        final target = Duration(milliseconds: v.round());
+                        await widget.controller.seekTo(target);
+                        widget.onSeek(target);
+                        if (mounted) setState(() => _dragValue = null);
+                      },
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(
+                children: [
+                  Text(_time(current), style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
+                  const Spacer(),
+                  Text(_time(duration), style: const TextStyle(color: Colors.white38, fontSize: 11.5)),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  String _time(double ms) {
+    final total = (ms / 1000).round().clamp(0, 359999);
+    final h = total ~/ 3600;
+    final m = (total % 3600) ~/ 60;
+    final s = total % 60;
+    if (h > 0) return '$h:${pad2(m)}:${pad2(s)}';
+    return '$m:${pad2(s)}';
+  }
+}
+
+class _OverlayScrim extends StatelessWidget {
+  const _OverlayScrim({required this.child, this.allowBackdropTap = false});
+  final Widget child;
+  final bool allowBackdropTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.black.withValues(alpha: 0.52),
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(22),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+class _AudioStage extends StatefulWidget {
+  const _AudioStage({
+    required this.title,
+    required this.coverUrl,
+    required this.playing,
+    required this.durationSec,
+    required this.positionSec,
+    required this.speed,
+  });
+
+  final String title;
+  final String coverUrl;
+  final bool playing;
+  final int durationSec;
+  final int positionSec;
+  final double speed;
+
+  @override
+  State<_AudioStage> createState() => _AudioStageState();
+}
+
+class _AudioStageState extends State<_AudioStage> with SingleTickerProviderStateMixin {
+  late final AnimationController _animation = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.playing) _animation.repeat(reverse: true);
+  }
+
+  @override
+  void didUpdateWidget(covariant _AudioStage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.playing && !_animation.isAnimating) {
+      _animation.repeat(reverse: true);
+    } else if (!widget.playing && _animation.isAnimating) {
+      _animation.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _animation.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final coverSize = math.min(size.width * 0.34, size.height * 0.36).clamp(170.0, 320.0);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned(
+          left: -120,
+          bottom: -140,
+          child: _AudioGlow(size: 380, color: AppColors.lilac.withValues(alpha: 0.16)),
+        ),
+        Positioned(
+          right: -100,
+          top: -130,
+          child: _AudioGlow(size: 360, color: AppColors.sun.withValues(alpha: 0.12)),
+        ),
+        Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedBuilder(
+                animation: _animation,
+                builder: (context, child) {
+                  final t = Curves.easeInOut.transform(_animation.value);
+                  return Container(
+                    padding: EdgeInsets.all(10 + t * 7),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: AppColors.sun.withValues(alpha: 0.18 + t * 0.18),
+                        width: 1.6,
+                      ),
+                    ),
+                    child: child,
+                  );
+                },
+                child: Container(
+                  width: coverSize,
+                  height: coverSize,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(34),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.35),
+                        blurRadius: 40,
+                        offset: const Offset(0, 18),
+                      ),
+                    ],
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: widget.coverUrl.isEmpty
+                      ? Container(
+                          color: AppColors.lilac.withValues(alpha: 0.4),
+                          child: const Icon(Icons.headphones_rounded, size: 64, color: Colors.white70),
+                        )
+                      : NetworkCover(url: widget.coverUrl, radius: 34, icon: Icons.headphones_rounded),
+                ),
+              ),
+              const SizedBox(height: 28),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 30),
+                child: Text(
+                  widget.title,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800),
+                ),
+              ),
+              const SizedBox(height: 12),
+              _AudioBars(active: widget.playing),
+              const SizedBox(height: 10),
+              Text(
+                widget.playing ? '正在熏听 · 让耳朵慢慢熟悉英语的节奏' : '已暂停',
+                style: TextStyle(color: Colors.white.withValues(alpha: 0.55), fontSize: 12.5),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AudioGlow extends StatelessWidget {
+  const _AudioGlow({required this.size, required this.color});
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    );
+  }
+}
+
+class _AudioBars extends StatefulWidget {
+  const _AudioBars({required this.active});
+  final bool active;
+
+  @override
+  State<_AudioBars> createState() => _AudioBarsState();
+}
+
+class _AudioBarsState extends State<_AudioBars> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: List.generate(7, (i) {
+            final phase = _controller.value * math.pi * 2 + i * 0.9;
+            final height = widget.active ? 7 + (math.sin(phase).abs() * 20) : 8.0;
+            return Container(
+              width: 3.4,
+              height: height,
+              margin: const EdgeInsets.symmetric(horizontal: 2.2),
+              decoration: BoxDecoration(
+                color: AppColors.sun.withValues(alpha: 0.75),
+                borderRadius: BorderRadius.circular(99),
+              ),
+            );
+          }),
+        );
+      },
+    );
+  }
+}
