@@ -14,6 +14,30 @@ flutter pub get
 flutter run
 ```
 
+## 常见环境问题
+
+### `flutter test` 报 “Building native assets failed”
+
+`sqlite3` 包会从 GitHub 下载预编译的 `sqlite3.dll`，国内网络常常失败。
+手动下载后放到 hook 的缓存目录：
+
+```powershell
+# 1) 下载（GitHub 直连不行就用镜像前缀）
+#    https://github.com/simolus3/sqlite3.dart/releases/download/sqlite3-3.5.2/sqlite3.x64.windows.dll
+
+# 2) 放进 .dart_tool/hooks_runner/shared/sqlite3/build/download-<hash>/sqlite3.dll
+#    目录名 hash 每次清理后可能变，先跑一次 test 看报错里的路径
+```
+
+> 文件大小应在 1.7 MB 左右（约 1,709,000 字节）。
+> 注意：`sqflite_common_ffi` 包里自带的那个 DLL（3.2 MB）**不能用**，版本不对。
+
+### 构建报 “Your app is using an unsupported Gradle project”
+
+Flutter 会扫描 `android/app/build.gradle.kts`。**该文件里不能有非 ASCII 字符**
+（中文注释会让 `readAsLinesSync()` 抛异常，导致检测失败）。
+註释请写成英文。
+
 ## 提交前必做
 
 ```bash
