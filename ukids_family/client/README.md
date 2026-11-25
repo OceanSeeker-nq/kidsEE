@@ -1,16 +1,34 @@
-# sprout_family
+# Sprout Family · 客户端
 
-A new Flutter project.
+小芽成长家庭版的 Flutter 应用。**单机运行，无后端。**
 
-## Getting Started
+项目总览、目录说明、文档索引见仓库根目录的 [README](../../README.md)。
 
-This project is a starting point for a Flutter application.
+## 常用命令
 
-A few resources to get you started if this is your first Flutter project:
+```bash
+flutter pub get
+flutter run
+flutter analyze
+flutter test
+flutter build apk --release
+```
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+## 代码结构速览
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```
+lib/
+├─ local/        本地数据层（SQLite）
+│  ├─ schema.dart / schema_v2.dart   建表 + 迁移
+│  ├─ local_db.dart                  开关库
+│  ├─ local_app.dart                 聚合入口（挂所有 Repo）
+│  ├─ repo_*.dart                    各业务模块数据访问
+│  ├─ manifest.dart / resource_*.dart 资源导入与校验
+│  └─ local_time.dart                逻辑日（04:00 切换）
+├─ screens/      页面
+├─ models.dart   数据模型
+├─ widgets.dart  公共组件
+└─ theme.dart    主题
+```
+
+新增数据模块请按 [CONTRIBUTING](../../CONTRIBUTING.md) 的清单操作。
