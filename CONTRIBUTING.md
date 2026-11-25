@@ -9,7 +9,7 @@
 | JDK | 17+（Android 构建） |
 
 ```bash
-cd ukids_family/client
+cd kidsee/client
 flutter pub get
 flutter run
 ```
@@ -17,7 +17,7 @@ flutter run
 ## 提交前必做
 
 ```bash
-cd ukids_family/client
+cd kidsee/client
 flutter analyze     # 必须 0 error / 0 warning
 flutter test        # 必须全绿
 ```
@@ -58,7 +58,7 @@ flutter test        # 必须全绿
 示例：
 
 ```
-feat(local): 支持 .ukids 离线资源包导入
+feat(local): 支持 .kidsee 离线资源包导入
 fix(import): 修正 Windows 打包路径反斜杠导致的播放失败
 docs: 更新资源导入规范
 ```

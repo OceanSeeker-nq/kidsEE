@@ -1,4 +1,4 @@
-# 小芽成长 · 家庭版（Sprout Family）
+# kidsEE · 儿童英语启蒙
 
 一个面向**单个家庭**的儿童英语分级学习 App：分级内容 + 每日计划 + 时长管控 + 成长激励。
 
@@ -21,7 +21,7 @@
 | 内容功能 | 主题合集、播单、课包（顺序解锁）、多版本媒体、字幕、收藏 |
 | 报告 | 日报 / 周报 / 月报 + 启蒙维度（词汇 / 跟读 / 互动） |
 | 家长中心 | 本地 PIN 保护；孩子档案、额度、禁看、设置、数据导出 |
-| 资源导入 | 离线 `.ukids` 资源包 / JSON 清单文件 / 网络 manifest，支持 m3u8 |
+| 资源导入 | 离线 `.kidsee` 资源包 / JSON 清单文件 / 网络 manifest，支持 m3u8 |
 
 ---
 
@@ -46,7 +46,7 @@
 ├─ CHANGELOG.md
 ├─ CONTRIBUTING.md
 ├─ .editorconfig
-├─ ukids_family/
+├─ kidsee/
 │  ├─ client/                 Flutter 应用（唯一的代码）
 │  │  ├─ lib/
 │  │  │  ├─ local/            本地数据层（SQLite repo / 导入 / 校验）
@@ -75,7 +75,7 @@
 ## 快速开始
 
 ```bash
-cd ukids_family/client
+cd kidsee/client
 
 flutter pub get
 flutter run                    # 调试运行（连真机或模拟器）
@@ -100,19 +100,19 @@ App 本身**不带任何内容**。装好后先到「家长中心 → 拓展 →
 
 | 通道 | 输入 | 素材在哪 |
 | --- | --- | --- |
-| 离线资源包 | `.ukids`（zip） | 解压到 app 私有目录，完全离线 |
+| 离线资源包 | `.kidsee`（zip） | 解压到 app 私有目录，完全离线 |
 | 清单文件 | `.json` | 素材在本地或网络 |
 | 网络地址 | manifest URL | NAS / 网盘 |
 
-格式说明、打包方法、常见问题见 **[docs/资源导入规范.md](ukids_family/docs/资源导入规范.md)**。
+格式说明、打包方法、常见问题见 **[docs/资源导入规范.md](kidsee/docs/资源导入规范.md)**。
 
-参考包：`ukids_family/testdata/sample-series.ukids`（内含 1 部内容 / 3 集，其中 1 集故意缺文件用来演示容错）。
+参考包：`kidsee/testdata/sample-series.kidsee`（内含 1 部内容 / 3 集，其中 1 集故意缺文件用来演示容错）。
 
 ---
 
 ## 数据与隐私
 
-- 所有数据保存在设备本地 SQLite（`<appSupport>/ukids.db`）
+- 所有数据保存在设备本地 SQLite（`<appSupport>/kidsee.db`）
 - 没有账号、没有令牌、不上传任何数据
 - 卸载 App 会连同导入的素材一起删除；需要备份请用「家长中心 → 导出家庭数据」
 
@@ -122,9 +122,9 @@ App 本身**不带任何内容**。装好后先到「家长中心 → 拓展 →
 
 | 文档 | 内容 |
 | --- | --- |
-| [单机化评估](ukids_family/docs/单机化评估.md) | 为什么去掉后端、做了什么、还剩什么 |
-| [资源导入规范](ukids_family/docs/资源导入规范.md) | 资源包 / manifest 格式 |
-| [开发进度](ukids_family/docs/开发进度.md) | 各模块完成情况 |
+| [单机化评估](kidsee/docs/单机化评估.md) | 为什么去掉后端、做了什么、还剩什么 |
+| [资源导入规范](kidsee/docs/资源导入规范.md) | 资源包 / manifest 格式 |
+| [开发进度](kidsee/docs/开发进度.md) | 各模块完成情况 |
 | [CHANGELOG](CHANGELOG.md) | 版本历史 |
 | [CONTRIBUTING](CONTRIBUTING.md) | 提交规范 |
 
