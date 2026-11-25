@@ -43,3 +43,14 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Gradle 的 Kotlin 编译缓存（android/.gitignore 只覆盖了 .gradle）
+**/.kotlin/
+
+# 截图回归测试的失败产物
+test_shots/failures/
+
+# 本地生成物（不应随源码分发）
+.packages
+*.g.dart
+*.freezed.dart
