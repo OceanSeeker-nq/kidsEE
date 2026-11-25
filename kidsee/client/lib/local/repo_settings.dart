@@ -44,6 +44,131 @@ const Set<String> kEditableSettingKeys = <String>{
 /// 家长 PIN 在 `app_settings` 里的键名。
 const String kParentPinKey = 'parent_pin';
 
+/// 导出文件里写的应用名（[exportData] 会写 `kidsee`）。
+///
+/// 改名前的版本写的是 `SproutFamily`，导入时两个都认。
+const String kDataFileAppName = 'kidsee';
+const String kLegacyDataFileAppName = 'SproutFamily';
+
+/// 支持的导出文件版本。
+///
+/// 版本号只用于「读不懂就拒绝」，不做自动迁移 —— 跨版本迁移应该
+/// 由新版本代码加一个 upgrader，而不是在导入时猜。
+const int kDataFileVersion = 1;
+
+/// 导入时要清空并恢复的「用户数据表」，按外键依赖顺序排列。
+///
+/// **不包含**：
+///   * `contents` / `episodes` / `words` / `episode_subtitles` /
+///     `official_schedule` / `resource_sources` —— 内容库是资源包导入的事，
+///     混进数据备份会把用户辛苦导入的素材搞乱
+///   * `levels` / `badges` / `decorations` —— 软件内置骨架
+///   * `app_settings` 里的 `parent_pin` / `schema_version` —— 设备级，不随快照走
+const List<String> kImportTablesInOrder = <String>[
+  'daily_tasks',
+  'daily_plans',
+  'quota_usage',
+  'watch_progress',
+  'word_progress',
+  'word_favorites',
+  'recordings',
+  'growth_house',
+  'profile_badges',
+  'profile_decorations',
+  'favorites',
+  'playlist_items',
+  'playlists',
+  'collection_items',
+  'collections',
+  'course_progress',
+  'course_steps',
+  'courses',
+  'level_challenges',
+  'placement_results',
+  'dubbing_works',
+  'content_restrictions',
+  'profile_settings',
+  'profiles',
+];
+
+/// `exportData()` 里的 JSON 键 → 数据库表名。
+///
+/// 导出用的是 JSON 里好读的驼峰键，落库要换回蛇形表名。
+/// 不在这个映射里的键会被忽略（未来版本新增字段不会把旧代码搞崩）。
+const Map<String, String> kExportKeyToTable = <String, String>{
+  'quotaUsage': 'quota_usage',
+  'dailyPlans': 'daily_plans',
+  'dailyTasks': 'daily_tasks',
+  'watchProgress': 'watch_progress',
+  'wordProgress': 'word_progress',
+  'wordFavorites': 'word_favorites',
+  'recordings': 'recordings',
+  'growth': 'growth_house',
+  'badges': 'profile_badges',
+  'decorations': 'profile_decorations',
+  'favorites': 'favorites',
+  'playlists': 'playlists',
+  'playlistItems': 'playlist_items',
+  'collections': 'collections',
+  'collectionItems': 'collection_items',
+  'courses': 'courses',
+  'courseSteps': 'course_steps',
+  'courseProgress': 'course_progress',
+  'challenges': 'level_challenges',
+  'placementResults': 'placement_results',
+  'dubbingWorks': 'dubbing_works',
+  'restrictions': 'content_restrictions',
+};
+
+/// 一次导入的结果。
+class ImportDataResult {
+  ImportDataResult({
+    required this.profiles,
+    required this.restored,
+    required this.skipped,
+    required this.warnings,
+  });
+
+  /// 恢复了几个孩子。
+  final int profiles;
+
+  /// 表名 → 成功写入的行数。
+  final Map<String, int> restored;
+
+  /// 因为外键/主键问题被跳过的行数（总数）。
+  final int skipped;
+
+  /// 人能读的提示（含跳过原因）。
+  final List<String> warnings;
+
+  /// 写入的总行数。
+  int get totalRows => restored.values.fold(0, (a, b) => a + b);
+
+  bool get ok => profiles > 0;
+
+  /// 给 UI 用的一句话摘要。
+  String get summary {
+    final parts = <String>[
+      '$profiles 个孩子',
+      '$totalRows 条记录',
+    ];
+    if (skipped > 0) parts.add('跳过 $skipped 行');
+    return parts.join(' / ');
+  }
+}
+
+/// 导入失败（文件不可读、版本不支持、内容为空）。
+///
+/// 与「部分行跳过」区分开：跳到行只是 warning，这个类是整体不可导。
+class ImportDataException implements Exception {
+  ImportDataException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 /// 「这个键没传」的哨兵值。
 ///
 /// 用哨兵而不是 `null`：调用方可能想显式传 `null` 清空某个字段
@@ -512,6 +637,196 @@ class SettingsRepo {
       'dubbingWorks': await all('dubbing_works'),
       'restrictions': await all('content_restrictions'),
     };
+  }
+
+  /// 导入 [exportData] 产出的 JSON，恢复家庭数据。
+  ///
+  /// **这是破坏性操作**：会先清空所有用户数据表（孩子、计划、进度…），
+  /// 再按快照重建。内容库（`contents` / `episodes` / `words`）**不动** ——
+  /// 那些是资源包导入的事，不应该被数据备份覆盖。
+  ///
+  /// 全程一个事务：任何致命错误都整体回滚，不会留下半截数据。
+  /// 单行写入失败（外键 / 主键冲突）只跳过该行并记入 [ImportDataResult.warnings]。
+  ///
+  /// 家长 PIN 不被覆盖：它属于「这台设备」，不属于「这份数据」。
+  Future<ImportDataResult> importData(Map<String, dynamic> json) async {
+    // ---- 1. 先拍一下文件本身对不对（不写库，错了早点返回） ----
+    final version = json['version'];
+    if (version is! num || version.toInt() != kDataFileVersion) {
+      throw ImportDataException(
+        '不支持的数据版本：${version ?? "（缺失）"}（当前只支持 $kDataFileVersion）',
+      );
+    }
+
+    final warnings = <String>[];
+    final app = json['app']?.toString();
+    if (app != null &&
+        app != kDataFileAppName &&
+        app != kLegacyDataFileAppName) {
+      warnings.add('数据来自「$app」，不是本应用导出的，已尝试导入');
+    }
+
+    final rawProfiles = json['profiles'];
+    if (rawProfiles is! List || rawProfiles.isEmpty) {
+      throw ImportDataException('文件里没有任何孩子档案，无法导入');
+    }
+
+    // ---- 2. 把 JSON 拆成「表名 → 行列表」 ----
+    // profiles 特殊处理：里面内嵌了 settings，要拆成两张表。
+    final rowsByTable = <String, List<Map<String, Object?>>>{};
+    final profileSettingsRows = <Map<String, Object?>>[];
+    final profileRows = <Map<String, Object?>>[];
+    var malformedProfiles = 0;
+
+    for (final raw in rawProfiles) {
+      if (raw is! Map) {
+        malformedProfiles++;
+        continue;
+      }
+      final p = Map<String, dynamic>.from(raw);
+      final id = p['id']?.toString() ?? '';
+      if (id.isEmpty) {
+        malformedProfiles++;
+        continue;
+      }
+      final now = nowIso();
+      profileRows.add(<String, Object?>{
+        'id': id,
+        'name': p['name']?.toString() ?? '孩子',
+        'avatar': p['avatar']?.toString() ?? '🌱',
+        'color': p['color']?.toString() ?? '#F4A261',
+        'birth_date': p['birthDate'],
+        'current_level_id': _levelOr1(p['currentLevelId']),
+        'stars': toInt(p['stars']),
+        'archived': 0,
+        'created_at': p['createdAt']?.toString() ?? now,
+        'updated_at': now,
+      });
+
+      final s = p['settings'];
+      if (s is Map) {
+        for (final e in s.entries) {
+          profileSettingsRows.add(<String, Object?>{
+            'profile_id': id,
+            'key': e.key.toString(),
+            'value': e.value?.toString() ?? '',
+          });
+        }
+      }
+    }
+    if (malformedProfiles > 0) {
+      warnings.add('有 $malformedProfiles 个孩子档案格式不对，已跳过');
+    }
+    if (profileRows.isEmpty) {
+      throw ImportDataException('文件里没有任何可用的孩子档案');
+    }
+    rowsByTable['profiles'] = profileRows;
+    rowsByTable['profile_settings'] = profileSettingsRows;
+
+    // 其它表：JSON 键 → 表名，逐行转成 Map<String, Object?>
+    for (final entry in kExportKeyToTable.entries) {
+      final value = json[entry.key];
+      if (value is! List) continue;
+      final rows = <Map<String, Object?>>[];
+      for (final raw in value) {
+        if (raw is Map) rows.add(Map<String, Object?>.from(raw));
+      }
+      rowsByTable[entry.value] = rows;
+    }
+
+    // 家庭设置：保留本机的 PIN 与 schema_version。
+    final settingsJson = json['settings'];
+    final settingRows = <Map<String, Object?>>[];
+    if (settingsJson is Map) {
+      for (final e in settingsJson.entries) {
+        final key = e.key.toString();
+        if (key == kParentPinKey || key == 'schema_version') continue;
+        settingRows.add(<String, Object?>{
+          'key': key,
+          'value': e.value?.toString() ?? '',
+        });
+      }
+    }
+
+    // ---- 3. 在一个事务里清空 + 重建 ----
+    final restored = <String, int>{};
+    var skipped = 0;
+
+    await _db.transaction((txn) async {
+      // 3a. 清空（按 kImportTablesInOrder 的倒序删，避免外键报错）
+      for (final table in kImportTablesInOrder.reversed) {
+        await txn.delete(table);
+      }
+      // 家庭设置也清，但留下 PIN 与 schema_version。
+      await txn.delete(
+        'app_settings',
+        where: 'key <> ? AND key <> ?',
+        whereArgs: <Object?>[kParentPinKey, 'schema_version'],
+      );
+
+      // 3b. 写入（按依赖顺序）
+      Future<void> writeTable(String table) async {
+        final rows = rowsByTable[table];
+        if (rows == null || rows.isEmpty) return;
+        var okCount = 0;
+        for (final row in rows) {
+          try {
+            await txn.insert(
+              table,
+              row,
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
+            okCount++;
+          } catch (e) {
+            // 外键找不到 / 列不存在 —— 跳过这一行，不拖垮整份导入。
+            skipped++;
+            if (warnings.length < 20) {
+              warnings.add('$table 跳过一行：${_shortError(e)}');
+            }
+          }
+        }
+        if (okCount > 0) restored[table] = okCount;
+      }
+
+      // profiles 与 profile_settings 必须先写（其它表都引用 profile_id）
+      await writeTable('profiles');
+      await writeTable('profile_settings');
+
+      for (final row in settingRows) {
+        await txn.insert(
+          'app_settings',
+          row,
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      if (settingRows.isNotEmpty) restored['app_settings'] = settingRows.length;
+
+      // 其余表按 kImportTablesInOrder（已排除 profiles / profile_settings）
+      for (final table in kImportTablesInOrder) {
+        if (table == 'profiles' || table == 'profile_settings') continue;
+        await writeTable(table);
+      }
+    });
+
+    return ImportDataResult(
+      profiles: restored['profiles'] ?? 0,
+      restored: restored,
+      skipped: skipped,
+      warnings: warnings,
+    );
+  }
+
+  String _shortError(Object e) {
+    final s = e.toString();
+    return s.length > 120 ? '${s.substring(0, 120)}…' : s;
+  }
+
+  /// 级别号归一化：缺失落到 1，越界钳到 1–24（与 schema 的级别范围一致）。
+  int _levelOr1(Object? value) {
+    final n = toInt(value);
+    if (n < 1) return 1;
+    if (n > 24) return 24;
+    return n;
   }
 
   /// 概览外壳（家长首页顶上那几个数字）。

@@ -617,6 +617,7 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
   bool _childExtrasLoading = false;
   bool _savingProfileSettings = false;
   bool _exporting = false;
+  bool _importing = false;
   bool _requireVideo = false;
   bool _requireAudio = false;
   bool _freeVideo = true;
@@ -1272,6 +1273,132 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
       showAppSnack(context, friendlyError(error), error: true);
     } finally {
       if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  /// 导入家庭数据（从 [exportData] 产出的 JSON 恢复）。
+  ///
+  /// 这是**破坏性操作**：会先清空本机所有孩子档案与进度。所以流程是
+  /// 「选文件 → 解析校验 → 把将要发生的事弹给家长看 → 确认后才写库」。
+  Future<void> _importData() async {
+    if (_importing) return;
+
+    final file = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: ['json'],
+    );
+    if (file == null) return;
+
+    late Map<String, dynamic> data;
+    try {
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty) throw const FormatException('文件是空的');
+      final decoded = jsonDecode(utf8.decode(bytes));
+      if (decoded is! Map) throw const FormatException('不是合法的 JSON 对象');
+      data = Map<String, dynamic>.from(decoded);
+    } catch (e) {
+      if (!mounted) return;
+      showAppSnack(context, '读不了这个文件：$e', error: true);
+      return;
+    }
+
+    if (!mounted) return;
+
+    // ---- 先把「将要发生什么」摆给家长看 ----
+    final profiles = data['profiles'];
+    final profileCount = profiles is List ? profiles.length : 0;
+    final exportedAt = data['exportedAt']?.toString() ?? '未知';
+    final names = <String>[];
+    if (profiles is List) {
+      for (final p in profiles.take(5)) {
+        if (p is Map) {
+          final n = p['name']?.toString();
+          if (n != null && n.isNotEmpty) names.add(n);
+        }
+      }
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('确认导入家庭数据？'),
+        content: SizedBox(
+          width: 460,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('文件：${file.name}',
+                  style: Theme.of(ctx).textTheme.labelMedium),
+              const SizedBox(height: 4),
+              Text('导出时间：$exportedAt',
+                  style: Theme.of(ctx).textTheme.labelSmall),
+              const SizedBox(height: 10),
+              Text('包含 $profileCount 个孩子档案'
+                  '${names.isEmpty ? '' : '（${names.join("、")}${profileCount > names.length ? '…' : ''}）'}'),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.coral.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: AppColors.coral.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('⚠️ 这是破坏性操作',
+                        style: TextStyle(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 6),
+                    Text(
+                      '当前设备上的所有孩子档案、计划、进度、收藏、播单都会被替换。\n'
+                      '内容库（视频 / 词卡 / 剧集）不受影响。',
+                      style: Theme.of(ctx).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: profileCount == 0
+                ? null
+                : () => Navigator.of(ctx).pop(true),
+            child: const Text('确认导入'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _importing = true);
+    try {
+      final result = await (await localApp(context)).settings.importData(data);
+      if (!mounted) return;
+
+      // 让 AppState 重新读孩子列表，否则界面还显示旧档案。
+      await AppScope.read(context).refreshProfiles();
+      if (!mounted) return;
+
+      final extra = result.skipped > 0 ? '（${result.skipped} 行因数据不完整被跳过）' : '';
+      showAppSnack(context, '已导入：${result.summary}$extra');
+
+      // 重新拉一次本页数据，让额度/设置等显示新值。
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      showAppSnack(context, friendlyError(e), error: true);
+    } finally {
+      if (mounted) setState(() => _importing = false);
     }
   }
 
@@ -2592,7 +2719,7 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
           ),
           const SizedBox(height: 10),
           Text(
-            '导出内容包括孩子档案、级别、额度、计划、播放记录、播放列表和家庭设置；不会导出登录密码或家长密码的哈希。',
+            '导出内容包括孩子档案、级别、额度、计划、播放记录、播放列表和家庭设置；不会导出家长密码。',
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 10),
@@ -2600,6 +2727,19 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
             label: _exporting ? '正在导出…' : '导出家庭数据（JSON）',
             icon: Icons.download_rounded,
             onPressed: _exporting ? null : _exportData,
+          ),
+          const SizedBox(height: 10),
+          AsyncActionButton(
+            label: _importing ? '正在导入…' : '导入家庭数据（JSON）',
+            icon: Icons.upload_file_rounded,
+            onPressed: _importing ? null : _importData,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '导入会替换本机所有孩子档案与学习进度。适合换手机 / 重装后恢复；'
+            '内容库（视频、词卡）不会被动。',
+            style: theme.textTheme.labelSmall
+                ?.copyWith(color: AppColors.inkSoft),
           ),
         ],
       ),

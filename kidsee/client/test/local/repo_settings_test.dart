@@ -206,4 +206,201 @@ void main() {
       expect(shell['parentCount'], 1);
     });
   });
+
+  /* ================================================================== */
+  /* 导入                                                                */
+  /* ================================================================== */
+
+  group('导入家庭数据', () {
+    /// 造一份最简导出快照。
+    Map<String, dynamic> sampleExport({
+      String childId = 'child',
+      String name = '朵朵',
+      String app = kDataFileAppName,
+      int version = 1,
+    }) {
+      return <String, dynamic>{
+        'exportedAt': '2026-11-25T10:00:00.000Z',
+        'app': app,
+        'version': version,
+        'settings': <String, dynamic>{'weekly_goal_min': '90'},
+        'profiles': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': childId,
+            'name': name,
+            'avatar': '🌼',
+            'color': '#F4A261',
+            'birthDate': null,
+            'currentLevelId': 3,
+            'stars': 7,
+            'createdAt': '2026-11-01T00:00:00.000Z',
+            'settings': <String, String>{'only_english': '1'},
+          },
+        ],
+        'quotaUsage': <Map<String, dynamic>>[],
+        'dailyPlans': <Map<String, dynamic>>[],
+        'dailyTasks': <Map<String, dynamic>>[],
+        'watchProgress': <Map<String, dynamic>>[],
+        'wordProgress': <Map<String, dynamic>>[],
+        'wordFavorites': <Map<String, dynamic>>[],
+        'recordings': <Map<String, dynamic>>[],
+        'growth': <Map<String, dynamic>>[],
+        'badges': <Map<String, dynamic>>[],
+        'decorations': <Map<String, dynamic>>[],
+        'favorites': <Map<String, dynamic>>[],
+        'playlists': <Map<String, dynamic>>[],
+        'playlistItems': <Map<String, dynamic>>[],
+        'collections': <Map<String, dynamic>>[],
+        'collectionItems': <Map<String, dynamic>>[],
+        'courses': <Map<String, dynamic>>[],
+        'courseSteps': <Map<String, dynamic>>[],
+        'courseProgress': <Map<String, dynamic>>[],
+        'challenges': <Map<String, dynamic>>[],
+        'placementResults': <Map<String, dynamic>>[],
+        'dubbingWorks': <Map<String, dynamic>>[],
+        'restrictions': <Map<String, dynamic>>[],
+      };
+    }
+
+    test('导入后孩子被重建（且名字/级别/星星正确）', () async {
+      final res = await repo.importData(
+        sampleExport(childId: 'kidA', name: '小明'),
+      );
+
+      expect(res.ok, isTrue);
+      expect(res.profiles, 1);
+
+      final list = await repo.profiles();
+      final items = (list['items'] as List).cast<Map<String, dynamic>>();
+      // 原有 seed 的 'child' 被清掉，只剩导入进来的
+      expect(items.length, 1);
+      expect(items.first['id'], 'kidA');
+      expect(items.first['name'], '小明');
+      expect(items.first['currentLevelId'], 3);
+      expect(items.first['stars'], 7);
+    });
+
+    test('孩子的 settings 也一起恢复', () async {
+      await repo.importData(sampleExport());
+      final res = await repo.profileSettings('child');
+      final s = Map<String, dynamic>.from(res['settings'] as Map);
+      expect(s['only_english'], '1');
+    });
+
+    test('家庭设置被恢复', () async {
+      await repo.importData(sampleExport());
+      final res = await repo.settings();
+      final s = Map<String, dynamic>.from(res['settings'] as Map);
+      expect(s['weekly_goal_min'], '90');
+    });
+
+    test('导入是破坏性的：旧孩子被清掉', () async {
+      // 先造一个额外孩子
+      await repo.createProfile({'name': '第二个', 'levelId': 2});
+      expect(((await repo.profiles())['items'] as List).length, 2);
+
+      await repo.importData(sampleExport(childId: 'only', name: '唯一'));
+      final items = ((await repo.profiles())['items'] as List).cast<Map>();
+      expect(items.length, 1);
+      expect(items.first['id'], 'only');
+    });
+
+    test('幂等：连续导入两次结果一致', () async {
+      final data = sampleExport();
+      final a = await repo.importData(data);
+      final b = await repo.importData(data);
+
+      expect(a.profiles, b.profiles);
+      expect(a.totalRows, b.totalRows);
+      expect(((await repo.profiles())['items'] as List).length, 1);
+    });
+
+    test('内容库不受影响（导出快照里根本没内容表）', () async {
+      // seed 的 content 还在
+      final before =
+          await db.query('contents', where: "id = ?", whereArgs: ['c1']);
+      expect(before.length, 1);
+
+      await repo.importData(sampleExport());
+
+      final after =
+          await db.query('contents', where: "id = ?", whereArgs: ['c1']);
+      expect(after.length, 1, reason: '导入不应删掉资源库导入的内容');
+      final eps =
+          await db.query('episodes', where: "id = ?", whereArgs: ['e1']);
+      expect(eps.length, 1);
+    });
+
+    test('家长 PIN 不被快照覆盖', () async {
+      await repo.setParentPin(newPin: '4321');
+
+      // 即使快照里带了 parent_pin（恶意或旧版），也不能生效
+      final data = sampleExport();
+      (data['settings'] as Map<String, dynamic>)['parent_pin'] = '0000';
+      await repo.importData(data);
+
+      expect(await repo.verifyParentPin('4321'), isTrue);
+      expect(await repo.verifyParentPin('0000'), isFalse);
+    });
+
+    test('版本不对 → 拒绝导入', () async {
+      await expectLater(
+        repo.importData(sampleExport(version: 2)),
+        throwsA(isA<ImportDataException>()),
+      );
+      // 原数据没被动
+      expect(((await repo.profiles())['items'] as List).length, 1);
+    });
+
+    test('没有孩子 → 拒绝导入', () async {
+      final data = sampleExport();
+      data['profiles'] = <Object?>[];
+      await expectLater(
+        repo.importData(data),
+        throwsA(isA<ImportDataException>()),
+      );
+      // 原数据没被动
+      final items = ((await repo.profiles())['items'] as List).cast<Map>();
+      expect(items.first['id'], 'child');
+    });
+
+    test('旧应用名（SproutFamily）能导入，只给 warning', () async {
+      final res = await repo.importData(
+        sampleExport(app: kLegacyDataFileAppName),
+      );
+      expect(res.ok, isTrue);
+    });
+
+    test('外键坏行被跳过，其余照导', () async {
+      final data = sampleExport();
+      // 这条任务的 plan_id 不存在
+      data['dailyTasks'] = <Map<String, dynamic>>[
+        <String, dynamic>{
+          'id': 'task_orphan',
+          'plan_id': 'no_such_plan',
+          'media_type': 'video',
+          'task_kind': 'watch',
+          'role': 'core',
+          'title_snapshot': '孤儿任务',
+          'target_sec': 60,
+          'required': 1,
+          'status': 'pending',
+          'progress_sec': 0,
+          'word_count': 0,
+          'pass_score': 60,
+          'target_text': '',
+          'sort': 0,
+          'reason': '',
+          'created_at': '2026-11-25T00:00:00.000Z',
+        },
+      ];
+
+      final res = await repo.importData(data);
+
+      expect(res.ok, isTrue, reason: '坏行不应拖垮整份导入');
+      expect(res.profiles, 1);
+      expect(res.skipped, 1);
+      expect(res.warnings, isNotEmpty);
+    });
+  });
 }
