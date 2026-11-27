@@ -151,13 +151,18 @@ class LocalImporter {
 
           if (subUrl.isNotEmpty) {
             final subId = 'rs_sub_${sourceId}_${slugOf(e.title)}';
+            // 字幕语言：manifest 指定了就用它（bilingual/zh/en），否则缺省 'en'
+            // （单文件双语字幕照样能显示四档，播放器按行判定语言）。
+            final subLang = e.subtitleLang.isNotEmpty ? e.subtitleLang : 'en';
             await txn.insert(
               'episode_subtitles',
               {
                 'id': subId,
                 'episode_id': epId,
-                'lang': 'en',
-                'label': '字幕',
+                'lang': subLang,
+                'label': subLang == 'bilingual'
+                    ? '中英双语'
+                    : (subLang == 'zh' ? '中文' : 'English'),
                 'url': subUrl,
                 'is_default': 1,
                 'created_at': now,

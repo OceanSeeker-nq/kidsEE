@@ -62,7 +62,11 @@ class _WordGameScreenState extends State<WordGameScreen> {
   bool _answered = false;
   bool _finished = false;
   bool _submitting = false;
+  bool _needMoreWords = false;
   Map<String, dynamic>? _reward;
+
+  /// 本局答错的词（用于交卷时提前排进待复习）。
+  final Set<String> _wrongWordIds = <String>{};
 
   // 拼字母题的状态
   List<String> _letters = [];
@@ -89,6 +93,7 @@ class _WordGameScreenState extends State<WordGameScreen> {
     setState(() {
       _loading = true;
       _error = null;
+      _needMoreWords = false;
     });
     try {
       // 单机：直接从本地词库取（上限按孩子当前级别）。
@@ -108,7 +113,7 @@ class _WordGameScreenState extends State<WordGameScreen> {
       if (items.length < 4) {
         setState(() {
           _loading = false;
-          _error = '单词还太少，先去词句库学几个再来玩吧。';
+          _needMoreWords = true;
         });
         return;
       }
@@ -192,7 +197,11 @@ class _WordGameScreenState extends State<WordGameScreen> {
     setState(() {
       _pickedIndex = i;
       _answered = true;
-      if (isCorrect) _correct++;
+      if (isCorrect) {
+        _correct++;
+      } else {
+        _wrongWordIds.add(q.answer.id);
+      }
     });
     if (isCorrect) {
       SpeechService.speakWord(q.answer.text);
@@ -212,7 +221,11 @@ class _WordGameScreenState extends State<WordGameScreen> {
       setState(() {
         _answered = true;
         _letterWrong = !ok;
-        if (ok) _correct++;
+        if (ok) {
+          _correct++;
+        } else {
+          _wrongWordIds.add(_current!.answer.id);
+        }
       });
       if (ok) SpeechService.speakWord(_current!.answer.text);
     }
@@ -243,8 +256,16 @@ class _WordGameScreenState extends State<WordGameScreen> {
       return;
     }
     try {
+      final local = await LocalApp.instance();
+      // 先把本局答错的词提前排进待复习（只动 next_review_date，不改掌握度）。
+      // 失败不影响发币，所以单独 try 包一层，不拖垮结算。
+      if (_wrongWordIds.isNotEmpty) {
+        try {
+          await local.words.markWrongForReview(profile.id, _wrongWordIds);
+        } catch (_) {}
+      }
       // 单机：本地按正确率发成长币（当日同档去重）。
-      final data = await (await LocalApp.instance())
+      final data = await local
           .growth
           .grantGameCoins(profile.id, correct: _correct, total: _questions.length);
       if (!mounted) return;
@@ -272,6 +293,7 @@ class _WordGameScreenState extends State<WordGameScreen> {
       _questions = _buildQuestions(_pool, widget.roundSize);
       _index = 0;
       _correct = 0;
+      _wrongWordIds.clear();
       _finished = false;
       _reward = null;
       _error = null;
@@ -310,6 +332,19 @@ class _WordGameScreenState extends State<WordGameScreen> {
             const SizedBox(height: 12),
             if (_loading)
               const Expanded(child: LoadingView(message: '正在准备题目…'))
+            else if (_needMoreWords)
+              Expanded(
+                child: EmptyState(
+                  title: '单词还太少',
+                  message: '先去词句库学几个词，再回来玩吧。',
+                  icon: Icons.abc_rounded,
+                  action: FilledButton.icon(
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon: const Icon(Icons.menu_book_rounded, size: 18),
+                    label: const Text('去词句库'),
+                  ),
+                ),
+              )
             else if (_error != null)
               Expanded(child: ErrorView(message: _error!, onRetry: _load))
             else if (_finished)
@@ -444,15 +479,16 @@ class _WordGameScreenState extends State<WordGameScreen> {
         const SizedBox(height: 6),
         Text(q.answer.meaning.isEmpty ? '' : q.answer.meaning, style: theme.textTheme.labelMedium),
         const SizedBox(height: 18),
-        // 已拼的格子
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        // 已拼的格子：用 Wrap 自动换行，长词/小屏也不溢出。
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 6,
+          runSpacing: 6,
           children: [
             for (var i = 0; i < target.length; i++)
               Container(
                 width: 44,
                 height: 52,
-                margin: const EdgeInsets.symmetric(horizontal: 3),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: i < built.length

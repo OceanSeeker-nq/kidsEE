@@ -638,7 +638,10 @@ class _CourseFormDialogState extends State<_CourseFormDialog> {
         FilledButton(
           onPressed: () {
             final title = _title.text.trim();
-            if (title.isEmpty) return;
+            if (title.isEmpty) {
+              showAppSnack(context, '请填写课包名称', error: true);
+              return;
+            }
             Navigator.pop(context, {
               'title': title,
               'description': _description.text.trim(),
@@ -766,7 +769,10 @@ class _StepFormDialogState extends State<_StepFormDialog> {
             final episodeId = hasEpisodes
                 ? (_pickedEpisodeId ?? '')
                 : _episodeId.text.trim();
-            if (episodeId.isEmpty) return;
+            if (episodeId.isEmpty) {
+              showAppSnack(context, '请选择这一步要绑定的节目', error: true);
+              return;
+            }
             Navigator.pop(context, {
               'stepNo': widget.nextNo,
               if (_title.text.trim().isNotEmpty) 'title': _title.text.trim(),

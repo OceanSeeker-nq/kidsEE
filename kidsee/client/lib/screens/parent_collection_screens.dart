@@ -89,6 +89,7 @@ class _ParentCollectionsScreenState extends State<ParentCollectionsScreen> {
       title: '归档「${c.title}」？',
       message: '归档后孩子端看不到这个主题，里面的条目会保留。',
       confirmLabel: '归档',
+      dangerous: true,
     );
     if (!ok || !mounted) return;
     try {
@@ -165,7 +166,7 @@ class _ParentCollectionsScreenState extends State<ParentCollectionsScreen> {
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
-                          colors: [Color(0xFFEDE9FA), Color(0xFFDDEBDD)],
+                          colors: [AppColors.softLilac, AppColors.selectedTint],
                         ),
                         borderRadius: BorderRadius.circular(14),
                       ),

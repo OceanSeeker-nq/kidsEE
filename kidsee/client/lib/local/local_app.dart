@@ -272,10 +272,20 @@ class LocalApp {
     int limit = 24,
     int offset = 0,
   }) async {
-    // 本地没有「内容收藏」表，按收藏筛选时诚实地返回空列表，
-    // 而不是把全部内容都当成收藏（那会误导孩子）。
+    // 按收藏筛选：从 favorites 表取该孩子收藏的 contentId 集合，
+    // 再叠到下面的内容筛选上（之前这里直接返回空，导致「我的收藏」永远空）。
+    Set<String>? favIds;
     if (favorite) {
-      return <String, dynamic>{'items': const <Object?>[], 'hasMore': false};
+      if (profileId == null) {
+        return <String, dynamic>{'items': const <Object?>[], 'hasMore': false};
+      }
+      final favItems = await favorites.list(profileId);
+      favIds = <String>{
+        for (final f in favItems) (f['id'] ?? '').toString(),
+      };
+      if (favIds.isEmpty) {
+        return <String, dynamic>{'items': const <Object?>[], 'hasMore': false};
+      }
     }
 
     var effectiveType = type;
@@ -299,13 +309,15 @@ class LocalApp {
     }
 
     // 多取一条用来判断 hasMore（本地没有服务端的总数）。
+    // 多取一条用来判断 hasMore（本地没有服务端的总数）。
+    // 收藏筛选时需要在内存里再过滤，于是 SQL 层一次拉多一点，避免漏掉。
     final rows = await contents.list(
       levelId: levelId,
       type: effectiveType,
       category: effectiveCategory,
       q: q,
-      limit: limit + 1,
-      offset: offset,
+      limit: favIds != null ? 500 : limit + 1,
+      offset: favIds != null ? 0 : offset,
     );
 
     var picked = rows;
@@ -313,6 +325,10 @@ class LocalApp {
       picked = rows.where(_looksLikeFilm).toList(growable: false);
     } else if (form == 'series') {
       picked = rows.where((r) => !_looksLikeFilm(r)).toList(growable: false);
+    }
+    // 收藏筛选：只留 favorites 表里存在的 contentId。
+    if (favIds != null) {
+      picked = picked.where((r) => favIds!.contains((r['id'] ?? '').toString())).toList(growable: false);
     }
 
     final hasMore = picked.length > limit;

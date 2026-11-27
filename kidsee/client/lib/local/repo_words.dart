@@ -300,6 +300,66 @@ class WordRepo {
     });
   }
 
+  /// 把单词游戏里答错的词**提前排进待复习**（下次复习日 = 今天）。
+  ///
+  /// 与 [review] 的区别（这是刻意的口径）：
+  ///   * **只动 `next_review_date`**，不碰 `review_stage` / `correct_count` /
+  ///     `seen_count` / `mastered`。
+  ///   * 原因：游戏是随机抽词、限时、多干扰项，答错往往是“手滑/干扰”而非
+  ///     “真没记住”。若学复习那样降 stage，会把已掌握的词无端打回，
+  ///     反而污染间隔重复的准确性。
+  ///   * 没有进度记录的词，建一条「从未学过但今天到期」的最小记录
+  ///     （seen=0/stage=0/mastered=0），让孩子下次复习时先过一遍。
+  ///
+  /// 幂等：同一个词多次答错也只是把到期日保持为今天，不会累加任何计数。
+  Future<void> markWrongForReview(
+    String profileId,
+    Iterable<String> wordIds,
+  ) async {
+    final ids = wordIds.toSet().where((e) => e.isNotEmpty).toList(growable: false);
+    if (ids.isEmpty) return;
+    final now = nowIso();
+    final today = logicalDate();
+
+    await _db.transaction((txn) async {
+      for (final wordId in ids) {
+        final rows = await txn.query(
+          'word_progress',
+          columns: <String>['mastered', 'next_review_date'],
+          where: 'profile_id = ? AND word_id = ?',
+          whereArgs: <Object?>[profileId, wordId],
+          limit: 1,
+        );
+        if (rows.isEmpty) {
+          await txn.insert(
+            'word_progress',
+            <String, Object?>{
+              'profile_id': profileId,
+              'word_id': wordId,
+              'seen_count': 0,
+              'correct_count': 0,
+              'review_stage': 0,
+              'next_review_date': today,
+              'mastered': 0,
+              'last_seen_at': now,
+            },
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        } else {
+          // 只把到期日提前到「今天」，其余字段一律不动。
+          // 已掌握（mastered=1）的词不强行拉回未掌握：仍然只提前到期日，
+          // 由 review() 的既有规则决定是否真正重回复习。
+          await txn.update(
+            'word_progress',
+            <String, Object?>{'next_review_date': today},
+            where: 'profile_id = ? AND word_id = ?',
+            whereArgs: <Object?>[profileId, wordId],
+          );
+        }
+      }
+    });
+  }
+
   /* ------------------------------------------------------------------ */
   /* 收藏                                                                */
   /* ------------------------------------------------------------------ */

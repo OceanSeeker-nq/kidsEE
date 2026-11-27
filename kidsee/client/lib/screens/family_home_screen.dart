@@ -120,9 +120,7 @@ class _FamilyHomeScreenState extends State<FamilyHomeScreen> {
               icon: Icons.insights_rounded,
             ),
             const SizedBox(height: 12),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
+            StatGrid(
               children: [
                 StatTile(
                   value: '${week['videoMin'] ?? 0}',

@@ -48,7 +48,7 @@ class _MeScreenState extends State<MeScreen> {
     try {
       final local = await LocalApp.instance();
       final results = await Future.wait<dynamic>([
-        // 单机：本地没有内容收藏表，恒为空（页面显示空态）；
+        // 内容收藏：走本地 favorites 表（详情页点心收藏写入）。
         // 词卡收藏是另一套 word_favorites，在词句库里。
         local.favoriteContents(profile.id),
         local.history(profile.id),
@@ -96,6 +96,29 @@ class _MeScreenState extends State<MeScreen> {
       title: item.episodeTitle,
     );
     if (mounted) _load();
+  }
+
+  /// 长按收藏卡片：二次确认后取消收藏。
+  Future<void> _removeFavorite(ContentItem item) async {
+    final profile = AppScope.read(context).activeProfile;
+    if (profile == null) return;
+    final ok = await showConfirmDialog(
+      context,
+      title: '取消收藏',
+      message: '确定把「${item.title}」从收藏里移除吗？',
+      confirmLabel: '移除',
+      dangerous: true,
+    );
+    if (!ok || !mounted) return;
+    try {
+      final data = await LocalApp.instance();
+      await data.setFavoriteContent(profile.id, item.id, false);
+      if (!mounted) return;
+      setState(() => _favorites = _favorites.where((e) => e.id != item.id).toList(growable: false));
+      showAppSnack(context, '已取消收藏');
+    } catch (e) {
+      if (mounted) showAppSnack(context, friendlyError(e), error: true);
+    }
   }
 
   /// B5：删除单条播放历史（长按触发）。
@@ -157,6 +180,14 @@ class _MeScreenState extends State<MeScreen> {
   }
 
   Future<void> _switchProfile() async {
+    if (!mounted) return;
+    final ok = await showConfirmDialog(
+      context,
+      title: '换一个孩子？',
+      message: '会回到选择孩子的页面。当前页面未保存的操作会丢失。',
+      confirmLabel: '换一个',
+    );
+    if (!ok || !mounted) return;
     await AppScope.read(context).switchProfile();
   }
 
@@ -262,7 +293,7 @@ class _MeScreenState extends State<MeScreen> {
                 const SoftCard(
                   child: Padding(
                     padding: EdgeInsets.all(24),
-                    child: Center(child: CircularProgressIndicator()),
+                    child: LoadingView(message: '正在读取收藏…'),
                   ),
                 )
               else if (_favorites.isEmpty)
@@ -287,6 +318,7 @@ class _MeScreenState extends State<MeScreen> {
                   itemBuilder: (context, index) => _FavoriteCard(
                     item: _favorites[index],
                     onTap: () => _openContent(_favorites[index]),
+                    onLongPress: () => _removeFavorite(_favorites[index]),
                   ),
                 ),
               const SizedBox(height: 22),
@@ -378,10 +410,10 @@ class _MeScreenState extends State<MeScreen> {
               const SizedBox(height: 22),
               Center(
                 child: TextButton.icon(
-                  onPressed: state.logout,
+                  onPressed: _switchProfile,
                   style: TextButton.styleFrom(foregroundColor: AppColors.inkSoft),
                   icon: const Icon(Icons.logout_rounded, size: 17),
-                  label: const Text('退出这个家庭账号'),
+                  label: const Text('切换孩子'),
                 ),
               ),
               const SizedBox(height: 4),
@@ -496,16 +528,9 @@ class _SettingsPanel extends StatelessWidget {
           const Divider(),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.dns_outlined, color: AppColors.forest),
-            title: const Text('服务器'),
-            subtitle: Text(AppScope.of(context).serverUrl),
-          ),
-          const Divider(),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.cleaning_services_outlined, color: AppColors.forest),
-            title: const Text('记录说明'),
-            subtitle: const Text('观看记录保存在家庭服务器里，不会上传到第三方。'),
+            title: const Text('数据说明'),
+            subtitle: const Text('所有学习记录只保存在这台设备本地，不上传到任何服务器。'),
           ),
         ],
       ),
@@ -514,9 +539,10 @@ class _SettingsPanel extends StatelessWidget {
 }
 
 class _FavoriteCard extends StatelessWidget {
-  const _FavoriteCard({required this.item, required this.onTap});
+  const _FavoriteCard({required this.item, required this.onTap, this.onLongPress});
   final ContentItem item;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -524,6 +550,7 @@ class _FavoriteCard extends StatelessWidget {
     return TvFocus(
       borderRadius: 18,
       onTap: onTap,
+      onLongPress: onLongPress,
       child: Container(
         decoration: BoxDecoration(
           color: AppColors.paper,

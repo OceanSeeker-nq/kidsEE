@@ -256,22 +256,85 @@ class ChallengesRepo {
     return rows.isEmpty ? row : rows.first;
   }
 
-  /// 级别进度（**与 repo_plan 中保持一致**的口径，但分子退化为 0）。
+  /// 级别进度的完整视图（供首页 / 成长页“核心三遍”卡片直接渲染）。
+  ///
+  /// 返回与后端 `levelProgress()` 一致的 JSON 形状：
+  /// `{level, coreCount, targetViews, views, percent, items}`。
+  /// `items` 是每个核心内容的 `{contentId, title, coverUrl, viewCount, done}`，
+  /// 供 UI 列“哪几部还差几遍”。
+  Future<Map<String, dynamic>?> levelProgressDetail(
+    String profileId,
+    Map<String, dynamic> levelJson,
+  ) async {
+    final levelId = toInt(levelJson['id']);
+    if (levelId <= 0) {
+      return <String, dynamic>{
+        'level': levelJson,
+        'coreCount': 0,
+        'targetViews': 0,
+        'views': 0,
+        'percent': 0,
+        'items': const <Object?>[],
+      };
+    }
+
+    final core = await _db.query(
+      'contents',
+      columns: <String>['id', 'title', 'cover_url'],
+      where: "level_id = ? AND content_role = 'core' AND status = 'active'",
+      whereArgs: <Object?>[levelId],
+      orderBy: 'created_at',
+    );
+    if (core.isEmpty) {
+      return <String, dynamic>{
+        'level': levelJson,
+        'coreCount': 0,
+        'targetViews': 0,
+        'views': 0,
+        'percent': 0,
+        'items': const <Object?>[],
+      };
+    }
+
+    final ids = core.map((r) => r['id'] as String).toList(growable: false);
+    final counts = await _viewCounts(profileId, ids);
+
+    final items = <Map<String, dynamic>>[];
+    var views = 0;
+    for (var i = 0; i < core.length; i++) {
+      final raw = counts[i];
+      final capped = raw > kCoreTargetViews ? kCoreTargetViews : raw;
+      views += capped;
+      items.add(<String, dynamic>{
+        'contentId': core[i]['id'],
+        'title': core[i]['title'],
+        'coverUrl': core[i]['cover_url'] ?? '',
+        'viewCount': raw,
+        'done': capped >= kCoreTargetViews,
+      });
+    }
+    final targetViews = core.length * kCoreTargetViews;
+    final percent = targetViews == 0
+        ? 0
+        : ((views / targetViews) * 100).round().clamp(0, 100);
+    return <String, dynamic>{
+      'level': levelJson,
+      'coreCount': core.length,
+      'targetViews': targetViews,
+      'views': views,
+      'percent': percent,
+      'items': items,
+    };
+  }
+
+  /// 级别进度（晋级挑战的触发判断用）。
   ///
   /// 后端 `learning.js` 的 `levelProgress(profileId, levelId)` 算法是：
   ///   * 分母 = 该级别「核心内容」数量 × [kCoreTargetViews]（每个看满 3 遍）
   ///   * 分子 = 每个内容 `content_progress.view_count` 封顶 3 之后求和
   ///   * `percent = min(100, round(分子 / 分母 * 100))`
   ///
-  /// 单机版的问题：**schema 里没有 `content_progress` 表**
-  /// （见 `schema.dart` / `repo_words.dart` 的注释），没有「看过几次」的记录，
-  /// 分子恒为 0，`percent` 也就恒为 0。
-  ///
-  /// 为什么还是照抄分母口径而不是硬编码一个 percent：这样等哪天补上
-  /// 观看计数（或换成 `watch_progress` 的 completed 统计），只要改
-  /// [_viewCounts] 一个方法即可，触发条件 / 阈值 / 理由文案都不用动。
-  /// 现在它返回 `percent = 0`，效果就是「挑战不会自动触发」——这正是
-  /// 没有观看数据时唯一诚实的结果，不会凭空空放一个晋级给家长。
+  /// v3 起 `content_progress` 表已有，分子来自真实观看次数。
   Future<_LevelProgress?> _levelProgress(
     String profileId,
     int levelId,
@@ -316,16 +379,21 @@ class ChallengesRepo {
 
   /// 取「某孩子看过这些内容几次」。
   ///
-  /// 后端查的是 `content_progress.view_count`，单机 schema 没有这张表，
-  /// 所以这里返回全 0（长度与入参一致）。
-  ///
-  /// 换实现时只要保证「返回每个 contentId 对应的次数」即可 ——
-  /// 调用方只做封顶与求和，不关心次数从哪来。
+  /// 数据源：`content_progress.view_count`（v3 起有这张表）。没记录的
+  /// contentId 给 0。入参与返回同长度、同顺序。
   Future<List<int>> _viewCounts(String profileId, List<String> contentIds) async {
-    // profileId 目前用不上（没有 view 记录可查），保留参数是为了换实现时
-    // 不用改调用方。
-    assert(profileId.isNotEmpty || true);
-    return List<int>.filled(contentIds.length, 0);
+    if (contentIds.isEmpty) return const <int>[];
+    final placeholders = List<String>.filled(contentIds.length, '?').join(', ');
+    final rows = await _db.rawQuery(
+      'SELECT content_id, view_count FROM content_progress '
+      'WHERE profile_id = ? AND content_id IN ($placeholders)',
+      <Object?>[profileId, ...contentIds],
+    );
+    final byId = <String, int>{
+      for (final r in rows)
+        (r['content_id'] as String? ?? ''): toInt(r['view_count']),
+    };
+    return <int>[for (final id in contentIds) byId[id] ?? 0];
   }
 
   /// row → 对外结构（对齐后端 `serializeChallenge`）。

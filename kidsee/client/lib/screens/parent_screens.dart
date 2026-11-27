@@ -9,6 +9,7 @@ import '../models.dart';
 import '../parent_gate.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'parent_settings_screens.dart';
 import 'parent_tabs_screens.dart';
 
 /* -------------------------------------------------------------------------- */
@@ -189,7 +190,7 @@ class _ParentRail extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(13),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFDDEBDD),
+                  color: AppColors.selectedTint,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Row(
@@ -273,7 +274,7 @@ class _ParentRailItem extends StatelessWidget {
         duration: const Duration(milliseconds: 160),
         padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFDDEBDD) : Colors.transparent,
+          color: selected ? AppColors.selectedTint : Colors.transparent,
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
@@ -462,6 +463,21 @@ class _ParentOverviewScreenState extends State<ParentOverviewScreen> {
     }
   }
 
+  /// 直接从「没有孩子档案」空态一键添加孩子（不再要求去设置里找）。
+  Future<void> _addChild() async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => const ChildProfileEditorScreen(),
+      ),
+    );
+    if (!mounted) return;
+    if (changed == true) {
+      await AppScope.read(context).refreshProfiles();
+      if (!mounted) return;
+      await _load();
+    }
+  }
+
   Future<void> _completeTask(String taskId, String title) async {
     final ok = await showConfirmDialog(
       context,
@@ -608,9 +624,7 @@ class _ParentOverviewScreenState extends State<ParentOverviewScreen> {
                 _AlertCard(alerts: alerts),
                 const SizedBox(height: 16),
               ],
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
+              StatGrid(
                 children: [
                   StatTile(
                     value: '${todayVideo.round()} 分',
@@ -657,11 +671,16 @@ class _ParentOverviewScreenState extends State<ParentOverviewScreen> {
               ),
               const SizedBox(height: 12),
               if (items.isEmpty)
-                const SoftCard(
+                SoftCard(
                   child: EmptyState(
                     title: '还没有孩子档案',
-                    message: '去设置里添加第一个孩子，系统会按级别生成每日计划。',
+                    message: '添加第一个孩子后，系统会按级别生成每日计划。',
                     icon: Icons.child_care_rounded,
+                    action: FilledButton.icon(
+                      onPressed: _addChild,
+                      icon: const Icon(Icons.add_rounded, size: 19),
+                      label: const Text('添加孩子'),
+                    ),
                   ),
                 )
               else
@@ -706,9 +725,8 @@ class _ParentOverviewScreenState extends State<ParentOverviewScreen> {
                             ],
                           ),
                           const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 10,
-                            runSpacing: 10,
+                          StatGrid(
+                            minTileWidth: 110,
                             children: [
                               StatTile(
                                 value: '${asInt(contentStats['contents'])}',
@@ -1054,9 +1072,8 @@ class _ChildOverviewCard extends StatelessWidget {
             ],
           );
 
-          final weekStats = Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          final weekStats = StatGrid(
+            minTileWidth: 90,
             children: [
               StatTile(
                 value: '${asDouble(week['videoMin']).round()} 分',
@@ -1205,7 +1222,12 @@ class _QuotaLine extends StatelessWidget {
                     : AppColors.chartAudio,
               ),
               const SizedBox(height: 4),
-              Text('$used · $remaining', style: theme.textTheme.labelSmall),
+              Text(
+                '$used · $remaining',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall,
+              ),
             ],
           ),
         ),
@@ -1616,7 +1638,7 @@ class _ParentReportsScreenState extends State<ParentReportsScreen> {
                 ),
                 SegmentedButton<String>(
                   style: SegmentedButton.styleFrom(
-                    selectedBackgroundColor: const Color(0xFFDDEBDD),
+                    selectedBackgroundColor: AppColors.selectedTint,
                     selectedForegroundColor: AppColors.forest,
                     foregroundColor: AppColors.inkSoft,
                   ),
@@ -1712,7 +1734,8 @@ class _KpiWrap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(spacing: 10, runSpacing: 10, children: items);
+    // 用等宽网格，否则裸 Wrap 左对齐、窄屏右侧留大片空白。
+    return StatGrid(children: items);
   }
 }
 
@@ -1949,12 +1972,14 @@ class _LargeQuotaLine extends StatelessWidget {
           children: [
             Icon(mediaIcon(quota.mediaType), color: color, size: 20),
             const SizedBox(width: 7),
-            Text(quota.label, style: theme.textTheme.titleSmall),
+            Text(quota.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleSmall),
             const Spacer(),
             Text(
               quota.unlimited
                   ? '${quota.usedMin} 分钟（不限时）'
                   : '${quota.usedMin} / ${(allowance / 60).toStringAsFixed(0)} 分钟',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelMedium,
             ),
           ],

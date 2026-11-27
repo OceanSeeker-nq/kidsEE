@@ -35,6 +35,15 @@ class AppState extends ChangeNotifier {
   int parentTab = 0;
   bool homeLoading = false;
   String? homeError;
+
+  /// 内容库版本号：导入/删除资源后自增，孩子端页面（探索页等）
+  /// 监听到变化就重新加载，避免“导入后要重启才看得到”。
+  int contentVersion = 0;
+
+  void bumpContentVersion() {
+    contentVersion++;
+    notifyListeners();
+  }
   String? _activeProfileId;
   SharedPreferences? _prefs;
 
@@ -56,6 +65,27 @@ class AppState extends ChangeNotifier {
   Future<void> boot() async {
     booting = true;
     notifyListeners();
+    try {
+      // 整体加超时兜底：插件（SharedPreferences / 通知）在个别机型
+      // 可能 hang，绝不能让启动图永久卡死。
+      await _runBoot().timeout(
+        const Duration(seconds: 12),
+        onTimeout: () {
+          debugPrint('[boot] 超时，强制进入下一屏');
+          bootError = null;
+        },
+      );
+    } catch (error) {
+      bootError = '启动失败：$error';
+      debugPrint('[boot] 失败: $error');
+    } finally {
+      booting = false;
+      notifyListeners();
+    }
+  }
+
+  /// boot 的实际逻辑（被 [boot] 包了超时）。
+  Future<void> _runBoot() async {
     final prefs = await _preferences();
     tvMode = prefs.getBool('tv_mode') ?? false;
     try {
@@ -66,16 +96,8 @@ class AppState extends ChangeNotifier {
     } catch (_) {}
     _activeProfileId = prefs.getString('active_profile_id');
 
-    // 单机：不需要 token，直接从本地库加载孩子与设置。
-    try {
-      await _localBoot();
-      bootError = null;
-    } catch (error) {
-      bootError = '启动失败：$error';
-    } finally {
-      booting = false;
-      notifyListeners();
-    }
+    await _localBoot();
+    bootError = null;
   }
 
   /// 按当前设置同步本机通知排期（失败不影响启动）。
@@ -172,7 +194,7 @@ class AppState extends ChangeNotifier {
   ///   * `profile` / `level` —— 孩子与当前阶段
   ///   * `plan`              —— 今天的计划（没有就现场生成）
   ///   * `quota`             —— 视频 / 音频额度（本地 `quota_usage` 累计）
-  ///   * `progress`          —— 核心内容三遍进度（本地没有表，给空进度）
+  ///   * `progress`          —— 核心内容三遍进度（来自 content_progress）
   ///   * `streak`            —— 连续天数（本地没有 streak 表，暂给 0）
   ///   * `recommendations`   —— 推荐（本地按阶段取前几个活跃内容）
   ///   * `continue`          —— 续播（本地 `history` 第一条）
@@ -223,6 +245,30 @@ class AppState extends ChangeNotifier {
     // 词库统计（按当前阶段为上限，与后端口径一致）。
     final wordStats = await data.wordStats(profile.id, profile.currentLevelId);
 
+    // 核心三遍进度（内容真实观看次数，来自 content_progress）。
+    final progress = await data.challenges.levelProgressDetail(profile.id, levelJson) ??
+        <String, dynamic>{
+          'level': levelJson,
+          'coreCount': 0,
+          'targetViews': 0,
+          'views': 0,
+          'percent': 0,
+          'items': const <Object?>[],
+        };
+
+    // 连续完成天数（从今天/昨天往前数 daily_plans 已完成）。
+    final streak = await _localStreak(data, profile.id, date);
+
+    // 内容收藏数（favorites 表已存在）。
+    int favoritesCount = 0;
+    try {
+      final favRows = await data.db.rawQuery(
+        'SELECT COUNT(*) AS c FROM favorites WHERE profile_id = ?',
+        <Object?>[profile.id],
+      );
+      favoritesCount = favRows.isEmpty ? 0 : (favRows.first['c'] as int? ?? 0);
+    } catch (_) {}
+
     return <String, dynamic>{
       'profile': <String, dynamic>{
         'id': profile.id,
@@ -237,19 +283,10 @@ class AppState extends ChangeNotifier {
       'level': levelJson,
       'plan': plan,
       'quota': quota,
-      // 本地没有 content_progress 表，核心三遍进度给空壳（UI 会显示 0/36）。
-      'progress': <String, dynamic>{
-        'level': levelJson,
-        'coreCount': 0,
-        'targetViews': 0,
-        'views': 0,
-        'percent': 0,
-        'items': const <Object?>[],
-      },
-      // 本地没有连续天数表，先给 0，等移植 streak 后替换。
-      'streak': 0,
+      'progress': progress,
+      'streak': streak,
       'recommendations': recommend['items'] ?? const <Object?>[],
-      'favoritesCount': 0,
+      'favoritesCount': favoritesCount,
       'continue': historyItems.isEmpty ? null : historyItems.first,
       'nextLevel': null,
       'playlists': const <Object?>[],
@@ -257,6 +294,27 @@ class AppState extends ChangeNotifier {
       'wordStats': wordStats,
       'pendingChallenge': null,
     };
+  }
+
+  /// 连续完成天数：从今天（未完成则从昨天）往前逐日数 `daily_plans` 已完成。
+  Future<int> _localStreak(LocalApp data, String profileId, String today) async {
+    final rows = await data.db.query(
+      'daily_plans',
+      columns: const <String>['plan_date'],
+      where: "profile_id = ? AND status = 'completed'",
+      whereArgs: <Object?>[profileId],
+    );
+    if (rows.isEmpty) return 0;
+    final done = <String>{for (final r in rows) r['plan_date'] as String};
+    var cursor = today;
+    if (!done.contains(cursor)) cursor = addDays(cursor, -1);
+    var streak = 0;
+    for (var i = 0; i < 400; i++) {
+      if (!done.contains(cursor)) break;
+      streak++;
+      cursor = addDays(cursor, -1);
+    }
+    return streak;
   }
 
   Future<void> refreshHomeSilently() async {

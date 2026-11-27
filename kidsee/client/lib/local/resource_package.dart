@@ -115,11 +115,18 @@ Future<PackageExtractResult> extractResourcePackage({
 
   final warnings = <String>[];
   try {
-    final archive = ZipDecoder().decodeBytes(
-      zipFile.readAsBytesSync(),
-      verify: false, // 大包校验 CRC 太慢，导入后还会做文件存在性检查
-    );
-    await extractArchiveToDisk(archive, targetDir);
+    // **必须流式解压**：离线包动辄 1–3 GB，`readAsBytesSync()` 会把整个
+    // 包一次读进内存，在手机上直接 OOM（“解压失败：Out of Memory”）。
+    // inputStream 逐块喂给 decodeStream，内存占用只跟单块大小有关。
+    final input = InputFileStream(zipPath);
+    try {
+      await extractArchiveToDisk(
+        ZipDecoder().decodeStream(input),
+        targetDir,
+      );
+    } finally {
+      await input.close();
+    }
   } catch (e) {
     return PackageExtractResult.fail('解压失败：$e', warnings: warnings);
   }

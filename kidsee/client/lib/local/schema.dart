@@ -14,11 +14,13 @@ library;
 
 import 'schema_v2.dart';
 
-/// 当前 schema 版本。改表结构时 +1，并在 [_migrations] 里加迁移。
+/// 当前 schema 版本。改表结构时 +1，并在 [kMigrations] 里加迁移。
 ///
 /// v1 → v2：新增收藏 / 合集 / 播单 / 挑战 / 测级 / 配音 / 多版本媒体 / 课包，
 ///          见 `schema_v2.dart` 的 [kCreateStatementsV2]。
-const int kSchemaVersion = 2;
+/// v2 → v3：新增 `content_progress`（内容观看次数，供核心三遍进度与晋级挑战），
+///          见 `schema_v2.dart` 的 [kCreateStatementsV3]。
+const int kSchemaVersion = 3;
 
 /// 建表语句。按依赖顺序排列（先父表后子表）。
 const List<String> kCreateStatements = [
@@ -406,6 +408,9 @@ const List<String> kCreateStatements = [
 
   // ============ v2 追加（收藏 / 合集 / 播单 / 挑战 / 测级 / 配音 / 媒体 / 课包） ============
   ...kCreateStatementsV2,
+
+  // ============ v3 追加（内容观看次数：核心三遍进度 / 晋级挑战） ============
+  ...kCreateStatementsV3,
 ];
 
 /// 迁移脚本。key 是「目标版本号」，按顺序执行。
@@ -419,4 +424,5 @@ const List<String> kCreateStatements = [
 ///   2. 在这里加 `3: ['ALTER TABLE ...']`
 const Map<int, List<String>> kMigrations = <int, List<String>>{
   2: kMigrateV1ToV2,
+  3: kMigrateV2ToV3,
 };

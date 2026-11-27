@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
@@ -60,16 +62,26 @@ class WordVisual extends StatelessWidget {
     // 2. 真实图片
     if (raw.isNotEmpty) {
       final url = absoluteMediaUrl(raw);
+      final isFile = url.startsWith('file://') || url.startsWith('/');
       return ClipRRect(
         borderRadius: BorderRadius.circular(radius),
-        child: Image.network(
-          url,
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          // 加载失败退回首字母色块，不显示破图
-          errorBuilder: (context, error, stack) => _fallback(context),
-        ),
+        child: isFile
+            // 本地素材（离线包导入）是 file:// 路径，Image.network 打不开，
+            // 必须用 Image.file，否则永远退回首字母色块。
+            ? Image.file(
+                File(url.startsWith('file://') ? Uri.parse(url).toFilePath() : url),
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stack) => _fallback(context),
+              )
+            : Image.network(
+                url,
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stack) => _fallback(context),
+              ),
       );
     }
 

@@ -307,6 +307,7 @@ class _WordCardScreenState extends State<WordCardScreen> {
                                   targetText: word.text,
                                   wordId: word.id,
                                   onScored: (score) {
+                                    if (!mounted) return;
                                     setState(() => _lastScore = score);
                                     widget.onScored?.call(score);
                                   },

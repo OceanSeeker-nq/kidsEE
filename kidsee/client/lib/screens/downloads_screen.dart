@@ -78,7 +78,13 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                   confirmLabel: '清空',
                   dangerous: true,
                 );
-                if (ok) await DownloadService.clearAll();
+                if (!ok || !mounted) return;
+                try {
+                  await DownloadService.clearAll();
+                  if (mounted) showAppSnack(context, '已清空全部下载');
+                } catch (e) {
+                  if (mounted) showAppSnack(context, friendlyError(e), error: true);
+                }
               },
               icon: const Icon(Icons.delete_sweep_outlined, size: 18),
               label: const Text('清空'),
@@ -213,6 +219,14 @@ class _DownloadRow extends StatelessWidget {
             IconButton(
               tooltip: '删除',
               onPressed: () async {
+                final ok = await showConfirmDialog(
+                  context,
+                  title: '删除这个下载？',
+                  message: '会删掉「${item.title}」的本地文件，下次看需要重新下载。',
+                  confirmLabel: '删除',
+                  dangerous: true,
+                );
+                if (!ok || !context.mounted) return;
                 await DownloadService.remove(item.episodeId);
                 onChanged();
               },

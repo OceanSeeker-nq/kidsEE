@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
@@ -108,7 +112,7 @@ class _SegChip extends StatelessWidget {
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFDDEBDD) : Colors.white,
+          color: selected ? AppColors.selectedTint : Colors.white,
           borderRadius: BorderRadius.circular(99),
           border: Border.all(color: selected ? AppColors.moss.withValues(alpha: 0.45) : AppColors.line),
         ),
@@ -302,7 +306,7 @@ class ParentMineScreen extends StatelessWidget {
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [Color(0xFFEDE9FA), Color(0xFFDDEBDD)],
+                  colors: [AppColors.softLilac, AppColors.selectedTint],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
@@ -462,11 +466,20 @@ class ParentMineScreen extends StatelessWidget {
 
   Future<void> _export(BuildContext context) async {
     try {
-      // 单机：直接把本地库导成一份 JSON 快照。
       final data = await (await localApp(context)).settings.exportData();
-      final count = (data['profiles'] as List? ?? []).length;
-      if (context.mounted) {
-        showAppSnack(context, '已生成导出数据：$count 个孩子档案，可在浏览器下载');
+      final bytes = Uint8List.fromList(
+        utf8.encode(const JsonEncoder.withIndent('  ').convert(data)),
+      );
+      final stamp = DateTime.now().toIso8601String().substring(0, 10);
+      final uri = await FilePicker.saveFile(
+        fileName: 'kidsee-backup-$stamp.json',
+        bytes: bytes,
+        mimeType: 'application/json',
+        dialogTitle: '导出家庭数据',
+      );
+      if (!context.mounted) return;
+      if (uri != null) {
+        showAppSnack(context, '已导出家庭数据（${(bytes.length / 1024).toStringAsFixed(1)} KB）');
       }
     } catch (e) {
       if (context.mounted) showAppSnack(context, friendlyError(e), error: true);

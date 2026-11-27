@@ -42,6 +42,7 @@ class ManifestEpisode {
     required this.title,
     this.video = '',
     this.subtitle = '',
+    this.subtitleLang = '',
     this.cover = '',
     this.durationSec = 0,
   });
@@ -49,8 +50,32 @@ class ManifestEpisode {
   final String title;
   final String video;
   final String subtitle;
+
+  /// 字幕语言：`zh` / `en` / `bilingual`。
+  /// 空串表示未指定，导入时回退到 `en` —— 单文件双语字幕可据此让播放器
+  /// “中文/英文/双语”四档都能拆（见 `subtitles.dart` 的行级判定）。
+  final String subtitleLang;
+
   final String cover;
   final int durationSec;
+}
+
+/// 把字幕语言归一成 `zh` / `en` / `bilingual`。
+///
+/// 接受常见写法（大小写、`中`/`英`/`中英`/`dual`等），非法或空返回空串。
+String normalizeSubtitleLang(dynamic value) {
+  final s = (value ?? '').toString().trim().toLowerCase();
+  if (s.isEmpty) return '';
+  if (s == 'bilingual' || s == 'dual' || s == '中英' || s == '双语' || s == '中英双语') {
+    return 'bilingual';
+  }
+  if (s == 'zh' || s == 'cn' || s == 'chinese' || s == '中' || s == '中文') {
+    return 'zh';
+  }
+  if (s == 'en' || s == 'english' || s == '英' || s == '英文') {
+    return 'en';
+  }
+  return '';
 }
 
 /// manifest 里的一个词。
@@ -345,6 +370,7 @@ ManifestParseResult parseManifest(String text) {
           title: et,
           video: video,
           subtitle: (em['subtitle'] ?? em['subtitleUrl'] ?? '').toString(),
+          subtitleLang: normalizeSubtitleLang(em['subtitleLang'] ?? em['subtitle_lang']),
           cover: (em['cover'] ?? em['coverUrl'] ?? '').toString(),
           durationSec: int.tryParse('${em['durationSec'] ?? 0}') ?? 0,
         ));
@@ -460,7 +486,9 @@ ManifestParseResult parseManifest(String text) {
       seq: int.tryParse('${sm['seq'] ?? 1}') ?? 1,
       episode: ep,
       content: (sm['content'] ?? '').toString().trim(),
-      totalMin: int.tryParse('${sm['totalMin'] ?? 0}') ?? 0,
+      // totalMin 是**单集**时长（分钟，可能带小数）；
+      // dayTotalMin 是官方给的**当天合计**分钟。
+      totalMin: (double.tryParse('${sm['totalMin'] ?? 0}') ?? 0).round(),
     ));
   }
 

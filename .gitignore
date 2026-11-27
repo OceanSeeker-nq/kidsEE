@@ -41,6 +41,17 @@ desktop.ini
 *.bak
 *.orig
 
+# 调试残留：构建/运行日志、临时截图（不进仓库）
+kidsee/client/build*.txt
+kidsee/client/run_log*.txt
+kidsee/client/shot_*.png
+
+# AI/IDE 产出物与内部分析报告
+/.artifacts/
+
+# 临时分发目录：APK、cloudflared、离线资源包（>500 MB 二进制）
+/_apk_share/
+
 # 构建出的安装包（分发走 Release 页面，不进仓库）
 *.apk
 *.aab

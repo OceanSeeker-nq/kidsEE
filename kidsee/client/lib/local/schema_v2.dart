@@ -218,3 +218,27 @@ const List<String> kCreateStatementsV2 = <String>[
 /// 分开写是为了将来 v2 → v3 时，迁移只需要追加新的 `ALTER/CREATE`，
 /// 而不用动这个列表。
 const List<String> kMigrateV1ToV2 = kCreateStatementsV2;
+
+/// ============ v3 新增：内容观看次数（核心三遍进度 / 晋级挑战） ============
+///
+/// 之前单机 schema 缺 `content_progress`，导致「核心三遍进度」恒为 0%、
+/// 晋级挑战永不触发。这里补上：每（孩子, 内容）一行，记录这部内容被
+/// **有效看完**（≥95%）了几次。
+///
+/// 触发时机见 `PlanRepo._touchProgress()`：某一集首次从“未看完”变为
+/// “看完”时，把它所属内容的 `view_count` +1。
+const List<String> kCreateStatementsV3 = <String>[
+  '''
+  CREATE TABLE content_progress (
+    profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    content_id TEXT NOT NULL REFERENCES contents(id) ON DELETE CASCADE,
+    view_count INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (profile_id, content_id)
+  )
+  ''',
+  'CREATE INDEX ix_content_progress_profile ON content_progress(profile_id)',
+];
+
+/// v2 → v3 迁移：纯增量建表，不动已有数据。
+const List<String> kMigrateV2ToV3 = kCreateStatementsV3;

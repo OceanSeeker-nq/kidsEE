@@ -115,6 +115,10 @@ class _PlacementScreenState extends State<PlacementScreen> {
       );
       if (!mounted) return;
       await state.refreshProfiles();
+      // 改级别后必须重载首页，否则回去仍是旧级别的计划。
+      try {
+        await state.loadHome();
+      } catch (_) {}
       if (!mounted) return;
       showAppSnack(context, '已切换级别');
       Navigator.of(context).pop();

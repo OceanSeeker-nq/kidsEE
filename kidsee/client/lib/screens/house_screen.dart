@@ -177,18 +177,26 @@ class _HouseScreenState extends State<HouseScreen> {
     final state = AppScope.read(context);
     final profile = state.activeProfile;
     if (profile == null || _pulling) return;
+    // 抽卡是不可逆扣币，先确认。
+    final ok = await showConfirmDialog(
+      context,
+      title: '抽取一个装饰？',
+      message: '会消耗 10 成长币，抽到的装饰可以用来装扮小屋。',
+      confirmLabel: '抽一个',
+    );
+    if (!ok || !mounted) return;
     setState(() => _pulling = true);
     try {
       final local = await LocalApp.instance();
       final data = await local.growth.pullGacha(profile.id);
-      // 本地抽卡失败时返回 `{'error': ...}`（币不够 / 池子空），
-      // 这里翻成人话，与后端 402/409 的提示一致。
       final error = data['error']?.toString() ?? '';
       if (error == 'NOT_ENOUGH_COINS') {
-        throw StateError('成长币还不够，先去完成今天的计划吧');
+        if (mounted) showAppSnack(context, '成长币还不够，先去完成今天的计划吧', error: true);
+        return;
       }
       if (error == 'POOL_EMPTY') {
-        throw StateError('扭蛋池是空的，等家长导入装饰后再试');
+        if (mounted) showAppSnack(context, '扭蛋池是空的，等家长导入装饰后再试', error: true);
+        return;
       }
       final result = GachaPullResult.fromJson(data);
       await _load();
@@ -211,14 +219,17 @@ class _HouseScreenState extends State<HouseScreen> {
   }
 
   /// 装备 / 取消装备装饰。
+  String? _equippingId;
   Future<void> _toggleEquip(HouseDecoration d) async {
     final state = AppScope.read(context);
     final profile = state.activeProfile;
     if (profile == null) return;
+    if (_equippingId != null) return; // 防连点
     if (!d.owned) {
       showAppSnack(context, '还没有这个装饰，先去扭蛋试试');
       return;
     }
+    setState(() => _equippingId = d.id);
     try {
       // 单机：本地 `equipDecoration` 用 profile_decorations.active 表达装备位，
       // 传空串＝取消全部装备；否则按装饰 id 装备。
@@ -228,6 +239,8 @@ class _HouseScreenState extends State<HouseScreen> {
     } catch (e) {
       if (!mounted) return;
       showAppSnack(context, friendlyError(e), error: true);
+    } finally {
+      if (mounted) setState(() => _equippingId = null);
     }
   }
 
@@ -500,9 +513,7 @@ class _StatsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
+    return StatGrid(
       children: [
         StatTile(
           value: '${house.coins}',

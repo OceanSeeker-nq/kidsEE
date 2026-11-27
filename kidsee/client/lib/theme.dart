@@ -14,6 +14,10 @@ class AppColors {
   static const lilac = Color(0xFF7870B0);
   static const peach = Color(0xFFF6D7B0);
   static const line = Color(0xFFE7E0CF);
+  // 选中态浅绿（chip 选中 / 导航选中 / 高亮底）：原先散落为 0xFFDDEBDD，统一到此。
+  static const selectedTint = Color(0xFFDDEBDD);
+  // 卡片渐变里的浅紫端（主题合集 / 课包封面）：原先散落为 0xFFEDE9FA。
+  static const softLilac = Color(0xFFEDE9FA);
   // Validated two-series chart palette (light surface #FFFDF7):
   // CVD ΔE 27.4, normal-vision ΔE 28.2, both ≥3:1 contrast.
   static const chartVideo = Color(0xFFB7791F);
@@ -23,6 +27,30 @@ class AppColors {
   // light end 2.11:1. Empty days use chartTrack, not the first step.
   static const heatSteps = [Color(0xFF93BC86), Color(0xFF6CA46D), Color(0xFF4E8F5D), Color(0xFF34754B), Color(0xFF245E44)];
 }
+
+/// 统一的间距刻度（4 的倍数）。页面/卡片里一律用这些，别再随手写 18/22/26。
+class AppSpace {
+  static const double xxs = 4;
+  static const double xs = 8;
+  static const double sm = 12;
+  static const double md = 16;
+  static const double lg = 24;
+  static const double xl = 32;
+  static const double xxl = 40;
+}
+
+/// 统一圆角刻度。
+class AppRadius {
+  static const double sm = 10;
+  static const double md = 16;
+  static const double lg = 22;
+  static const double xl = 28;
+  static const double pill = 999;
+}
+
+/// 页面水平边距（统一切口，别再每页写 width>=900?34:18）。
+double pagePad(BuildContext context) =>
+    MediaQuery.sizeOf(context).width >= 900 ? AppSpace.xl : AppSpace.md;
 
 const List<Color> kStageColors = [
   Color(0xFFF4A261),
@@ -102,18 +130,18 @@ ThemeData buildAppTheme({bool tv = false}) {
     displayLarge: const TextStyle(fontSize: 54, height: 1.06, fontWeight: FontWeight.w900, color: AppColors.ink, letterSpacing: -1.2),
     displayMedium: const TextStyle(fontSize: 42, height: 1.08, fontWeight: FontWeight.w900, color: AppColors.ink, letterSpacing: -0.8),
     displaySmall: const TextStyle(fontSize: 34, height: 1.1, fontWeight: FontWeight.w900, color: AppColors.ink, letterSpacing: -0.4),
-    headlineLarge: const TextStyle(fontSize: 28, height: 1.18, fontWeight: FontWeight.w800, color: AppColors.ink),
-    headlineMedium: const TextStyle(fontSize: 24, height: 1.2, fontWeight: FontWeight.w800, color: AppColors.ink),
-    headlineSmall: const TextStyle(fontSize: 21, height: 1.22, fontWeight: FontWeight.w800, color: AppColors.ink),
-    titleLarge: const TextStyle(fontSize: 19, height: 1.28, fontWeight: FontWeight.w800, color: AppColors.ink),
-    titleMedium: const TextStyle(fontSize: 16, height: 1.3, fontWeight: FontWeight.w700, color: AppColors.ink),
-    titleSmall: const TextStyle(fontSize: 14, height: 1.3, fontWeight: FontWeight.w700, color: AppColors.ink),
-    bodyLarge: const TextStyle(fontSize: 16, height: 1.62, color: AppColors.ink),
-    bodyMedium: const TextStyle(fontSize: 14, height: 1.6, color: AppColors.ink),
-    bodySmall: const TextStyle(fontSize: 12.5, height: 1.5, color: AppColors.inkSoft),
-    labelLarge: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.ink),
-    labelMedium: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.inkSoft),
-    labelSmall: const TextStyle(fontSize: 11, height: 1.3, fontWeight: FontWeight.w700, color: AppColors.inkSoft),
+    headlineLarge: const TextStyle(fontSize: 26, height: 1.16, fontWeight: FontWeight.w800, color: AppColors.ink),
+    headlineMedium: const TextStyle(fontSize: 22, height: 1.18, fontWeight: FontWeight.w800, color: AppColors.ink),
+    headlineSmall: const TextStyle(fontSize: 19, height: 1.2, fontWeight: FontWeight.w800, color: AppColors.ink),
+    titleLarge: const TextStyle(fontSize: 17.5, height: 1.26, fontWeight: FontWeight.w800, color: AppColors.ink),
+    titleMedium: const TextStyle(fontSize: 15, height: 1.28, fontWeight: FontWeight.w700, color: AppColors.ink),
+    titleSmall: const TextStyle(fontSize: 13.5, height: 1.28, fontWeight: FontWeight.w700, color: AppColors.ink),
+    bodyLarge: const TextStyle(fontSize: 15, height: 1.5, color: AppColors.ink),
+    bodyMedium: const TextStyle(fontSize: 13.5, height: 1.45, color: AppColors.ink),
+    bodySmall: const TextStyle(fontSize: 12, height: 1.4, color: AppColors.inkSoft),
+    labelLarge: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.ink),
+    labelMedium: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.inkSoft),
+    labelSmall: const TextStyle(fontSize: 11, height: 1.25, fontWeight: FontWeight.w700, color: AppColors.inkSoft),
   );
 
   return base.copyWith(

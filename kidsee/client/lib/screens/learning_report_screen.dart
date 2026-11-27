@@ -224,9 +224,7 @@ class _WeekTotals extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
+    return StatGrid(
       children: [
         StatTile(
           value: '${totals.wordsLearned}',

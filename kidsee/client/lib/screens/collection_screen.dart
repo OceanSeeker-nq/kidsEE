@@ -148,7 +148,7 @@ class _Header extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [Color(0xFFEDE9FA), Color(0xFFDDEBDD)],
+                colors: [AppColors.softLilac, AppColors.selectedTint],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),

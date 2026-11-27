@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -12,6 +13,7 @@ import '../downloads.dart';
 import '../local/local_app.dart';
 import '../local/local_mode.dart';
 import '../local/local_time.dart';
+import '../m3u8.dart';
 import '../models.dart';
 import '../models_growth.dart';
 import '../models_media.dart';
@@ -105,6 +107,14 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   bool _needsGesture = false;
   bool _taskBadge = false;
   double _speed = 1.0;
+  // 控制条显隐：单击切换；播放中无操作 3.5s 自动淡出。
+  bool _controlsVisible = true;
+  Timer? _hideControlsTimer;
+  // 画面填充模式：false=保持比例（可能黑边），true=裁剪填满。
+  bool _fillScreen = false;
+  // 双击 seek 的一次性视觉提示（“+10s / -10s”）。
+  String? _seekHint;
+  Timer? _seekHintTimer;
   Quota? _quota;
   String? _error;
   Map<String, dynamic>? _authErrorData;
@@ -118,8 +128,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   bool _subtitlesOn = false;
 
   /// P2：字幕四档（中 / 英 / 双语 / 无）。
-  /// 双语需要两条轨道同时加载并叠加渲染，所以多存一份英文 cues。
-  List<SubtitleCue> _secondaryCues = const [];
+  /// 所有轨道 cue 已合并在 [_cues]，渲染时按档位用 [SubtitleCue.textFor] 取行。
   SubtitleMode _subtitleMode = SubtitleMode.off;
   bool _allowSubtitleToggle = true;
   bool _autoplayNext = false;
@@ -198,7 +207,64 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     _taskId = widget.taskId;
     _mediaType = widget.mediaType ?? 'video';
     _title = widget.titleHint ?? '';
+    _enterImmersive();
+    _scheduleHideControls();
     _prepare();
+  }
+
+  /// 进入播放器：视频默认横屏 + 沉浸式隐藏系统栏；音频不强制横屏。
+  void _enterImmersive() {
+    if (_mediaType == 'audio') {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+      return;
+    }
+    SystemChrome.setPreferredOrientations(const [
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  }
+
+  /// 退出播放器：恢复方向与系统栏。
+  void _exitImmersive() {
+    SystemChrome.setPreferredOrientations(const [
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  }
+
+  /// 播放中无操作 3.5s 后自动隐藏控制条；暂停/锁屏时不隐藏。
+  void _scheduleHideControls() {
+    _hideControlsTimer?.cancel();
+    if (!_playing || _locked || _completionShown) return;
+    _hideControlsTimer = Timer(const Duration(milliseconds: 3500), () {
+      if (mounted && _playing) setState(() => _controlsVisible = false);
+    });
+  }
+
+  void _showControls() {
+    if (!_controlsVisible) setState(() => _controlsVisible = true);
+    _scheduleHideControls();
+  }
+
+  void _toggleControls() {
+    setState(() => _controlsVisible = !_controlsVisible);
+    if (_controlsVisible) _scheduleHideControls();
+  }
+
+  /// 双击左右半屏快进 / 快退 10s，并弹出一次性提示。
+  void _doubleTapSeek({required bool forward}) {
+    if (_locked || _audioOnly) return;
+    _seekRelative(forward ? 10 : -10, keepControls: false);
+    HapticFeedback.selectionClick();
+    _seekHintTimer?.cancel();
+    setState(() => _seekHint = forward ? '快进 10 秒' : '快退 10 秒');
+    _seekHintTimer = Timer(const Duration(milliseconds: 900), () {
+      if (mounted) setState(() => _seekHint = null);
+    });
   }
 
   Future<void> _prepare() async {
@@ -226,15 +292,28 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       value == true || value == 1 || value == '1' || value == 'true' || value == 'on';
 
   /// 阶段 2：加载剧集的线路/清晰度/音轨选项。
-  /// 没有多版本时静默退化为单轨播放。
+  ///
+  /// 数据源分两级：
+  ///   1. `episode_media`（家长显式挂的多版本：多音轨 / 多线路 / 多清晰度）
+  ///   2. 若 1 为空，且媒体本身是 m3u8 master playlist（内含多条
+  ///      `#EXT-X-STREAM-INF`）→ 把它的码率变体当作「清晰度」。
+  ///
+  /// 单码率 m3u8 / mp4 两种情况都不会出菜单，静默退化为单轨播放。
   Future<void> _loadMediaOptions() async {
     if (_episodeId.isEmpty) return;
     try {
-      // 单机：本地多版本媒体表（没有多版本时返回空线路，静默退化为单轨）。
+      // 1. 先看本地多版本媒体表。
       final data = await (await LocalApp.instance()).media.playbackOptions(_episodeId);
-      final opts = PlaybackOptions.fromJson(
+      var opts = PlaybackOptions.fromJson(
         Map<String, dynamic>.from(data['options'] as Map? ?? {}),
       );
+
+      // 2. 表里没有多版本时，尝试从 m3u8 自身的码率变体派生「清晰度」。
+      if (opts.lines.isEmpty) {
+        final fromM3u8 = await _mediaOptionsFromM3u8();
+        if (fromM3u8 != null) opts = fromM3u8;
+      }
+
       if (!mounted) return;
       setState(() {
         _mediaOptions = opts;
@@ -249,6 +328,82 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       });
     } catch (_) {
       // 多版本是可选的，拉不到就用默认单轨
+    }
+  }
+
+  /// 当前媒体是 m3u8 master playlist 时，把它解析成「一条线路 + 若干清晰度」。
+  ///
+  /// 不是 m3u8、或只有一个码率返回 null（=无需切换）。
+  Future<PlaybackOptions?> _mediaOptionsFromM3u8() async {
+    final url = _mediaUrl;
+    if (url == null || url.isEmpty) return null;
+    final lower = url.split('?').first.toLowerCase();
+    if (!lower.endsWith('.m3u8')) return null;
+
+    final text = await _readM3u8Text(url);
+    if (text == null || !isMasterPlaylist(text)) return null;
+    final variants = parseM3u8Variants(text);
+    if (variants.length < 2) return null;
+
+    // 变体里的 URI 可能是相对路径，相对 m3u8 自身位置解析。
+    final base = url.substring(0, url.lastIndexOf('/') + 1);
+    String absUri(String uri) {
+      if (uri.startsWith('http://') || uri.startsWith('https://') || uri.startsWith('/')) {
+        return uri;
+      }
+      return '$base$uri';
+    }
+
+    final qualities = <MediaQuality>[];
+    for (var i = 0; i < variants.length; i++) {
+      final v = variants[i];
+      qualities.add(
+        MediaQuality(
+          id: 'm3u8_$i',
+          quality: v.qualityLabel,
+          widthPx: v.width,
+          heightPx: v.height,
+          bitrateKbps: v.bandwidthBps ~/ 1000,
+          audioTrack: 'original',
+          isDefault: i == 0,
+          url: absUri(v.uri),
+        ),
+      );
+    }
+
+    return PlaybackOptions(
+      lines: <MediaLine>[
+        MediaLine(no: 1, name: '线路 1', qualities: qualities),
+      ],
+      audioTracks: const <AudioTrackOption>[],
+      defaultMediaId: null,
+      hasVariants: true,
+    );
+  }
+
+  /// 读取 m3u8 文本：本地文件直接读，http(s) 用 HttpClient 拉。
+  Future<String?> _readM3u8Text(String url) async {
+    try {
+      if (url.startsWith('http://') || url.startsWith('https://')) {
+        final client = HttpClient();
+        try {
+          final req = await client.getUrl(Uri.parse(url));
+          final res = await req.close().timeout(const Duration(seconds: 10));
+          if (res.statusCode >= 400) return null;
+          return await res.transform<String>(utf8.decoder).join();
+        } finally {
+          client.close(force: true);
+        }
+      }
+      var path = url;
+      if (path.startsWith('file://')) {
+        path = Uri.parse(path).toFilePath();
+      }
+      final file = File(path);
+      if (!await file.exists()) return null;
+      return await file.readAsString();
+    } catch (_) {
+      return null;
     }
   }
 
@@ -295,6 +450,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
             audioTrack: q.audioTrack,
             audioTrackName: '',
             isDefault: q.isDefault,
+            // m3u8 码率变体自带地址；episode_media 版本没有（为 null）。
+            mediaUrl: q.url,
           ),
         );
       }
@@ -406,10 +563,14 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     WidgetsBinding.instance.removeObserver(this);
     _ticker?.cancel();
     _autoNextTimer?.cancel();
+    _hideControlsTimer?.cancel();
+    _seekHintTimer?.cancel();
     _controller?.dispose();
     // 阶段 C1：离开页面必须停掉后台音频，否则会一直响。
     unawaited(_audioHandler?.stop());
     _audioHandler = null;
+    // 恢复屏幕方向与系统栏，否则会卡在横屏/沉浸。
+    _exitImmersive();
     SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.dark);
     super.dispose();
   }
@@ -558,20 +719,50 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     } catch (_) {}
   }
 
+  /// 加载全部字幕轨并合并成一份 cue 列表。
+  ///
+  /// 不再区分“主轨/副轨”：无论资源是「分离轨」还是「单文件双语」，「中文 /
+  /// 英文 / 双语」都从同一份合并 cues 里按行取，[SubtitleCue.textFor] 负责过滤。
   Future<void> _loadSubtitle(SubtitleTrack track) async {
     try {
-      final raw = await _readSubtitleText(track);
-      final cues = parseSubtitleCues(raw);
+      final merged = <SubtitleCue>[];
+      for (final t in _subtitleTracks) {
+        final raw = await _readSubtitleText(t);
+        if (raw.trim().isEmpty) continue;
+        merged.addAll(parseSubtitleCues(raw));
+      }
+      merged.sort((a, b) => a.start.compareTo(b.start));
+      var hasZh = false;
+      var hasEn = false;
+      for (final c in merged) {
+        if (c.hasChinese) hasZh = true;
+        if (c.hasEnglish) hasEn = true;
+      }
       if (!mounted) return;
       setState(() {
         _activeSubtitle = track;
-        _cues = cues;
-        _subtitlesOn = cues.isNotEmpty;
+        _cues = merged;
+        _allCuesLoaded = true;
+        _hasChineseLines = hasZh;
+        _hasEnglishLines = hasEn;
+        // 首次加载后按实际语言行重算档位（之前可能是根据轨道猜的）
+        if (_subtitlesOn) {
+          var mode = _inferSubtitleMode();
+          if (mode == SubtitleMode.off && merged.isNotEmpty) {
+            // 拆不出语言（全是符号等）→ 用双语档走原文兜底
+            mode = SubtitleMode.bilingual;
+          }
+          _subtitleMode = mode;
+        }
+        _subtitlesOn = merged.isNotEmpty && _subtitleMode != SubtitleMode.off;
       });
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _cues = const [];
+        _allCuesLoaded = true;
+        _hasChineseLines = false;
+        _hasEnglishLines = false;
         _subtitlesOn = false;
       });
       showAppSnack(context, friendlyError(error), error: true);
@@ -631,9 +822,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     } catch (e) {
       await controller.dispose();
       if (!mounted) return;
+      debugPrint('[player] 媒体加载失败: $e');
       setState(() {
         _initializing = false;
-        _error = '媒体加载失败：$e';
+        _error = '视频加载失败，请检查资源文件或换个网络再试';
       });
     }
   }
@@ -690,9 +882,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       _startTicker();
     } catch (e) {
       if (!mounted) return;
+      debugPrint('[player] 音频加载失败: $e');
       setState(() {
         _initializing = false;
-        _error = '音频加载失败：$e';
+        _error = '音频加载失败，请稍后重试';
       });
     }
   }
@@ -1163,13 +1356,15 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   }
 
   Future<void> _pause() async {
+    // 暂停时控制条常驻，不自动淡出。
+    _hideControlsTimer?.cancel();
     final handler = _audioHandler;
     if (handler != null) {
       if (handler.playing) {
         await handler.pause();
         await _beat(force: true, state: 'paused');
       }
-      if (mounted) setState(() {});
+      if (mounted) setState(() => _controlsVisible = true);
       return;
     }
     final controller = _controller;
@@ -1178,7 +1373,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       await controller.pause();
       await _beat(force: true, state: 'paused');
     }
-    if (mounted) setState(() {});
+    if (mounted) setState(() => _controlsVisible = true);
   }
 
   Future<void> _playPause() async {
@@ -1192,7 +1387,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
           await _pause();
         } else {
           await handler.play();
-          if (mounted) setState(() {});
+          if (mounted) {
+            setState(() {});
+            _scheduleHideControls();
+          }
         }
       } catch (e) {
         if (mounted) showAppSnack(context, '播放失败：$e', error: true);
@@ -1216,11 +1414,14 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       await _pause();
     } else {
       await controller.play();
-      if (mounted) setState(() {});
+      if (mounted) {
+        setState(() {});
+        _scheduleHideControls();
+      }
     }
   }
 
-  Future<void> _seekRelative(int seconds) async {
+  Future<void> _seekRelative(int seconds, {bool keepControls = true}) async {
     // 后台音频：handler 自己管 position/duration
     final handler = _audioHandler;
     if (handler != null) {
@@ -1231,7 +1432,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       );
       await handler.seek(clamped);
       _lastKnownPosition = clamped.inSeconds;
-      if (mounted) setState(() {});
+      if (mounted) {
+        setState(() {});
+        if (keepControls) _showControls();
+      }
       return;
     }
 
@@ -1244,7 +1448,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     );
     await controller.seekTo(clamped);
     _lastKnownPosition = clamped.inSeconds;
-    if (mounted) setState(() {});
+    if (mounted) {
+      setState(() {});
+      if (keepControls) _showControls();
+    }
   }
 
   Future<void> _setSpeed(double speed) async {
@@ -1477,7 +1684,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       title: '结束这次观看？',
       message: elapsed > 0
           ? '已经进行 ${durationLabel(elapsed)}。已观看的时长会自动记入今天。'
-          : '还没有开始播放，确定离开吗？',
+          : '还没看完，确定离开吗？',
       confirmLabel: '结束观看',
       cancelLabel: '继续看',
     );
@@ -1523,8 +1730,55 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
           child: SafeArea(
             child: Stack(
               children: [
-                Positioned.fill(child: _buildStage()),
-                Positioned.fill(child: _buildControls()),
+                // 手势层：单击显隐控制条；双击左半屏快退 / 右半屏快进 10s。
+                // 音频只保留单击显隐，不接双击 seek。
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onTap: _toggleControls,
+                    onDoubleTapDown: _audioOnly
+                        ? null
+                        : (details) {
+                            final w = MediaQuery.sizeOf(context).width;
+                            _doubleTapSeek(forward: details.localPosition.dx >= w / 2);
+                          },
+                    onDoubleTap: _audioOnly ? null : () {},
+                    child: _buildStage(),
+                  ),
+                ),
+                // 控制条淡入淡出（“更多”弹层/下拉菜单自己会置顶，不受影响）
+                Positioned.fill(
+                  child: IgnorePointer(
+                    ignoring: !_controlsVisible,
+                    child: AnimatedOpacity(
+                      opacity: _controlsVisible ? 1 : 0,
+                      duration: const Duration(milliseconds: 220),
+                      child: _buildControls(),
+                    ),
+                  ),
+                ),
+                // 双击 seek 的一次性提示
+                if (_seekHint != null)
+                  Positioned(
+                    top: 90,
+                    left: 0,
+                    right: 0,
+                    child: IgnorePointer(
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.62),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            _seekHint!,
+                            style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 if (_authorizing)
                   const Positioned.fill(
                     child: ColoredBox(
@@ -1649,45 +1903,75 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       );
     }
     final aspect = controller.value.aspectRatio <= 0 ? 16 / 9 : controller.value.aspectRatio;
+    final video = VideoPlayer(controller);
+    if (_fillScreen) {
+      // 裁剪填满：无黑边，画面可能被裁掉一部分。
+      return SizedBox.expand(
+        child: FittedBox(
+          fit: BoxFit.cover,
+          child: SizedBox(
+            width: aspect * 1000,
+            height: 1000,
+            child: video,
+          ),
+        ),
+      );
+    }
     return Center(
       child: AspectRatio(
         aspectRatio: aspect,
-        child: VideoPlayer(controller),
+        child: video,
       ),
     );
   }
 
-  /// P2：从可用轨道推断出四档（中文/英文/双语/无）。
-  /// 只有一种语言时退化为单一档位，不会出现选了却空白的情况。
+  /// 合并后的全部 cue（来自所有字幕轨）。
+  ///
+  /// 无论字幕是「分离轨（zh+en 各一份）」还是「单文件双语混排」，「中文 / 英文 /
+  /// 双语」四档都统一按 [SubtitleCue.textFor] 取行渲染，无需区分来源形态。
+  bool _allCuesLoaded = false;
+  bool _hasChineseLines = false;
+  bool _hasEnglishLines = false;
+
+  /// 当前可用的字幕档位。
+  ///
+  /// 只要有字幕轨（哪怕是单文件双语），就按“实际存在哪些语言行”给出档位：
+  ///   - 有中文行 → 中文档
+  ///   - 有英文行 → 英文档
+  ///   - 两者都有 → 双语档
+  /// 一条轨都没有时只剩“关闭”。
   List<SubtitleMode> get _availableSubtitleModes {
     if (_subtitleTracks.isEmpty) return const [SubtitleMode.off];
-    final hasZh = _trackForLang('zh') != null;
-    final hasEn = _trackForLang('en') != null;
+    // 轨道已加载但还没解析出任何 cue（如字幕文件为空/读取失败）时，
+    // 退化为“关闭 + 一个默认档”，避免菜单空着没得选。
+    if (!_allCuesLoaded) {
+      return const [SubtitleMode.off, SubtitleMode.bilingual];
+    }
     final modes = <SubtitleMode>[SubtitleMode.off];
-    if (hasZh) modes.insert(0, SubtitleMode.chinese);
-    if (hasEn) {
-      if (!hasZh) modes.insert(0, SubtitleMode.english);
-      else modes.insert(0, SubtitleMode.english);
-      if (hasZh) modes.insert(0, SubtitleMode.bilingual);
+    final hasZh = _hasChineseLines;
+    final hasEn = _hasEnglishLines;
+    if (hasZh && hasEn) {
+      modes.insert(0, SubtitleMode.english);
+      modes.insert(0, SubtitleMode.bilingual);
+      modes.insert(0, SubtitleMode.chinese);
+    } else if (hasZh) {
+      modes.insert(0, SubtitleMode.chinese);
+    } else if (hasEn) {
+      modes.insert(0, SubtitleMode.english);
+    } else {
+      // 有轨但拆不出语言（全是符号等）——给双语档走原文兜底
+      modes.insert(0, SubtitleMode.bilingual);
     }
     return modes;
   }
 
-  /// 根据实际存在的轨道推断一个合理的初始档位。
+  /// 根据实际解析出的字幕行推断一个合理的初始档位。
   SubtitleMode _inferSubtitleMode() {
     if (!_subtitlesOn) return SubtitleMode.off;
-    final hasZh = _trackForLang('zh') != null;
-    final hasEn = _trackForLang('en') != null;
-    if (hasZh && hasEn) return SubtitleMode.bilingual;
-    if (hasEn) return SubtitleMode.english;
-    return SubtitleMode.chinese;
-  }
-
-  SubtitleTrack? _trackForLang(String lang) {
-    for (final t in _subtitleTracks) {
-      if (t.lang.toLowerCase().startsWith(lang)) return t;
-    }
-    return null;
+    if (_hasChineseLines && _hasEnglishLines) return SubtitleMode.bilingual;
+    if (_hasEnglishLines) return SubtitleMode.english;
+    if (_hasChineseLines) return SubtitleMode.chinese;
+    return SubtitleMode.off;
   }
 
   String _modeLabel(SubtitleMode m) {
@@ -1703,58 +1987,29 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     }
   }
 
-  /// 切换到某个档位：加载需要的轨道。
+  /// 切换到某个档位。
+  ///
+  /// 由于所有字幕轨的 cue 已合并在 [_cues] 里，「中文 / 英文 / 双语」只需切换
+  /// 档位，渲染时由 [SubtitleCue.textFor] 按行过滤即可，无需重新加载文件。
   Future<void> _applySubtitleMode(SubtitleMode mode) async {
     if (mode == SubtitleMode.off) {
       setState(() {
         _subtitleMode = SubtitleMode.off;
         _subtitlesOn = false;
-        _cues = const [];
-        _secondaryCues = const [];
       });
       return;
     }
 
-    final zh = _trackForLang('zh');
-    final en = _trackForLang('en');
-
-    switch (mode) {
-      case SubtitleMode.chinese:
-        setState(() {
-          _subtitleMode = mode;
-          _secondaryCues = const [];
-        });
-        if (zh != null) await _loadSubtitle(zh);
-        break;
-      case SubtitleMode.english:
-        setState(() {
-          _subtitleMode = mode;
-          _secondaryCues = const [];
-        });
-        if (en != null) await _loadSubtitle(en);
-        break;
-      case SubtitleMode.bilingual:
-        setState(() => _subtitleMode = mode);
-        if (zh != null) await _loadSubtitle(zh);
-        if (en != null) await _loadSecondarySubtitle(en);
-        break;
-      case SubtitleMode.off:
-        break;
+    // 若还没加载过字幕（例如首次进入时默认关闭），按需加载全量 cues。
+    if (!_allCuesLoaded && _subtitleTracks.isNotEmpty) {
+      await _loadSubtitle(_subtitleTracks.first);
     }
-  }
 
-  Future<void> _loadSecondarySubtitle(SubtitleTrack track) async {
-    try {
-      final raw = await _readSubtitleText(track);
-      if (!mounted) return;
-      setState(() {
-        _secondaryCues = parseSubtitleCues(raw);
-        _subtitlesOn = true;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _secondaryCues = const []);
-    }
+    if (!mounted) return;
+    setState(() {
+      _subtitleMode = mode;
+      _subtitlesOn = _cues.isNotEmpty;
+    });
   }
 
   /// P2：字幕优先读本地缓存（离线也能看），再回退远程。
@@ -1789,13 +2044,17 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     return null;
   }
 
-  /// 双语模式下的第二条（英文）cue。
-  SubtitleCue? _secondaryCueAt(int milliseconds) {
-    for (final cue in _secondaryCues) {
-      if (cue.start.inMilliseconds > milliseconds) break;
-      if (cue.contains(milliseconds)) return cue;
+  /// 当前档位对应的渲染语言。
+  CueLang get _cueLang {
+    switch (_subtitleMode) {
+      case SubtitleMode.chinese:
+        return CueLang.zh;
+      case SubtitleMode.english:
+        return CueLang.en;
+      case SubtitleMode.bilingual:
+      case SubtitleMode.off:
+        return CueLang.bilingual;
     }
-    return null;
   }
 
   Widget _buildSubtitleOverlay(VideoPlayerController controller) {
@@ -1807,14 +2066,19 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         child: ValueListenableBuilder<VideoPlayerValue>(
           valueListenable: controller,
           builder: (context, value, child) {
-            if (!_subtitlesOn) return const SizedBox.shrink();
+            if (!_subtitlesOn || _subtitleMode == SubtitleMode.off) {
+              return const SizedBox.shrink();
+            }
             final ms = value.position.inMilliseconds;
             final cue = _cueAt(ms);
-            // 双语：主轨之下再画一条英文
-            final second = _subtitleMode == SubtitleMode.bilingual
-                ? _secondaryCueAt(ms)
-                : null;
-            if (cue == null && second == null) return const SizedBox.shrink();
+            if (cue == null) return const SizedBox.shrink();
+            // 单文件双语里中英行在同一个 cue 内，textFor 按档位取行；
+            // 双语时两行之间用换行拼接，渲染时按两行处理。
+            final line = cue.textFor(_cueLang).trim();
+            if (line.isEmpty) return const SizedBox.shrink();
+            final parts = line.split('\n');
+            final primary = parts.isNotEmpty ? parts.first : line;
+            final secondary = parts.length > 1 ? parts.sublist(1).join('\n') : null;
             return Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 820),
@@ -1827,24 +2091,23 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (cue != null)
-                        Text(
-                          cue.text,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 17,
-                            height: 1.35,
-                            fontWeight: FontWeight.w600,
-                            shadows: [Shadow(color: Colors.black87, blurRadius: 4)],
-                          ),
+                      Text(
+                        primary,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 17,
+                          height: 1.35,
+                          fontWeight: FontWeight.w600,
+                          shadows: [Shadow(color: Colors.black87, blurRadius: 4)],
                         ),
-                      if (second != null) ...[
-                        if (cue != null) const SizedBox(height: 3),
+                      ),
+                      if (secondary != null) ...[
+                        const SizedBox(height: 3),
                         Text(
-                          second.text,
+                          secondary,
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
@@ -2051,7 +2314,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   }
 
   Widget _buildBottomBar(VideoPlayerController? controller) {
-    if (controller == null) return const SizedBox.shrink();
+    // 音频走后台 handler，controller 为 null 时也必须渲染控制条，
+    // 否则孩子进音频页看不到播放/暂停/进度。
+    final hasHandler = _audioHandler != null;
+    if (controller == null && !hasHandler) return const SizedBox.shrink();
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 30, 18, 12),
       decoration: BoxDecoration(
@@ -2064,12 +2330,23 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _PlayerProgress(
-            controller: controller,
-            onSeek: (position) {
-              _lastKnownPosition = position.inSeconds;
-            },
-          ),
+          if (controller != null)
+            _PlayerProgress(
+              controller: controller,
+              onSeek: (position) {
+                _lastKnownPosition = position.inSeconds;
+              },
+            )
+          else
+            _HandlerProgress(
+              positionSec: _positionSec,
+              durationSec: _durationSecSafe,
+              onSeek: (sec) async {
+                await _audioHandler?.seek(Duration(seconds: sec));
+                _lastKnownPosition = sec;
+                if (mounted) setState(() {});
+              },
+            ),
           const SizedBox(height: 2),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -2193,6 +2470,21 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                   durationLabel(_sleepRemainingSec),
                   style: const TextStyle(color: AppColors.sun, fontSize: 11.5, fontWeight: FontWeight.w700),
                 ),
+              // 画面填充/适应切换（仅视频）
+              if (!_isAudio)
+                IconButton(
+                  tooltip: _fillScreen ? '改为保持比例' : '裁剪填满屏幕',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _fillScreen = !_fillScreen);
+                  },
+                  icon: Icon(
+                    _fillScreen ? Icons.crop_free_rounded : Icons.fullscreen_rounded,
+                    size: 21,
+                    color: _fillScreen ? AppColors.sun : Colors.white54,
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 4),
@@ -2202,7 +2494,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               const Icon(Icons.shield_outlined, size: 13, color: Colors.white38),
               const SizedBox(width: 5),
               Text(
-                '只记录真正播放的时间 · 每 15 秒同步一次',
+                '观看时长已自动记录，家长可在报告里查看',
                 style: TextStyle(color: Colors.white.withValues(alpha: 0.42), fontSize: 11),
               ),
             ],
@@ -2730,6 +3022,76 @@ class _PlayerProgressState extends State<_PlayerProgress> {
 
   String _time(double ms) {
     final total = (ms / 1000).round().clamp(0, 359999);
+    final h = total ~/ 3600;
+    final m = (total % 3600) ~/ 60;
+    final s = total % 60;
+    if (h > 0) return '$h:${pad2(m)}:${pad2(s)}';
+    return '$m:${pad2(s)}';
+  }
+}
+
+/// 音频（后台 handler）专用进度条：不依赖 VideoPlayerController。
+class _HandlerProgress extends StatefulWidget {
+  const _HandlerProgress({
+    required this.positionSec,
+    required this.durationSec,
+    required this.onSeek,
+  });
+  final int positionSec;
+  final int durationSec;
+  final ValueChanged<int> onSeek;
+
+  @override
+  State<_HandlerProgress> createState() => _HandlerProgressState();
+}
+
+class _HandlerProgressState extends State<_HandlerProgress> {
+  double? _dragValue;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = widget.durationSec.toDouble();
+    final position = widget.positionSec.toDouble().clamp(0.0, math.max(0.0, duration)).toDouble();
+    final current = (_dragValue ?? position).clamp(0.0, math.max(0.1, duration)).toDouble();
+    return Column(
+      children: [
+        SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+            trackHeight: 3,
+            activeTrackColor: AppColors.sun,
+            inactiveTrackColor: Colors.white.withValues(alpha: 0.24),
+            thumbColor: Colors.white,
+            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+            overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+          ),
+          child: Slider(
+            value: current,
+            max: math.max(1.0, duration),
+            onChanged: duration <= 0 ? null : (v) => setState(() => _dragValue = v),
+            onChangeEnd: duration <= 0
+                ? null
+                : (v) {
+                    widget.onSeek(v.round());
+                    if (mounted) setState(() => _dragValue = null);
+                  },
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Row(
+            children: [
+              Text(_time(current), style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
+              const Spacer(),
+              Text(_time(duration), style: const TextStyle(color: Colors.white38, fontSize: 11.5)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _time(double sec) {
+    final total = sec.round().clamp(0, 359999);
     final h = total ~/ 3600;
     final m = (total % 3600) ~/ 60;
     final s = total % 60;

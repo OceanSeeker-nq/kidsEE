@@ -223,6 +223,18 @@ class TvFocus extends StatefulWidget {
 class _TvFocusState extends State<TvFocus> {
   bool _focused = false;
   bool _hovered = false;
+  bool _pressed = false;
+
+  void _handleTap() {
+    // 触屏点击是高频「爽点」动作，统一给一次轻触感。
+    HapticFeedback.selectionClick();
+    widget.onTap?.call();
+  }
+
+  void _handleLongPress() {
+    HapticFeedback.mediumImpact();
+    widget.onLongPress?.call();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -236,44 +248,58 @@ class _TvFocusState extends State<TvFocus> {
       actions: {
         ActivateIntent: CallbackAction<ActivateIntent>(
           onInvoke: (intent) {
+            HapticFeedback.selectionClick();
             widget.onTap?.call();
             return null;
           },
         ),
       },
-      child: GestureDetector(
-        onTap: widget.onTap,
-        onLongPress: widget.onLongPress,
-        child: AnimatedScale(
-          scale: _focused ? widget.scale : 1,
-          duration: const Duration(milliseconds: 140),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 140),
-            foregroundDecoration: BoxDecoration(
-              borderRadius: radius,
-              border: Border.all(
-                color: _focused ? widget.focusColor : Colors.transparent,
-                width: _focused ? 3 : 3,
+      child: AnimatedScale(
+        // 触屏按下时做一次轻微内缩，给出「按下去」的物理反馈；
+        // 焦点态（遥控/键盘）沿用原放大，二者语义不同、互不冲突。
+        scale: _focused ? widget.scale : (_pressed ? 0.97 : 1),
+        duration: const Duration(milliseconds: 120),
+        child: Material(
+          type: MaterialType.transparency,
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: widget.onTap == null ? null : _handleTap,
+            onLongPress: widget.onLongPress == null ? null : _handleLongPress,
+            onHighlightChanged: (value) {
+              if (_pressed != value) setState(() => _pressed = value);
+            },
+            borderRadius: radius,
+            splashColor: widget.focusColor.withValues(alpha: 0.12),
+            highlightColor: widget.focusColor.withValues(alpha: 0.06),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 140),
+              foregroundDecoration: BoxDecoration(
+                borderRadius: radius,
+                border: Border.all(
+                  color: _focused ? widget.focusColor : Colors.transparent,
+                  width: _focused ? 3 : 3,
+                ),
+                boxShadow: _focused
+                    ? [
+                        BoxShadow(
+                          color: widget.focusColor.withValues(alpha: 0.45),
+                          blurRadius: 22,
+                          spreadRadius: 2,
+                        ),
+                      ]
+                    : _hovered
+                        ? [
+                            BoxShadow(
+                              color: AppColors.ink.withValues(alpha: 0.10),
+                              blurRadius: 20,
+                              offset: const Offset(0, 8),
+                            ),
+                          ]
+                        : null,
               ),
-              boxShadow: _focused
-                  ? [
-                      BoxShadow(
-                        color: widget.focusColor.withValues(alpha: 0.45),
-                        blurRadius: 22,
-                        spreadRadius: 2,
-                      ),
-                    ]
-                  : _hovered
-                      ? [
-                          BoxShadow(
-                            color: AppColors.ink.withValues(alpha: 0.10),
-                            blurRadius: 20,
-                            offset: const Offset(0, 8),
-                          ),
-                        ]
-                      : null,
+              child: widget.child,
             ),
-            child: widget.child,
           ),
         ),
       ),
@@ -598,25 +624,89 @@ class StatTile extends StatelessWidget {
             Icon(icon, color: color, size: compact ? 18 : 22),
             SizedBox(width: compact ? 6 : 9),
           ],
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                value,
-                style: TextStyle(
-                  fontSize: compact ? 16 : 20,
-                  height: 1.1,
-                  fontWeight: FontWeight.w900,
-                  color: color,
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: compact ? 16 : 20,
+                    height: 1.1,
+                    fontWeight: FontWeight.w900,
+                    color: color,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 3),
-              Text(label, style: Theme.of(context).textTheme.labelSmall),
-            ],
+                const SizedBox(height: 3),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+              ],
+            ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 等宽统计网格：把一组 [StatTile] 铺满整行、等宽对齐，避免裸 Wrap
+/// 左对齐导致右侧留大片空白。列数随可用宽度自适应。
+class StatGrid extends StatelessWidget {
+  const StatGrid({
+    super.key,
+    required this.children,
+    this.minTileWidth = 150,
+    this.spacing = 10,
+  });
+
+  final List<Widget> children;
+
+  /// 每块的最小宽度，据此算一行能放几个（越多越好，至少 1 个）。
+  final double minTileWidth;
+  final double spacing;
+
+  @override
+  Widget build(BuildContext context) {
+    if (children.isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxWidth = constraints.maxWidth;
+        // 根据实际可用宽度决定列数。
+        var columns = ((maxWidth + spacing) / (minTileWidth + spacing)).floor();
+        if (columns < 2) columns = 2;
+        if (columns > children.length) columns = children.length;
+        // 避免“孤块”：如果按此列数排，最后一行只剩 1 个（左边 1 个、右边一大片空），
+        // 就把列数减 1，让排布更均衡（如 4 个统计块 → 2×2 而不是 3+1）。
+        while (columns > 2 && children.length % columns == 1) {
+          columns--;
+        }
+
+        final rows = <Widget>[];
+        for (var i = 0; i < children.length; i += columns) {
+          final rowItems = <Widget>[];
+          for (var c = 0; c < columns; c++) {
+            final idx = i + c;
+            if (c > 0) rowItems.add(SizedBox(width: spacing));
+            if (idx < children.length) {
+              // Expanded 均分：每块等宽，铺满整行。
+              rowItems.add(Expanded(child: children[idx]));
+            } else {
+              // 末尾不足一行时用空白占位，保持前面块宽度一致。
+              rowItems.add(const Expanded(child: SizedBox.shrink()));
+            }
+          }
+          if (rows.isNotEmpty) rows.add(SizedBox(height: spacing));
+          rows.add(Row(crossAxisAlignment: CrossAxisAlignment.start, children: rowItems));
+        }
+        return Column(mainAxisSize: MainAxisSize.min, children: rows);
+      },
     );
   }
 }
@@ -802,6 +892,106 @@ class _AsyncActionButtonState extends State<AsyncActionButton> {
   }
 }
 
+/// 统一的「加载 / 错误 / 空 / 数据」四态渲染器。
+///
+/// 把各页自己手写的 `_loading/_error/_empty` 三件套收敛到一处，
+/// 保证全站一致的 loading 文案、错误重试、空态样式。
+///
+/// 用法：
+/// ```dart
+/// AsyncView<List<Item>>(
+///   loading: _loading,
+///   error: _error,
+///   isEmpty: _items.isEmpty,
+///   onRetry: _load,
+///   emptyTitle: '还没有内容',
+///   emptyMessage: '去家长中心导入资源吧',
+///   emptyAction: FilledButton(...),
+///   builder: (context) => List(...),
+/// );
+/// ```
+class AsyncView<T> extends StatelessWidget {
+  const AsyncView({
+    super.key,
+    required this.loading,
+    required this.error,
+    required this.isEmpty,
+    required this.builder,
+    this.onRetry,
+    this.loadingMessage = '正在加载…',
+    this.errorTitle = '加载失败',
+    this.emptyTitle = '这里还是空的',
+    this.emptyMessage,
+    this.emptyIcon = Icons.eco_outlined,
+    this.emptyAction,
+    this.hasData = false,
+  });
+
+  final bool loading;
+  final String? error;
+  final bool isEmpty;
+  final WidgetBuilder builder;
+  final VoidCallback? onRetry;
+  final String loadingMessage;
+  final String errorTitle;
+  final String emptyTitle;
+  final String? emptyMessage;
+  final IconData emptyIcon;
+  final Widget? emptyAction;
+
+  /// 当**已有数据**（如刷新/翻页）时，即使 loading 也不整块替换为骨架，
+  /// 避免列表闪烁。仅当完全没数据时才展示 LoadingView。
+  final bool hasData;
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading && !hasData) {
+      return LoadingView(message: loadingMessage);
+    }
+    if (error != null && error!.isNotEmpty) {
+      return ErrorView(title: errorTitle, message: error!, onRetry: onRetry);
+    }
+    if (isEmpty) {
+      return EmptyState(
+        title: emptyTitle,
+        message: emptyMessage,
+        icon: emptyIcon,
+        action: emptyAction,
+      );
+    }
+    return builder(context);
+  }
+}
+
+/// 防重复提交门闩。
+///
+/// 取代各页手写的 `if (_busy) return; _busy = true; ... _busy = false;`，
+/// 统一「执行中禁用 + 拒绝重入」。
+///
+/// 用法：
+/// ```dart
+/// final _guard = BusyGuard();
+/// onPressed: () => _guard.run(() async { await doSomething(); });
+/// // 需要读状态时： _guard.busy
+/// ```
+class BusyGuard {
+  bool _busy = false;
+  bool get busy => _busy;
+
+  /// 已在执行则直接返回；否则执行 [action]，结束后复位。
+  /// 返回是否真正执行了。
+  Future<bool> run(Future<void> Function() action) async {
+    if (_busy) return false;
+    _busy = true;
+    try {
+      await action();
+      return true;
+    } finally {
+      _busy = false;
+    }
+  }
+}
+
 class TvNavigationScope extends StatelessWidget {
   const TvNavigationScope({super.key, required this.child});
   final Widget child;
@@ -829,6 +1019,12 @@ class TvNavigationScope extends StatelessWidget {
 }
 
 void showAppSnack(BuildContext context, String message, {bool error = false, bool long = false}) {
+  // 成功给轻触感，失败给一次明显的警示触感——让「结果」不看屏也能感知。
+  if (error) {
+    HapticFeedback.mediumImpact();
+  } else {
+    HapticFeedback.selectionClick();
+  }
   final messenger = ScaffoldMessenger.maybeOf(context);
   if (messenger == null) return;
   messenger
@@ -846,6 +1042,9 @@ void showAppSnack(BuildContext context, String message, {bool error = false, boo
             Expanded(child: Text(message)),
           ],
         ),
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         duration: Duration(seconds: long ? 6 : 3),
       ),
     );
@@ -867,7 +1066,11 @@ Future<bool> showConfirmDialog(
       actions: [
         TextButton(onPressed: () => Navigator.pop(context, false), child: Text(cancelLabel)),
         FilledButton(
-          onPressed: () => Navigator.pop(context, true),
+          onPressed: () {
+            // 危险操作（删除/清空）重触，普通确认轻触。
+            dangerous ? HapticFeedback.heavyImpact() : HapticFeedback.selectionClick();
+            Navigator.pop(context, true);
+          },
           style: dangerous ? FilledButton.styleFrom(backgroundColor: AppColors.coral) : null,
           child: Text(confirmLabel),
         ),
@@ -881,7 +1084,10 @@ String friendlyError(Object error) {
   if (error is ApiException) return error.message;
   // 单机模式的播放拒绝异常结构一致（code / message / data），文案直接用。
   if (error is LocalPlayException) return error.message;
-  return '出了点小问题：$error';
+  // 其它底层异常（StateError / PlatformException / FileSystemException …）
+  // 绝不把原文吐给用户（含 "Bad state:" 之类），原文进日志备用。
+  debugPrint('[friendlyError] $error');
+  return '出了点小问题，请稍后重试';
 }
 
 class WaveDivider extends StatelessWidget {

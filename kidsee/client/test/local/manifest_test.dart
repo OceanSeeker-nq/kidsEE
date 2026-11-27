@@ -273,4 +273,45 @@ void main() {
       expect(m.words.first.meaning, '四');
     });
   });
+
+  group('normalizeSubtitleLang', () {
+    test('识别常见写法', () {
+      expect(normalizeSubtitleLang('bilingual'), 'bilingual');
+      expect(normalizeSubtitleLang('中英'), 'bilingual');
+      expect(normalizeSubtitleLang('双语'), 'bilingual');
+      expect(normalizeSubtitleLang('zh'), 'zh');
+      expect(normalizeSubtitleLang('中'), 'zh');
+      expect(normalizeSubtitleLang('中文'), 'zh');
+      expect(normalizeSubtitleLang('EN'), 'en');
+      expect(normalizeSubtitleLang('英文'), 'en');
+    });
+
+    test('空 / 非法返回空串', () {
+      expect(normalizeSubtitleLang(null), '');
+      expect(normalizeSubtitleLang(''), '');
+      expect(normalizeSubtitleLang('fr'), '');
+    });
+  });
+
+  group('episodes[].subtitleLang 解析', () {
+    test('显式 subtitleLang 被读入并归一', () {
+      final r = parseManifest('''
+      {"contents": [{"title": "A", "episodes": [
+        {"title": "E1", "video": "a.m3u8", "subtitle": "a.srt", "subtitleLang": "中英"}
+      ]}]}
+      ''');
+      expect(r.ok, isTrue, reason: r.errors.join('; '));
+      expect(r.manifest!.contents.first.episodes.first.subtitleLang, 'bilingual');
+    });
+
+    test('不写 subtitleLang 时为空串（导入时回退 en）', () {
+      final r = parseManifest('''
+      {"contents": [{"title": "A", "episodes": [
+        {"title": "E1", "video": "a.m3u8", "subtitle": "a.srt"}
+      ]}]}
+      ''');
+      expect(r.ok, isTrue);
+      expect(r.manifest!.contents.first.episodes.first.subtitleLang, '');
+    });
+  });
 }

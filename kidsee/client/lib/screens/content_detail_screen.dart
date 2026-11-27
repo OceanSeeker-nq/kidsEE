@@ -225,10 +225,11 @@ class _ContentBodyState extends State<_ContentBody> {
     }
 
     try {
-      // 单机：本地播放授权（配额 / 必做任务检查 + 开会话 + 续播位置）。
-      final auth = await (await LocalApp.instance())
-          .authorizePlay(profileId, episode.id);
-      final url = _absoluteMediaUrl((auth['mediaUrl'] ?? '').toString());
+      // 下载只需媒体地址，不该开播放会话（否则无端开一个会话）。
+      final local = await LocalApp.instance();
+      final detail = await local.contents.episode(episode.id);
+      final raw = (detail?['mediaUrl'] as String?) ?? '';
+      final url = _absoluteMediaUrl(raw);
       if (url.isEmpty) {
         if (mounted) showAppSnack(context, '这一集还没有可下载的文件', error: true);
         return;
@@ -236,18 +237,14 @@ class _ContentBodyState extends State<_ContentBody> {
       if (mounted) {
         showAppSnack(context, '开始下载，完成后可以在「我的下载」里离线看');
       }
-      unawaited(
-        DownloadService.start(
-          episodeId: episode.id,
-          title: episode.title,
-          coverUrl: content.coverUrl,
-          initialUrl: url,
-          subtitleUrl: episode.subtitleUrl,
-        ),
+      await DownloadService.start(
+        episodeId: episode.id,
+        title: episode.title,
+        coverUrl: content.coverUrl,
+        initialUrl: url,
+        subtitleUrl: episode.subtitleUrl,
       );
-      Future.delayed(const Duration(seconds: 2), () {
-        if (mounted) setState(() {});
-      });
+      if (mounted) setState(() {});
     } catch (e) {
       if (!mounted) return;
       showAppSnack(context, friendlyError(e), error: true);
@@ -369,9 +366,12 @@ class _ContentBodyState extends State<_ContentBody> {
               size: 22,
             ),
             label: Text(
-              widget.nextEpisode!.progressSec > 0 && !widget.nextEpisode!.completed
-                  ? '继续第 ${widget.nextEpisode!.episodeNo} 集'
-                  : '开始第 ${widget.nextEpisode!.episodeNo} 集',
+              widget.content.episodes.isNotEmpty &&
+                      widget.content.episodes.every((e) => e.completed)
+                  ? '再看一遍第 ${widget.nextEpisode!.episodeNo} 集'
+                  : widget.nextEpisode!.progressSec > 0 && !widget.nextEpisode!.completed
+                      ? '继续第 ${widget.nextEpisode!.episodeNo} 集'
+                      : '开始第 ${widget.nextEpisode!.episodeNo} 集',
             ),
           ),
         const SizedBox(height: 10),
@@ -434,7 +434,7 @@ class _ContentBodyState extends State<_ContentBody> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                           decoration: BoxDecoration(
-                            color: selected ? const Color(0xFFDDEBDD) : Colors.white,
+                            color: selected ? AppColors.selectedTint : Colors.white,
                             borderRadius: BorderRadius.circular(99),
                             border: Border.all(
                               color: selected

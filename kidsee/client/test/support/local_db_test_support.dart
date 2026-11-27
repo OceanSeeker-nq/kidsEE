@@ -74,6 +74,14 @@ Future<void> seedTestProfile(
     },
     conflictAlgorithm: ConflictAlgorithm.replace,
   );
+  // 禁播时段设成零长度（不限），避免测试受运行时刻影响（夜间默认禁播）。
+  for (final key in ['quiet_start', 'quiet_end']) {
+    await db.insert(
+      'profile_settings',
+      <String, Object?>{'profile_id': id, 'key': key, 'value': '00:00'},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
 }
 
 /// 往测试库里插一部内容 + 一集（内容库 / 播放页用）。

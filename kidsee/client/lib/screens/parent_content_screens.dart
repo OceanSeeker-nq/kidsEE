@@ -52,9 +52,11 @@ class _ParentContentScreenState extends State<ParentContentScreen> {
   }
 
   Future<void> _load() async {
+    // 已有数据时走静默刷新（不清空列表、不闪白），用顶部条件提示代替整块 loading。
+    final hasData = _items.isNotEmpty;
     setState(() {
       _loading = true;
-      _error = null;
+      if (!hasData) _error = null;
     });
     try {
       // 单机：本地内容库的管理端视图（含已下架）。
@@ -152,9 +154,8 @@ class _ParentContentScreenState extends State<ParentContentScreen> {
             ],
           ),
           const SizedBox(height: 16),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
+          StatGrid(
+            minTileWidth: 110,
             children: [
               StatTile(
                 value: '${asInt(stats['activeContents'])}',
@@ -576,6 +577,24 @@ class _ContentEditScreenState extends State<ContentEditScreen> {
       showAppSnack(context, '请填写内容标题', error: true);
       return;
     }
+    // 年龄校验：填了就必须是数字，且 0≤最小≤最大≤99，不再静默回退。
+    final ageMinText = _ageMin.text.trim();
+    final ageMaxText = _ageMax.text.trim();
+    final ageMin = ageMinText.isEmpty ? null : int.tryParse(ageMinText);
+    final ageMax = ageMaxText.isEmpty ? null : int.tryParse(ageMaxText);
+    if ((ageMinText.isNotEmpty && ageMin == null) || (ageMaxText.isNotEmpty && ageMax == null)) {
+      showAppSnack(context, '适龄范围要填数字', error: true);
+      return;
+    }
+    if ((ageMin != null && (ageMin < 0 || ageMin > 99)) ||
+        (ageMax != null && (ageMax < 0 || ageMax > 99))) {
+      showAppSnack(context, '适龄范围应在 0–99 之间', error: true);
+      return;
+    }
+    if (ageMin != null && ageMax != null && ageMin > ageMax) {
+      showAppSnack(context, '适龄范围的最小年龄不能大于最大年龄', error: true);
+      return;
+    }
     setState(() => _saving = true);
     try {
       final local = await LocalApp.instance();
@@ -629,14 +648,15 @@ class _ContentEditScreenState extends State<ContentEditScreen> {
     if (_uploadingCover) return;
     final file = await FilePicker.pickFile(type: FileType.image);
     if (file == null || !mounted) return;
-    final bytes = await file.readAsBytes();
-    if (!mounted) return;
-    if (bytes.isEmpty) {
-      showAppSnack(context, '无法读取这张图片', error: true);
-      return;
-    }
     setState(() => _uploadingCover = true);
     try {
+      // 读字节可能因大图/权限/文件被删而抛异常，必须包进 try。
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      if (bytes.isEmpty) {
+        showAppSnack(context, '无法读取这张图片，换一张试试', error: true);
+        return;
+      }
       // 单机：没有上传服务，直接把封面字节写进本地媒体目录。
       final path = await (await LocalApp.instance())
           .saveMediaBytes(file.name, bytes);
@@ -645,7 +665,7 @@ class _ContentEditScreenState extends State<ContentEditScreen> {
       showAppSnack(context, '封面已上传');
     } catch (error) {
       if (!mounted) return;
-      showAppSnack(context, friendlyError(error), error: true);
+      showAppSnack(context, '读不到这张图片，换一张试试', error: true);
     } finally {
       if (mounted) setState(() => _uploadingCover = false);
     }
@@ -2112,7 +2132,8 @@ class _EpisodeEditDialogState extends State<_EpisodeEditDialog> {
       text: asString(widget.episode['durationSec']),
     );
     _cover = TextEditingController(text: asString(widget.episode['coverUrl']));
-    _mediaUrl = TextEditingController();
+    // 回填原有媒体地址，否则编辑外链节目时地址框为空，用户看不见也无法保留原链接。
+    _mediaUrl = TextEditingController(text: asString(widget.episode['mediaUrl']));
     _introEnd = TextEditingController(
       text: asString(widget.episode['introEndSec'], '0'),
     );

@@ -33,12 +33,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
   List<CollectionSummary> _collections = [];
   bool _loading = true;
   String? _error;
+  /// 英文货架是否真的是「纯英文内容」（否则是级别回退，标题要如实改）。
+  bool _englishIsReal = false;
   bool _started = false;
+  int _seenContentVersion = -1;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_started) {
+    // 内容库版本变了（导入/删除了资源） → 重新加载货架。
+    final ver = AppScope.read(context).contentVersion;
+    final versionChanged = _seenContentVersion != -1 && _seenContentVersion != ver;
+    _seenContentVersion = ver;
+    if (!_started || versionChanged) {
       _started = true;
       _load();
     }
@@ -94,6 +101,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       final allVideos = parse(results[4]);
       final levelMax = profile.currentLevelId;
       var english = allVideos.where((c) => c.language.toLowerCase().contains('en')).toList();
+      final englishIsReal = english.isNotEmpty;
       if (english.isEmpty) {
         english = allVideos.where((c) => c.levelId <= levelMax).toList();
       }
@@ -114,6 +122,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         _albums = parse(results[2]);
         _nursery = parse(results[3]);
         _english = english;
+        _englishIsReal = englishIsReal;
         _scenes = rawScenes;
         _collections = cols;
         _loading = false;
@@ -187,6 +196,25 @@ class _ExploreScreenState extends State<ExploreScreen> {
       return PageFrame(child: ErrorView(message: _error!, onRetry: _load));
     }
 
+    // 全部货架都空：新部署/还没导入资源。给一个明确的引导，而不是一张孤卡片。
+    final allEmpty = _series.isEmpty &&
+        _films.isEmpty &&
+        _albums.isEmpty &&
+        _nursery.isEmpty &&
+        _english.isEmpty &&
+        _collections.isEmpty;
+    if (allEmpty) {
+      return PageFrame(
+        child: Center(
+          child: EmptyState(
+            title: '还没有可看的内容',
+            message: '请家长在「家长中心 → 我的 → 资源库」导入资源包，\n导入后内容和词卡会出现在这里。',
+            icon: Icons.video_library_outlined,
+          ),
+        ),
+      );
+    }
+
     return PageFrame(
       child: RefreshIndicator(
         onRefresh: _load,
@@ -214,7 +242,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Color(0xFFEDE9FA), Color(0xFFDDEBDD)],
+                    colors: [AppColors.softLilac, AppColors.selectedTint],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
@@ -293,14 +321,18 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 onOpenAll: () => _openList(form: 'nursery', type: 'audio', title: '儿歌'),
                 onTapItem: _open,
               ),
-            _Shelf(
-              title: '英文分级',
-              subtitle: '原声输入，按级别递进',
-              icon: Icons.translate_rounded,
-              items: _english,
-              onOpenAll: () => _openList(type: 'video', title: '英文分级'),
-              onTapItem: _open,
-            ),
+            if (_english.isNotEmpty)
+              _Shelf(
+                title: _englishIsReal ? '英文分级' : '按级别推荐',
+                subtitle: _englishIsReal ? '原声输入，按级别递进' : '当前级别适合看的内容',
+                icon: _englishIsReal ? Icons.translate_rounded : Icons.stairs_rounded,
+                items: _english,
+                onOpenAll: () => _openList(
+                  type: 'video',
+                  title: _englishIsReal ? '英文分级' : '按级别推荐',
+                ),
+                onTapItem: _open,
+              ),
             if (_collections.isNotEmpty)
               _CollectionShelf(
                 collections: _collections,
@@ -542,7 +574,7 @@ class _CollectionShelf extends StatelessWidget {
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
-                          colors: [Color(0xFFEDE9FA), Color(0xFFDDEBDD)],
+                          colors: [AppColors.softLilac, AppColors.selectedTint],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),

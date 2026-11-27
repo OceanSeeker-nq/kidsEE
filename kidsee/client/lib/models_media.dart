@@ -146,6 +146,7 @@ class MediaQuality {
     required this.bitrateKbps,
     required this.audioTrack,
     required this.isDefault,
+    this.url,
   });
 
   final String id;
@@ -155,6 +156,11 @@ class MediaQuality {
   final int bitrateKbps;
   final String audioTrack;
   final bool isDefault;
+
+  /// 直接可播放的地址。仅当清晰度来自 m3u8 master playlist 时才有值
+  /// （每条码率变体一个地址）；来自 `episode_media` 时为 null，
+  /// 走 MediaVariant 的 mediaPath/mediaUrl 解析。
+  final String? url;
 
   String get label {
     if (widthPx >= 1920) return '1080P';
@@ -172,6 +178,7 @@ class MediaQuality {
         bitrateKbps: _asInt(json['bitrateKbps']),
         audioTrack: _asString(json['audioTrack']),
         isDefault: _asBool(json['isDefault']),
+        url: json['url'] as String?,
       );
 }
 

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
@@ -179,7 +181,7 @@ class _DubbingScreenState extends State<DubbingScreen> {
     setState(() => _uploading = true);
     try {
       final local = await localApp(context);
-      // 本地先校验区间，再落库（音频文件直接引用临时录音路径）。
+      // 本地先校验区间，再落库。
       final check = local.dubbing.validateClip(_start, _end, 0);
       if (check['error'] != null) {
         if (!mounted) return;
@@ -187,12 +189,27 @@ class _DubbingScreenState extends State<DubbingScreen> {
         showAppSnack(context, '片段长度不合适（需 3–90 秒）', error: true);
         return;
       }
+      // 关键：录音原本在系统临时目录，会被系统清理变成死链。
+      // 保存时复制到 App 持久媒体目录，路径才可靠。
+      String storedPath = path;
+      try {
+        final src = File(path);
+        if (await src.exists()) {
+          final bytes = await src.readAsBytes();
+          storedPath = await local.saveMediaBytes(
+            'dub_${profile.id}_${DateTime.now().millisecondsSinceEpoch}.m4a',
+            bytes,
+          );
+        }
+      } catch (_) {
+        // 复制失败就退回原路径（至少当下能听），不阻断保存。
+      }
       await local.dubbing.save(
         profileId: profile.id,
         episodeId: widget.episodeId,
         startSec: _start.toDouble(),
         endSec: _end.toDouble(),
-        filePath: path,
+        filePath: storedPath,
         title: widget.episodeTitle,
       );
       if (!mounted) return;
@@ -571,6 +588,51 @@ class _WorkRowState extends State<_WorkRow> {
     }
   }
 
+  /// 把这段配音（孩子的原录音）另存到家长选的位置。
+  ///
+  /// 只导出纯录音，不做与原片的混音（混音要 ffmpeg/原生，收益低；
+  /// App 内已有「一起听」能直接听到合成效果）。
+  Future<void> _saveMine() async {
+    final audioPath = asString(work['audioPath']);
+    if (audioPath.isEmpty) {
+      showAppSnack(context, '这段录音找不到了', error: true);
+      return;
+    }
+    setState(() => _preparing = true);
+    try {
+      final file = File(audioPath);
+      if (!await file.exists()) {
+        throw StateError('录音文件已不在本机');
+      }
+      final bytes = Uint8List.fromList(await file.readAsBytes());
+      final ext = _extOf(audioPath);
+      // work 里的标题字段就叫 title（见 repo_dubbing._serialize）。
+      final rawTitle = asString(work['title']);
+      final base = rawTitle.isEmpty ? '配音' : rawTitle;
+      final uri = await FilePicker.saveFile(
+        fileName: '配音-$base.${ext.isEmpty ? 'm4a' : ext}',
+        bytes: bytes,
+        mimeType: 'audio/mp4',
+        dialogTitle: '保存配音',
+      );
+      if (!mounted) return;
+      if (uri != null) showAppSnack(context, '配音已保存');
+    } catch (e) {
+      if (!mounted) return;
+      showAppSnack(context, '保存失败：${friendlyError(e)}', error: true);
+    } finally {
+      if (mounted) setState(() => _preparing = false);
+    }
+  }
+
+  /// 从文件路径取扩展名（不含点）。没有则返回空串。
+  static String _extOf(String path) {
+    final name = path.split(RegExp(r'[/\\]')).last;
+    final dot = name.lastIndexOf('.');
+    if (dot < 0 || dot == name.length - 1) return '';
+    return name.substring(dot + 1).toLowerCase();
+  }
+
   /// 原片（静音或原声）。
   Future<void> _playOriginal({required bool mute}) async {
     final mode = mute ? 'together' : 'original';
@@ -696,6 +758,11 @@ class _WorkRowState extends State<_WorkRow> {
                   size: 26,
                 ),
               ),
+            IconButton(
+              tooltip: '保存到本地',
+              onPressed: _preparing ? null : _saveMine,
+              icon: const Icon(Icons.save_alt_rounded, size: 20),
+            ),
             IconButton(
               tooltip: '删除',
               onPressed: () async {

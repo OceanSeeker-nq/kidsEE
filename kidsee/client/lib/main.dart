@@ -488,7 +488,7 @@ class _RailItem extends StatelessWidget {
         duration: const Duration(milliseconds: 160),
         padding: EdgeInsets.symmetric(horizontal: 16, vertical: tv ? 17 : 14),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFDDEBDD) : Colors.transparent,
+          color: selected ? AppColors.selectedTint : Colors.transparent,
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:kidsee/local/local_time.dart';
+import 'package:kidsee/local/repo_challenges.dart';
 import 'package:kidsee/local/repo_content.dart';
 import 'package:kidsee/local/repo_growth.dart';
 import 'package:kidsee/local/repo_plan.dart';
@@ -96,6 +97,54 @@ void main() {
       expect(item.extra['mastered'], isTrue);
     });
 
+    test('markWrongForReview 把未学过的错词排进待复习（不改掌握度）', () async {
+      final repo = WordRepo(db);
+      // w_core 在夹具里没有 word_progress 记录（从未学过）。
+      await repo.markWrongForReview('p1', ['w_core']);
+
+      final item = await repo.get('w_core', profileId: 'p1');
+      expect(item, isNotNull);
+      // 只把下次复习日设为今天，其余计数不变。
+      expect(item!.extra['nextReviewDate'], logicalDate());
+      expect(item.extra['reviewStage'], 0);
+      expect(item.extra['correctCount'], 0);
+      expect(item.extra['seenCount'], 0);
+      expect(item.extra['mastered'], isFalse);
+
+      // 而且现在查到期复习能查到它。
+      final due = await repo.list(profileId: 'p1', dueOnly: true);
+      expect(due.map((w) => w.id), contains('w_core'));
+    });
+
+    test('markWrongForReview 不动已有进度的 stage/correct（只提前到期日）', () async {
+      final repo = WordRepo(db);
+      // 先答对 2 次，stage=2。
+      await repo.review(profileId: 'p1', wordId: 'w_p1', correct: true);
+      await repo.review(profileId: 'p1', wordId: 'w_p1', correct: true);
+      final before = await repo.get('w_p1', profileId: 'p1');
+      expect(before!.extra['reviewStage'], 2);
+
+      await repo.markWrongForReview('p1', ['w_p1']);
+
+      final after = await repo.get('w_p1', profileId: 'p1');
+      expect(after!.extra['reviewStage'], 2); // stage 不降
+      expect(after.extra['correctCount'], 2); // correct 不减
+      expect(after.extra['nextReviewDate'], logicalDate()); // 只是提前到期
+    });
+
+    test('markWrongForReview 幂等且空入参安全', () async {
+      final repo = WordRepo(db);
+      await repo.markWrongForReview('p1', <String>[]);
+      await repo.markWrongForReview('p1', ['w_future', 'w_future']);
+      await repo.markWrongForReview('p1', ['w_future']);
+      final rows = await db.query(
+        'word_progress',
+        where: 'profile_id = ? AND word_id = ?',
+        whereArgs: <Object?>['p1', 'w_future'],
+      );
+      expect(rows.length, 1); // 只一条记录，不重复插
+    });
+
     test('setFavorite 幂等', () async {
       final repo = WordRepo(db);
       await repo.setFavorite('p1', 'w_p1', true);
@@ -187,7 +236,62 @@ void main() {
     });
   });
 
-  /* ---------------- 成长 ---------------- */
+  /* ---------------- 排课一致性（一比一对齐官方） ---------------- */
+
+  group('官方排课一致性', () {
+    test('planDayNo 从 1 开始逐天递增', () async {
+      final repo = PlanRepo(db);
+      expect(await repo.planDayNo('p1', 1, '2026-01-01'), 1);
+
+      // fixture 的排课只到 day_no = 1，所以第 2 天会循环回第 1 天。
+      await repo.ensurePlan('p1', '2026-01-01', 1);
+      expect(await repo.planDayNo('p1', 1, '2026-01-02'), 1);
+
+      // 换个没排课限制的阶段，验证纯递增。
+      expect(await repo.scheduleDayCount(2), 0);
+      expect(await repo.planDayNo('p1', 2, '2026-01-01'), 1);
+    });
+
+    test('计划任务与该天官方排课逐条对应', () async {
+      final repo = PlanRepo(db);
+      final plan = await repo.ensurePlan('p1', logicalDate(), 1);
+      final tasks = (plan['tasks'] as List<Object?>)
+          .cast<Map<String, Object?>>()
+          .where((t) => t['taskKind'] == 'watch')
+          .toList(growable: false);
+
+      final schedule = await ContentRepo(db).schedule(1, 1);
+      final expected = schedule
+          .where((s) => s['episodeId'] != null)
+          .map((s) => s['episodeId'])
+          .toList(growable: false);
+
+      expect(
+        tasks.map((t) => t['episodeId']).toList(),
+        expected,
+        reason: '官方 day 1 排什么，计划就出什么，顺序也一致',
+      );
+    });
+
+    test('排课缺失时回退到默认模板', () async {
+      final repo = PlanRepo(db);
+      // P2 没有任何排课 → 应走兼容路径，仍然能出计划
+      final plan = await repo.ensurePlan('p1', '2026-03-01', 2);
+      final tasks = (plan['tasks'] as List<Object?>).cast<Map<String, Object?>>();
+      expect(tasks, isNotEmpty);
+      expect(
+        tasks.map((t) => t['taskKind']).toSet(),
+        contains('watch'),
+      );
+    });
+
+    test('超出排课总天数会循环回第 1 天', () async {
+      final repo = PlanRepo(db);
+      // fixture 里只有 day_no = 1，所以任何一天的排课都是 day 1
+      expect(await repo.scheduleDayCount(1), 1);
+      expect(await repo.planDayNo('p1', 1, '2026-12-31'), 1);
+    });
+  });
 
   group('GrowthRepo', () {
     test('house 首次访问自动创建', () async {
@@ -287,7 +391,7 @@ void main() {
   /* ---------------- 计划 ---------------- */
 
   group('PlanRepo', () {
-    test('ensurePlan 生成看/听/练/说四个环节', () async {
+    test('ensurePlan 按官方排课生成，并带上练/说环节', () async {
       final repo = PlanRepo(db);
       final plan = await repo.ensurePlan('p1', logicalDate(), 1);
       final tasks = plan['tasks'] as List<Object?>;
@@ -295,11 +399,21 @@ void main() {
           .cast<Map<String, Object?>>()
           .map((t) => t['taskKind'])
           .toSet();
+      // 排课里只有 1 条（day 1 / seq 1，指向视频 ep_v1），
+      // 所以只有 watch —— 官方一天排几集就几集，不会凭空补 listen。
       expect(kinds, contains('watch'));
-      expect(kinds, contains('listen'));
       expect(kinds, contains('word'));
       expect(kinds, contains('speak'));
-      expect(plan['requiredCount'], greaterThanOrEqualTo(3));
+      expect(kinds, isNot(contains('listen')));
+
+      // 看任务必须精准命中官方排课那一条。
+      final watch = tasks.cast<Map<String, Object?>>().firstWhere(
+            (t) => t['taskKind'] == 'watch',
+          );
+      expect(watch['episodeId'], 'ep_v1');
+      expect(watch['required'], isTrue);
+      expect(watch['targetSec'], 120, reason: '目标＝整集时长');
+      expect(plan['requiredCount'], greaterThanOrEqualTo(2));
     });
 
     test('ensurePlan 幂等', () async {
@@ -321,24 +435,27 @@ void main() {
       final repo = PlanRepo(db);
       final plan = await repo.ensurePlan('p1', logicalDate(), 1);
       final tasks = (plan['tasks'] as List<Object?>).cast<Map<String, Object?>>();
+      final requiredTasks =
+          tasks.where((t) => t['required'] == true).toList(growable: false);
+      // 必做条数由官方排课决定（本 fixture 的 day 1 只有 1 集）+ 词汇练习。
+      expect(requiredTasks.length, 2);
 
-      for (final t in tasks) {
-        if (t['required'] == true) {
-          await repo.completeTask(t['id'] as String);
-        }
+      for (final t in requiredTasks) {
+        await repo.completeTask(t['id'] as String);
       }
 
       final after = await repo.todayPlan('p1', logicalDate());
       expect(after!['status'], 'completed');
 
       final house = await GrowthRepo(db).house('p1');
-      // 3 个必做 × 10 exp + 计划完成 20 exp = 50
-      expect(house['treeExp'], 50);
-      // 3 个必做 × 3 币 = 9
-      expect(house['coins'], 9);
-      // 星标：3 个任务 + 计划 2 = 5
+      // 2 个必做 × 10 exp + 计划完成 20 exp = 40
+      final n = requiredTasks.length;
+      expect(house['treeExp'], n * 10 + 20);
+      // 2 个必做 × 3 币 = 6
+      expect(house['coins'], n * 3);
+      // 星标：n 个任务 + 计划 2 = n + 2
       final stars = await db.query('profiles', where: 'id = ?', whereArgs: ['p1']);
-      expect(stars.first['stars'], 5);
+      expect(stars.first['stars'], n + 2);
     });
 
     test('checkPlayback 通过并返回配额', () async {
@@ -354,16 +471,17 @@ void main() {
 
     test('checkPlayback 禁播时段拒绝', () async {
       // 把禁播时段设成全天（00:00–23:59），必然命中。
+      // 用 replace：夹具已预置了 quiet_start/quiet_end 行（零长度）。
       await db.insert('profile_settings', {
         'profile_id': 'p1',
         'key': 'quiet_start',
         'value': '00:00',
-      });
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
       await db.insert('profile_settings', {
         'profile_id': 'p1',
         'key': 'quiet_end',
         'value': '23:59',
-      });
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
 
       final repo = PlanRepo(db);
       final r = await repo.checkPlayback('p1', 'ep_v1');
@@ -518,6 +636,90 @@ void main() {
       expect(await repo.history('p1'), isEmpty);
     });
   });
+
+  /* ---------------- 核心三遍进度 / 晋级（content_progress） ---------------- */
+
+  group('核心三遍进度（content_progress）', () {
+    Future<int> viewCount(String profileId, String contentId) async {
+      final rows = await db.query(
+        'content_progress',
+        columns: <String>['view_count'],
+        where: 'profile_id = ? AND content_id = ?',
+        whereArgs: <Object?>[profileId, contentId],
+      );
+      return rows.isEmpty ? 0 : (rows.first['view_count'] as int? ?? 0);
+    }
+
+    test('看完一集 → 所属内容观看次数 +1', () async {
+      final repo = PlanRepo(db);
+      final s = await repo.createSession('p1', 'ep_v1');
+      // ep_v1 时长 120，≥95% 即 >=114 算看完。
+      await repo.heartbeat(s['sessionId'] as String, positionSec: 120, seq: 1);
+      expect(await viewCount('p1', 'c_v'), 1);
+    });
+
+    test('未看完不计数', () async {
+      final repo = PlanRepo(db);
+      final s = await repo.createSession('p1', 'ep_v1');
+      await repo.heartbeat(s['sessionId'] as String, positionSec: 30, seq: 1);
+      expect(await viewCount('p1', 'c_v'), 0);
+    });
+
+    test('同一集反复看不会重复计数（只看首次完成）', () async {
+      final repo = PlanRepo(db);
+      final s1 = await repo.createSession('p1', 'ep_v1');
+      await repo.heartbeat(s1['sessionId'] as String, positionSec: 120, seq: 1);
+      final s2 = await repo.createSession('p1', 'ep_v1');
+      await repo.heartbeat(s2['sessionId'] as String, positionSec: 120, seq: 1);
+      expect(await viewCount('p1', 'c_v'), 1);
+    });
+
+    test('levelProgressDetail 汇总 coreCount/targetViews/views/percent/items', () async {
+      final repo = PlanRepo(db);
+      final s = await repo.createSession('p1', 'ep_v1');
+      await repo.heartbeat(s['sessionId'] as String, positionSec: 120, seq: 1);
+
+      final challenges = ChallengesRepo(db);
+      final detail = await challenges.levelProgressDetail(
+        'p1',
+        <String, dynamic>{'id': 1},
+      );
+      expect(detail, isNotNull);
+      // P1 有 c_v / c_a 两个核心内容 → 分母 2*3 = 6，看了 c_v 1 遍 → 分子 1。
+      expect(detail!['coreCount'], 2);
+      expect(detail['targetViews'], 6);
+      expect(detail['views'], 1);
+      expect(detail['percent'], ((1 / 6) * 100).round().clamp(0, 100));
+      final items = (detail['items'] as List).cast<Map<String, dynamic>>();
+      final cv = items.firstWhere((e) => e['contentId'] == 'c_v');
+      expect(cv['viewCount'], 1);
+      expect(cv['done'], isFalse);
+    });
+
+    test('看满 3 遍后 done=true，且分子封顶 3', () async {
+      // c_v 只有 1 集，反复“完成”同一集不会涨；这里直接手插 3 遍模拟看过 3 遍。
+      await db.insert(
+        'content_progress',
+        <String, Object?>{
+          'profile_id': 'p1',
+          'content_id': 'c_v',
+          'view_count': 3,
+          'updated_at': nowIso(),
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      final challenges = ChallengesRepo(db);
+      final detail = await challenges.levelProgressDetail(
+        'p1',
+        <String, dynamic>{'id': 1},
+      );
+      final items = (detail!['items'] as List).cast<Map<String, dynamic>>();
+      final cv = items.firstWhere((e) => e['contentId'] == 'c_v');
+      expect(cv['done'], isTrue);
+      // views 封顶 3（c_v 3 遍），只有 c_v → 3。
+      expect(detail['views'], 3);
+    });
+  });
 }
 
 /// 夹具：一个孩子 + 两个级别 + 内容/剧集/词/进度。
@@ -533,6 +735,15 @@ Future<void> _seedFixtures(Database db) async {
     'created_at': now,
     'updated_at': now,
   });
+  // 禁播时段设成零长度（开始=结束 = 不限），让 checkPlayback 测试不受
+  // 实际运行时刻（夜间会落到默认 21:00–07:00）影响。
+  for (final key in ['quiet_start', 'quiet_end']) {
+    await db.insert('profile_settings', {
+      'profile_id': 'p1',
+      'key': key,
+      'value': '00:00',
+    });
+  }
   await db.insert('profiles', {
     'id': 'p2',
     'name': '小苗',

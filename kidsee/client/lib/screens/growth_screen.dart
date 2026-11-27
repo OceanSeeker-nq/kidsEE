@@ -74,7 +74,7 @@ class _GrowthScreenState extends State<GrowthScreen> {
   ///   * `level` / `nextLevel` —— 当前阶段与下一阶段
   ///   * `stars`              —— `profiles.stars`
   ///   * `streak`             —— 本地没有 streak 表，暂给 0
-  ///   * `progress`           —— 核心三遍进度（本地无 content_progress，给空壳）
+  ///   * `progress`           —— 核心三遍进度（来自 content_progress）
   ///   * `totals`             —— 从历史里统计出来的时长
   ///   * `badges`             —— 本地徽章表（含是否已获得）
   ///   * `weekly`             —— 本地没有周报表，给 null（页面本来就有判空）
@@ -129,33 +129,82 @@ class _GrowthScreenState extends State<GrowthScreen> {
     final videoSec = toInt(usageRows.first['video']);
     final audioSec = toInt(usageRows.first['audio']);
 
+    // 连续完成天数（与家长首页同口径：从今天/昨天往前数 daily_plans 已完成）。
+    final today = todayString();
+    final streak = await _streakFor(local, profile.id, today);
+
+    // 看过 / 听过内容次数：来自 content_progress × contents.media_type。
+    final seenRows = await local.db.rawQuery(
+      '''
+      SELECT COALESCE(SUM(CASE WHEN c.media_type = 'video' THEN p.view_count ELSE 0 END), 0) AS seen,
+             COALESCE(SUM(CASE WHEN c.media_type = 'audio' THEN p.view_count ELSE 0 END), 0) AS listen
+      FROM content_progress p
+      JOIN contents c ON c.id = p.content_id
+      WHERE p.profile_id = ?
+      ''',
+      <Object?>[profile.id],
+    );
+    final seenCount = seenRows.isEmpty ? 0 : toInt(seenRows.first['seen']);
+    final listenCount = seenRows.isEmpty ? 0 : toInt(seenRows.first['listen']);
+
+    // 周报（页面已有判空，但真数据能撑起周进度图）。
+    Map<String, Object?>? weekly;
+    try {
+      weekly = await local.report.weekly(profile.id);
+    } catch (_) {
+      weekly = null;
+    }
+
+    // 核心三遍进度（内容真实观看次数，来自 content_progress）。
+    final progress = await local.challenges.levelProgressDetail(profile.id, levelJson(level)) ??
+        <String, dynamic>{
+          'level': levelJson(level),
+          'coreCount': 0,
+          'targetViews': 0,
+          'views': 0,
+          'percent': 0,
+          'items': const <Object?>[],
+        };
+
     return <String, dynamic>{
       'profileId': profile.id,
       'level': levelJson(level),
       'nextLevel': levelJson(next),
       'stars': stars,
-      // 本地还没有连续天数表。
-      'streak': 0,
-      'progress': <String, dynamic>{
-        'level': levelJson(level),
-        'coreCount': 0,
-        'targetViews': 0,
-        'views': 0,
-        'percent': 0,
-        'items': const <Object?>[],
-      },
+      'streak': streak,
+      'progress': progress,
       'totals': <String, dynamic>{
         'videoMin': (videoSec / 60 * 10).round() / 10,
         'audioMin': (audioSec / 60 * 10).round() / 10,
         'videoSec': videoSec,
         'audioSec': audioSec,
-        'seenCount': 0,
-        'listenCount': 0,
+        'seenCount': seenCount,
+        'listenCount': listenCount,
       },
       'badges': badgeRows.map((b) => Map<String, dynamic>.from(b)).toList(growable: false),
-      // 本地没有周报聚合，给 null（页面已判空）。
-      'weekly': null,
+      'weekly': weekly,
     };
+  }
+
+  /// 连续完成天数：从今天（未完成则从昨天）往前逐日数 `daily_plans` 已完成。
+  Future<int> _streakFor(LocalApp local, String profileId, String today) async {
+    final rows = await local.db.query(
+      'daily_plans',
+      columns: const <String>['plan_date'],
+      where: "profile_id = ? AND status = 'completed'",
+      whereArgs: <Object?>[profileId],
+    );
+    if (rows.isEmpty) return 0;
+    final done = <String>{for (final r in rows) r['plan_date'] as String};
+    var cursor = today;
+    if (!done.contains(cursor)) cursor = addDays(cursor, -1);
+    var streak = 0;
+    for (var i = 0; i < 400; i++) {
+      if (!done.contains(cursor)) break;
+      streak++;
+      cursor = addDays(cursor, -1);
+    }
+    return streak;
   }
 
   Future<void> _openLevel(Level level) async {

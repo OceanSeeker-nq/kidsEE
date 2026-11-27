@@ -404,6 +404,7 @@ ManifestContent? _parseContentLenient(
         title: et,
         video: (em['video'] ?? em['media'] ?? em['mediaUrl'] ?? '').toString(),
         subtitle: (em['subtitle'] ?? em['subtitleUrl'] ?? '').toString(),
+        subtitleLang: normalizeSubtitleLang(em['subtitleLang'] ?? em['subtitle_lang']),
         cover: (em['cover'] ?? em['coverUrl'] ?? '').toString(),
         durationSec: _asInt(em['durationSec'] ?? em['duration']),
       ));

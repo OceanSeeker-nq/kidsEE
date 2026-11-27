@@ -114,7 +114,18 @@ class _WordsScreenState extends State<WordsScreen> {
           reviewStage: 0, mastered: false, favorite: false,
         ),
       );
-      if (match.id.isEmpty) return;
+      if (match.id.isEmpty) {
+        // 目标词找不到：明确告知（否则任务永远完不成，孩子干瞪眼）。
+        if (mounted) {
+          showAppSnack(
+            context,
+            '今天要读的「$target」暂时找不到了，请家长在词句库检查一下',
+            error: true,
+            long: true,
+          );
+        }
+        return;
+      }
       await Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => WordCardScreen(
@@ -128,8 +139,10 @@ class _WordsScreenState extends State<WordsScreen> {
         ),
       );
       if (mounted) _load(silent: true);
-    } catch (_) {
-      // 找不到目标词就不打扰孩子，正常浏览词句库即可。
+    } catch (e) {
+      if (mounted) {
+        showAppSnack(context, '打开目标词失败：${friendlyError(e)}', error: true);
+      }
     }
   }
 
@@ -244,6 +257,7 @@ class _WordsScreenState extends State<WordsScreen> {
       _tab = index;
       _items = [];
       _offset = 0;
+      _error = null; // 切 Tab 时清掉上一个 Tab 的错误，避免闪错误态
     });
     _load();
   }
@@ -480,9 +494,7 @@ class _StatsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
+    return StatGrid(
       children: [
         StatTile(
           value: '${stats.mastered}',
@@ -534,7 +546,7 @@ class _TabChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFDDEBDD) : Colors.white,
+          color: selected ? AppColors.selectedTint : Colors.white,
           borderRadius: BorderRadius.circular(99),
           border: Border.all(color: selected ? AppColors.moss.withValues(alpha: 0.45) : AppColors.line),
         ),

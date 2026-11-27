@@ -74,20 +74,27 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
   /// 解压可能比较慢（几百 MB 的包），所以整个过程中页面显示进度遮罩。
   Future<void> _importFromPackage() async {
     if (_busy) return;
+    // 先上闸再选文件：避免选文件期间连点两次挂起两个解压。
+    setState(() => _busy = true);
 
-    final file = await FilePicker.pickFile(
-      type: FileType.custom,
-      allowedExtensions: ['kidsee', 'ukids', 'zip'],
-    );
-    if (file == null) return;
-
-    final path = file.path;
-    if (path == null || path.isEmpty) {
-      if (mounted) showAppSnack(context, '读不到这个文件，换一个试试', error: true);
+    // 关键：`.kidsee` 是自定义后缀，Android 系统选择器按 MIME 判定会把
+    // 它当未知类型而变成不可选（灰掉）。所以用 FileType.any 放开，
+    // 具体是不是合法资源包交给后续 inspectPackage 解压校验。
+    final file = await FilePicker.pickFile(type: FileType.any);
+    if (file == null) {
+      if (mounted) setState(() => _busy = false);
       return;
     }
 
-    setState(() => _busy = true);
+    final path = file.path;
+    if (path == null || path.isEmpty) {
+      if (mounted) {
+        setState(() => _busy = false);
+        showAppSnack(context, '读不到这个文件，换一个试试', error: true);
+      }
+      return;
+    }
+
     try {
       final svc = await LocalResources.instance();
 
@@ -117,11 +124,19 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
       if (!mounted) return;
 
       final st = result.stats;
+      if (!mounted) return;
       showAppSnack(
         context,
-        '导入完成：${st.contents} 部 / ${st.episodes} 集 / ${st.words} 词',
+        '导入成功：${st.contents} 部 / ${st.episodes} 集 / ${st.words} 词',
       );
       await _load();
+      // 通知孩子端刷新（今日页/探索页），否则要重启才看得到新内容。
+      if (mounted) {
+        try {
+          await AppScope.read(context).loadHome(silent: true);
+        } catch (_) {}
+      }
+      if (mounted) AppScope.read(context).bumpContentVersion();
     } catch (e) {
       if (mounted) showAppSnack(context, friendlyError(e), error: true);
     } finally {
@@ -648,9 +663,8 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
             ],
           ),
           const SizedBox(height: 14),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
+          StatGrid(
+            minTileWidth: 90,
             children: [
               StatTile(value: '$contents', label: '内容', icon: Icons.video_library_rounded, color: AppColors.forest),
               StatTile(value: '$episodes', label: '剧集', icon: Icons.movie_rounded, color: AppColors.lilac),
@@ -828,10 +842,12 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
   }
 
   Widget _sourceRow(ThemeData theme, Map<String, dynamic> s) {
-    final lastError = (s['lastError'] ?? '').toString();
-    final synced = (s['lastSyncedAt'] ?? '').toString();
+    // 注意：listSources() 直接返回数据库原始行（下划线列名）。
+    // 之前误读驼峰 key（contentCount/lastError/lastSyncedAt），导致永远显示 0。
+    final lastError = (s['last_error'] ?? '').toString();
+    final synced = (s['last_synced_at'] ?? '').toString();
     final subtitle = StringBuffer();
-    subtitle.write('${s['contentCount'] ?? 0} 内容 / ${s['episodeCount'] ?? 0} 集 / ${s['wordCount'] ?? 0} 词');
+    subtitle.write('${s['content_count'] ?? 0} 内容 / ${s['episode_count'] ?? 0} 集 / ${s['word_count'] ?? 0} 词');
     if (synced.isNotEmpty) subtitle.write(' · 上次同步 ${_relTime(synced)}');
 
     return Padding(

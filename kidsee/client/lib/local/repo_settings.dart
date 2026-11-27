@@ -25,6 +25,7 @@ import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 
 import 'local_time.dart';
+import 'repo_plan.dart';
 
 /// 家庭级设置里「允许家长修改」的键（对齐后端 `PUT /settings` 的 allowed 列表）。
 ///
@@ -69,6 +70,7 @@ const List<String> kImportTablesInOrder = <String>[
   'daily_plans',
   'quota_usage',
   'watch_progress',
+  'content_progress',
   'word_progress',
   'word_favorites',
   'recordings',
@@ -100,6 +102,7 @@ const Map<String, String> kExportKeyToTable = <String, String>{
   'dailyPlans': 'daily_plans',
   'dailyTasks': 'daily_tasks',
   'watchProgress': 'watch_progress',
+  'contentProgress': 'content_progress',
   'wordProgress': 'word_progress',
   'wordFavorites': 'word_favorites',
   'recordings': 'recordings',
@@ -618,6 +621,7 @@ class SettingsRepo {
       'dailyPlans': await all('daily_plans'),
       'dailyTasks': await all('daily_tasks'),
       'watchProgress': await all('watch_progress'),
+      'contentProgress': await all('content_progress'),
       'wordProgress': await all('word_progress'),
       'wordFavorites': await all('word_favorites'),
       'recordings': await all('recordings'),
@@ -840,12 +844,139 @@ class SettingsRepo {
       where: 'archived = 0',
       orderBy: 'created_at',
     );
+    final date = logicalDate();
+    final plans = PlanRepo(_db);
+
+    // 概览页（ParentOverviewScreen）读的是 _data['items']，每项需要
+    // {profile, quota, plan, week, lastActivity}。之前这里只给了 'profiles'，
+    // 导致「加了孩子却仍显示空态」——这是真实 bug，补齐 items。
+    // 两个页面吃两种形状：
+    //  * ParentOverviewScreen → items（{profile,quota,plan,week,lastActivity}）
+    //  * FamilyHomeScreen     → children（{profile含levelCode,plan,quotaExhausted,remainingVideoMin}）
+    // 两者都从同一批孩子算，这里一次算完都给。
+    final items = <Map<String, dynamic>>[];
+    final children = <Map<String, dynamic>>[];
+    var weekVideoMin = 0.0;
+    var weekAudioMin = 0.0;
+
+    final levelRows = await _db.query('levels', columns: ['id', 'code']);
+    final levelCodeById = <int, String>{
+      for (final r in levelRows) toInt(r['id']): (r['code'] as String?) ?? '',
+    };
+
+    for (final row in rows) {
+      final pub = _publicProfile(row);
+      final pid = (row['id'] as String?) ?? '';
+      final levelCode = levelCodeById[toInt(row['current_level_id'])] ?? '';
+
+      Map<String, dynamic> quota = <String, dynamic>{};
+      Map<String, dynamic> plan = <String, dynamic>{};
+      final streak = await _streakFor(pid, date);
+      Map<String, dynamic>? lastActivity;
+      try {
+        quota = Map<String, dynamic>.from(await plans.homeQuota(pid));
+      } catch (_) {}
+      try {
+        final p = await plans.todayPlan(pid, date);
+        if (p != null) plan = Map<String, dynamic>.from(p);
+      } catch (_) {}
+      try {
+        final hist = await plans.history(pid, limit: 1);
+        if (hist.isNotEmpty) lastActivity = Map<String, dynamic>.from(hist.first as Map);
+      } catch (_) {}
+
+      final videoQ = quota['video'] is Map
+          ? Map<String, dynamic>.from(quota['video'] as Map)
+          : <String, dynamic>{};
+      final audioQ = quota['audio'] is Map
+          ? Map<String, dynamic>.from(quota['audio'] as Map)
+          : <String, dynamic>{};
+      final videoRemaining = toInt(videoQ['remainingMin']);
+      final videoUnlimited = videoQ['unlimited'] == true;
+      final exhausted = !videoUnlimited && videoRemaining <= 0;
+      weekVideoMin += toInt(videoQ['usedMin']).toDouble();
+      weekAudioMin += toInt(audioQ['usedMin']).toDouble();
+
+      items.add(<String, dynamic>{
+        'profile': pub,
+        'quota': quota,
+        'plan': plan,
+        'week': <String, dynamic>{'streak': streak},
+        'lastActivity': lastActivity,
+      });
+
+      children.add(<String, dynamic>{
+        'profile': <String, dynamic>{...pub, 'levelCode': levelCode},
+        'plan': plan,
+        'quotaExhausted': exhausted,
+        'remainingVideoMin': videoUnlimited ? -1 : videoRemaining,
+        'streak': streak,
+      });
+    }
+
+    final completedDays = await _completedDaysThisWeek(
+      rows.map((r) => r['id'] as String).toList(),
+      date,
+    );
+
     return <String, dynamic>{
-      'date': logicalDate(),
+      'date': date,
       'parentCount': 1,
       'childCount': rows.length,
+      'family': <String, dynamic>{'name': '我的家'},
+      'alerts': const <Object?>[],
+      'week': <String, dynamic>{
+        'videoMin': weekVideoMin.round(),
+        'audioMin': weekAudioMin.round(),
+        'completedDays': completedDays,
+      },
       'profiles': rows.map(_publicProfile).toList(growable: false),
+      'items': items,
+      'children': children,
     };
+  }
+
+  /// 本周（截至今天往前 7 天）有多少天有孩子完成了计划。
+  Future<int> _completedDaysThisWeek(List<String> profileIds, String today) async {
+    if (profileIds.isEmpty) return 0;
+    final end = DateTime.tryParse(today);
+    if (end == null) return 0;
+    final start = end.subtract(const Duration(days: 6));
+    String d(DateTime x) =>
+        '${x.year}-${x.month.toString().padLeft(2, '0')}-${x.day.toString().padLeft(2, '0')}';
+    final placeholders = List<String>.filled(profileIds.length, '?').join(', ');
+    final rows = await _db.rawQuery(
+      'SELECT DISTINCT plan_date FROM daily_plans '
+      "WHERE status = 'completed' AND plan_date >= ? AND plan_date <= ? "
+      'AND profile_id IN ($placeholders)',
+      <Object?>[d(start), d(end), ...profileIds],
+    );
+    return rows.length;
+  }
+
+  /// 连续完成天数（对齐 `RepoReport._streakFor` 的语义：今天还没完成不清零）。
+  ///
+  /// 直接查 `daily_plans` 取所有 `status = 'completed'` 的日期集合，
+  /// 从今天（若未完成则从昨天）往前逐日数，命中不在集合里即停。
+  Future<int> _streakFor(String profileId, String today) async {
+    final rows = await _db.query(
+      'daily_plans',
+      columns: <String>['plan_date'],
+      where: "profile_id = ? AND status = 'completed'",
+      whereArgs: <Object?>[profileId],
+    );
+    if (rows.isEmpty) return 0;
+    final done = <String>{for (final r in rows) r['plan_date'] as String};
+    var cursor = today;
+    // 今天还没完成不清零：从昨天开始数。
+    if (!done.contains(cursor)) cursor = addDays(cursor, -1);
+    var streak = 0;
+    for (var i = 0; i < 400; i++) {
+      if (!done.contains(cursor)) break;
+      streak++;
+      cursor = addDays(cursor, -1);
+    }
+    return streak;
   }
 
   /* ================================================================== */

@@ -89,18 +89,14 @@ class _SpeakingScreenState extends State<SpeakingScreen> {
   Future<void> _delete(RecordingItem item) async {
     final profile = AppScope.read(context).activeProfile;
     if (profile == null) return;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('删除这段录音？'),
-        content: Text('「${item.targetText}」的录音会被永久删除。'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('删除')),
-        ],
-      ),
+    final ok = await showConfirmDialog(
+      context,
+      title: '删除这段录音？',
+      message: '「${item.targetText}」的录音会被永久删除。',
+      confirmLabel: '删除',
+      dangerous: true,
     );
-    if (ok != true) return;
+    if (!ok) return;
     try {
       await (await localApp(context)).speaking.delete(profile.id, item.id);
       if (!mounted) return;
@@ -137,9 +133,7 @@ class _SpeakingScreenState extends State<SpeakingScreen> {
         child: ListView(
           padding: EdgeInsets.fromLTRB(pad, 8, pad, 40),
           children: [
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
+            StatGrid(
               children: [
                 StatTile(
                   value: '$count',
@@ -206,7 +200,7 @@ class _RecordingTile extends StatelessWidget {
             height: 44,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: good ? const Color(0xFFDDEBDD) : AppColors.cream,
+              color: good ? AppColors.selectedTint : AppColors.cream,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Text(

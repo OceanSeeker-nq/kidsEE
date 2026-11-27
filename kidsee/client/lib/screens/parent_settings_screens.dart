@@ -2038,7 +2038,7 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
                   padding: const EdgeInsets.all(11),
                   decoration: BoxDecoration(
                     color: _childId == profile.id
-                        ? const Color(0xFFDDEBDD)
+                        ? AppColors.selectedTint
                         : AppColors.cream,
                     borderRadius: BorderRadius.circular(15),
                     border: Border.all(
@@ -3291,7 +3291,7 @@ class _ChildProfileEditorScreenState extends State<ChildProfileEditorScreen> {
                                 height: 44,
                                 decoration: BoxDecoration(
                                   color: _avatar == avatar
-                                      ? const Color(0xFFDDEBDD)
+                                      ? AppColors.selectedTint
                                       : AppColors.cream,
                                   borderRadius: BorderRadius.circular(13),
                                   border: Border.all(

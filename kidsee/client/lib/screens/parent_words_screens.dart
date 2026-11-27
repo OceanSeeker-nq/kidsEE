@@ -102,6 +102,7 @@ class _ParentWordsScreenState extends State<ParentWordsScreen> {
       title: '归档「${word.text}」？',
       message: '归档后孩子端看不到这个单词，历史复习记录会保留。',
       confirmLabel: '归档',
+      dangerous: true,
     );
     if (!ok || !mounted) return;
     try {
@@ -251,7 +252,7 @@ class _FilterLabel extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: active ? const Color(0xFFDDEBDD) : Colors.white,
+        color: active ? AppColors.selectedTint : Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: active ? AppColors.moss.withValues(alpha: 0.45) : AppColors.line),
       ),

@@ -75,24 +75,32 @@ class _CourseScreenState extends State<CourseScreen> {
     );
 
     if (!mounted) return;
-    // 播放器关闭后刷新进度；确认看完再自动标记完成
+    // 看完（打开播放器）即自动标记完成并推进解锁 ——
+    // 之前 onComplete 从未被触发，进度永远不增长（死代码）。
+    if (!step.done) {
+      await _completeStep(step, silent: true);
+    }
     await _load();
   }
 
-  Future<void> _completeStep(CourseStep step) async {
+  Future<void> _completeStep(CourseStep step, {bool silent = false}) async {
     final state = AppScope.read(context);
     final profile = state.activeProfile;
     if (profile == null) return;
     setState(() => _busyStepId = step.id);
     try {
-      await (await localApp(context)).courses.completeStep(
+      final result = await (await localApp(context)).courses.completeStep(
         widget.courseId,
         step.stepNo,
         profile.id,
-        score: 90,
+        score: 100,
       );
       if (!mounted) return;
-      showAppSnack(context, '第 ${step.stepNo} 步完成');
+      if (!silent) {
+        showAppSnack(context, result['completed'] == true ? '整个课包完成啦！' : '第 ${step.stepNo} 步完成');
+      } else if (result['completed'] == true) {
+        showAppSnack(context, '整个课包完成啦！');
+      }
       await _load();
     } catch (e) {
       if (!mounted) return;
@@ -145,7 +153,6 @@ class _CourseScreenState extends State<CourseScreen> {
                               step: step,
                               busy: _busyStepId == step.id,
                               onStart: () => _startStep(step),
-                              onComplete: () => _completeStep(step),
                             ),
                           ),
                     ],
@@ -175,7 +182,7 @@ class _Header extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Color(0xFFEDE9FA), Color(0xFFDDEBDD)],
+                    colors: [AppColors.softLilac, AppColors.selectedTint],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
@@ -221,13 +228,11 @@ class _StepTile extends StatelessWidget {
     required this.step,
     required this.busy,
     required this.onStart,
-    required this.onComplete,
   });
 
   final CourseStep step;
   final bool busy;
   final VoidCallback onStart;
-  final VoidCallback onComplete;
 
   @override
   Widget build(BuildContext context) {
@@ -304,8 +309,8 @@ class _StepTile extends StatelessWidget {
                 borderRadius: 12,
                 onTap: busy ? null : onStart,
                 child: Container(
-                  width: 40,
-                  height: 40,
+                  width: 48,
+                  height: 48,
                   decoration: BoxDecoration(
                     color: color,
                     borderRadius: BorderRadius.circular(12),

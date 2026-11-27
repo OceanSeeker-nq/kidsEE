@@ -101,9 +101,14 @@ class PlanRepo {
 
   /// 确保某天有计划，没有就生成一份（对齐后端 `ensurePlan()`）。
   ///
-  /// 计划由四个环节组成：
-  ///   * **看**（watch）：核心动画，必做
-  ///   * **听**（listen）：核心熏听，必做
+  /// **排课真源**：`official_schedule`（由官方《每日播放表》导入）。
+  /// 当天的第 N 天取自 [planDayNo]，然后把 day_no = N 的**所有集**按 seq
+  /// 顺序全部生成为必做任务 —— 官方一天播几集就几集，不做任何裁剪或重排。
+  ///
+  /// 当官方排课缺失（未导入资源包 / 该阶段没排课）时，回退到内置模板
+  /// [kDefaultTemplate] + 打分选片，保证「装了就能用」。
+  ///
+  /// 其余环节：
   ///   * **练**（word）：词汇练习，必做。挑词数量按「当前阶段可用的新词数」
   ///     动态决定 —— ≤3 全给、4–6 全给、≥7 给 8（见 [wordCountForToday]）
   ///   * **说**（speak）：开口挑战，选做
@@ -126,6 +131,9 @@ class PlanRepo {
     final pickedWords = wordPicks > 0
         ? await _words.pickForTask(profileId, levelId, wordPicks)
         : const <WordItem>[];
+
+    // 第 N 天：官方排课的进度指标。必须在事务外先算好。
+    final dayNo = await planDayNo(profileId, levelId, date);
 
     await _db.transaction((txn) async {
       // 事务里再查一次，防止两次并发调用都判定「不存在」。
@@ -153,54 +161,88 @@ class PlanRepo {
 
       var sort = 10;
 
-      // ---- 看 / 听：按默认模板逐条挑选剧集 ----
-      final usedContentIds = <String>[];
-      for (final item in kDefaultTemplate) {
-        final stage = item.mediaType == 'video' ? 'watch' : 'listen';
-        if (!stages.contains(stage)) continue;
+      // ---- 看 / 听：严格按官方排课（day_no = 今天第几天） ----
+      // 官方一天播几集就生成几条任务，顺序就是官方 seq。
+      final scheduled = stages.contains('watch') || stages.contains('listen')
+          ? await _scheduledTasksTxn(txn, levelId, dayNo)
+          : const <Map<String, Object?>>[];
 
-        // 目标秒数：模板分钟数 × 60，最少 30 秒。
-        final targetSec = item.targetMin * 60 < 30 ? 30 : item.targetMin * 60;
-        final count = item.count < 1 ? 1 : item.count;
-
-        for (var i = 0; i < count; i++) {
-          final chosen = await _chooseEpisodeTxn(
-            txn,
-            profileId: profileId,
-            mediaType: item.mediaType,
-            role: item.role,
-            levelId: levelId,
-            targetSec: targetSec,
-            date: date,
-            excludeContentIds: usedContentIds,
-          );
-          if (chosen == null) break;
-          usedContentIds.add(chosen.contentId);
-
-          // 视频：目标＝整集时长（要看完）；音频：目标＝模板时长与整集取小。
-          final durationSec = chosen.durationSec;
-          final taskTarget = item.mediaType == 'video'
-              ? durationSec
-              : (targetSec < durationSec ? targetSec : durationSec);
+      if (scheduled.isNotEmpty) {
+        for (final s in scheduled) {
+          final mediaType = (s['contentType'] as String?) == 'audio' ? 'audio' : 'video';
+          // 看：目标整集时长；听：目标取整集时长（官方音频集本身就是完整一段）。
+          final durationSec = toInt(s['durationSec']);
+          final taskTarget = durationSec > 0 ? durationSec : 30;
 
           await txn.insert('daily_tasks', <String, Object?>{
             'id': localUid('task'),
             'plan_id': planId,
-            'media_type': item.mediaType,
-            'task_kind': item.mediaType == 'video' ? 'watch' : 'listen',
-            'role': item.role,
-            'content_id': chosen.contentId,
-            'episode_id': chosen.episodeId,
-            'title_snapshot': '${chosen.contentTitle} · ${chosen.episodeTitle}',
-            'cover_snapshot': chosen.coverUrl,
+            'media_type': mediaType,
+            'task_kind': mediaType == 'video' ? 'watch' : 'listen',
+            'role': 'core',
+            'content_id': s['contentId'],
+            'episode_id': s['episodeId'],
+            'title_snapshot': '${s['contentTitle']} · ${s['episodeTitle']}',
+            'cover_snapshot': s['coverUrl'],
             'target_sec': taskTarget,
-            'required': item.required ? 1 : 0,
+            'required': 1,
             'status': 'pending',
             'sort': sort,
-            'reason': chosen.reason,
+            'reason': '官方排课 · 第$dayNo天第${s['seq']}集',
             'created_at': nowIso(),
           });
           sort += 10;
+        }
+      } else {
+        // 官方排课缺席时的兼容路径（旧包 / 未导入资源）。
+        final usedContentIds = <String>[];
+        for (final item in kDefaultTemplate) {
+          final stage = item.mediaType == 'video' ? 'watch' : 'listen';
+          if (!stages.contains(stage)) continue;
+
+          // 目标秒数：模板分钟数 × 60，最少 30 秒。
+          final targetSec = item.targetMin * 60 < 30 ? 30 : item.targetMin * 60;
+          final count = item.count < 1 ? 1 : item.count;
+
+          for (var i = 0; i < count; i++) {
+            final chosen = await _chooseEpisodeTxn(
+              txn,
+              profileId: profileId,
+              mediaType: item.mediaType,
+              role: item.role,
+              levelId: levelId,
+              targetSec: targetSec,
+              date: date,
+              excludeContentIds: usedContentIds,
+            );
+            if (chosen == null) break;
+            usedContentIds.add(chosen.contentId);
+
+            // 视频：目标＝整集时长（要看完）；音频：目标＝模板时长与整集取小。
+            final durationSec = chosen.durationSec;
+            final taskTarget = item.mediaType == 'video'
+                ? durationSec
+                : (targetSec < durationSec ? targetSec : durationSec);
+
+            await txn.insert('daily_tasks', <String, Object?>{
+              'id': localUid('task'),
+              'plan_id': planId,
+              'media_type': item.mediaType,
+              'task_kind': item.mediaType == 'video' ? 'watch' : 'listen',
+              'role': item.role,
+              'content_id': chosen.contentId,
+              'episode_id': chosen.episodeId,
+              'title_snapshot': '${chosen.contentTitle} · ${chosen.episodeTitle}',
+              'cover_snapshot': chosen.coverUrl,
+              'target_sec': taskTarget,
+              'required': item.required ? 1 : 0,
+              'status': 'pending',
+              'sort': sort,
+              'reason': chosen.reason,
+              'created_at': nowIso(),
+            });
+            sort += 10;
+          }
         }
       }
 
@@ -262,6 +304,93 @@ class PlanRepo {
     return plan == null
         ? <String, Object?>{'date': date, 'profileId': profileId, 'tasks': const <Object?>[]}
         : _serializePlan(plan);
+  }
+
+  /// 今天是这个阶段的第几个学习日（1-based）。
+  ///
+  /// 官方语义：每个阶段从第 1 天开始逐天解锁；**没学的那天不占序号**。
+  /// 所以这里数的是「这个阶段里已经存在计划的天数」，而不是日历差。
+  ///
+  /// * 这个阶段第一次用 → 1
+  /// * 已有 N 天计划 → N + 1
+  /// * 排课表里没有的天（超出总数）回卷到第 1 天 —— 官方数据本身就是循环。
+  Future<int> planDayNo(String profileId, int levelId, String date) async {
+    final rows = await _db.query(
+      'daily_plans',
+      columns: <String>['plan_date'],
+      where: 'profile_id = ? AND level_id = ?',
+      whereArgs: <Object?>[profileId, levelId],
+      orderBy: 'plan_date',
+    );
+    final dates = rows
+        .map((r) => (r['plan_date'] as String?) ?? '')
+        .where((d) => d.isNotEmpty && d.compareTo(date) <= 0)
+        .toList(growable: false);
+
+    // 当前日期已经在里面 → 它就是第 len 天（防止重复计算）。
+    final dayNo = dates.isEmpty ? 1 : dates.length + (dates.last == date ? 0 : 1);
+
+    // 超出阶段总天数就循环回第 1 天（官方数据本身就是循环播放的）。
+    final total = await scheduleDayCount(levelId);
+    if (total > 0 && dayNo > total) {
+      return ((dayNo - 1) % total) + 1;
+    }
+    return dayNo < 1 ? 1 : dayNo;
+  }
+
+  /// 某阶段官方排课一共有多少天；没导入排课返回 0。
+  Future<int> scheduleDayCount(int levelId) async {
+    final rows = await _db.rawQuery(
+      'SELECT MAX(day_no) AS d FROM official_schedule WHERE level_id = ?',
+      <Object?>[levelId],
+    );
+    return toInt(rows.first['d']);
+  }
+
+  /// 取某阶段第 [dayNo] 天的官方排课（seq 升序），并 join 出可播放的剧集信息。
+  ///
+  /// 返回空列表 = 该阶段没有导入排课 → 调用方走兼容路径。
+  Future<List<Map<String, Object?>>> _scheduledTasksTxn(
+    Transaction txn,
+    int levelId,
+    int dayNo,
+  ) async {
+    final rows = await txn.rawQuery(
+      '''
+      SELECT s.seq, s.episode_name, s.total_min,
+             e.id AS episode_id, e.title AS ep_title,
+             e.duration_sec, e.cover_url AS ep_cover,
+             c.id AS content_id, c.title AS content_title,
+             c.type AS content_type, c.cover_url AS content_cover
+      FROM official_schedule s
+      LEFT JOIN episodes e ON e.id = s.episode_id
+      LEFT JOIN contents c ON c.id = e.content_id
+      WHERE s.level_id = ? AND s.day_no = ?
+      ORDER BY s.seq
+      ''',
+      <Object?>[levelId, dayNo],
+    );
+
+    final out = <Map<String, Object?>>[];
+    for (final r in rows) {
+      // 排课行没匹配到剧集（导入时 episode_id 为 NULL）→ 跳过，不能凭空造任务。
+      final episodeId = r['episode_id'] as String?;
+      if (episodeId == null) continue;
+      out.add(<String, Object?>{
+        'seq': toInt(r['seq']),
+        'episodeId': episodeId,
+        'episodeTitle': (r['ep_title'] as String?) ?? (r['episode_name'] as String?) ?? '',
+        'contentId': r['content_id'],
+        'contentTitle': (r['content_title'] as String?) ?? '',
+        'contentType': (r['content_type'] as String?) ?? 'video',
+        'durationSec': toInt(r['duration_sec']),
+        'coverUrl': _emptyTo(
+          (r['ep_cover'] as String?) ?? '',
+          (r['content_cover'] as String?) ?? '',
+        ),
+      });
+    }
+    return out;
   }
 
   /// 当天该学多少个词（对齐后端 `wordCountForToday()`）。
@@ -1433,13 +1562,14 @@ class PlanRepo {
   ) async {
     final epRows = await _db.query(
       'episodes',
-      columns: <String>['duration_sec'],
+      columns: <String>['duration_sec', 'content_id'],
       where: 'id = ?',
       whereArgs: <Object?>[episodeId],
       limit: 1,
     );
     if (epRows.isEmpty) return;
     final durationSec = toInt(epRows.first['duration_sec']);
+    final contentId = (epRows.first['content_id'] as String?) ?? '';
     final now = nowIso();
     final finished = durationSec > 0 && positionSec >= durationSec * 0.95;
     final safePosition = positionSec < 0 ? 0 : positionSec;
@@ -1477,7 +1607,48 @@ class PlanRepo {
         },
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
+
+      // 核心三遍进度 / 晋级挑战的数据源：
+      // 某一集**首次**从“未看完”变为“看完”时，把它所属内容的观看次数 +1。
+      // （同一集反复看不会重复计数，避免刷进度。）
+      if (!wasCompleted && finished && contentId.isNotEmpty) {
+        await _bumpContentView(txn, profileId, contentId, now);
+      }
     });
+  }
+
+  /// 把（孩子, 内容）的观看次数 +1；没有记录就建一条。
+  Future<void> _bumpContentView(
+    DatabaseExecutor txn,
+    String profileId,
+    String contentId,
+    String now,
+  ) async {
+    final rows = await txn.query(
+      'content_progress',
+      columns: <String>['view_count'],
+      where: 'profile_id = ? AND content_id = ?',
+      whereArgs: <Object?>[profileId, contentId],
+      limit: 1,
+    );
+    if (rows.isEmpty) {
+      await txn.insert(
+        'content_progress',
+        <String, Object?>{
+          'profile_id': profileId,
+          'content_id': contentId,
+          'view_count': 1,
+          'updated_at': now,
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    } else {
+      await txn.rawUpdate(
+        'UPDATE content_progress SET view_count = view_count + 1, updated_at = ? '
+        'WHERE profile_id = ? AND content_id = ?',
+        <Object?>[now, profileId, contentId],
+      );
+    }
   }
 
   /// 推进任务进度；达到阈值自动完成任务。

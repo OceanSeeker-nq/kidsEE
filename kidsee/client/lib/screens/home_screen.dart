@@ -67,6 +67,8 @@ class _HomeScreenState extends State<HomeScreen> {
               accept ? '升级成功！进入 ${challenge.toLevelCode ?? '下一级'}' : '好的，继续当前级别',
             );
           } catch (e) {
+            // 处理失败：允许下次重建时重新弹（否则挑战会永远不再提示）。
+            _challengeShownFor = null;
             if (mounted) showAppSnack(context, friendlyError(e), error: true);
           }
         },
@@ -121,7 +123,9 @@ class _HomeScreenState extends State<HomeScreen> {
     if (task.isWordTask) {
       await Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => WordsScreen(initialTab: 1, taskId: task.id),
+          // 词汇任务进「全部」而不是「待复习」：新导入的词全是新词，
+          // “待复习”是空的，孩子会以为无词可学、任务完不成。
+          builder: (_) => WordsScreen(initialTab: 0, taskId: task.id),
         ),
       );
       if (mounted) {
@@ -242,6 +246,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _regeneratePlan() async {
+    if (_busyTask) return;
     final state = AppScope.read(context);
     final profile = state.activeProfile;
     if (profile == null) return;
@@ -252,6 +257,7 @@ class _HomeScreenState extends State<HomeScreen> {
       confirmLabel: '重新生成',
     );
     if (!ok || !mounted) return;
+    setState(() => _busyTask = true);
     try {
       // 单机：删掉今天的计划后重新生成一份（已完成的记录不丢，因为
       // 星标 / 经验 / 币都在各自的账本表里，不在计划头上）。
@@ -260,6 +266,8 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted) showAppSnack(context, '今天的新计划准备好啦');
     } catch (e) {
       if (mounted) showAppSnack(context, friendlyError(e), error: true);
+    } finally {
+      if (mounted) setState(() => _busyTask = false);
     }
   }
 
@@ -943,6 +951,12 @@ class _TodayPlanCard extends StatelessWidget {
   final Future<void> Function(PlanTask) onSwap;
   final VoidCallback onRegenerate;
 
+  /// 是否有可用内容（推荐/续播任一非空）—— 用于区分“没内容”与“任务已生成完”。
+  bool get _hasAnyContent =>
+      home.recommendations.isNotEmpty ||
+      home.continueItem != null ||
+      home.plan.tasks.isNotEmpty;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -1002,7 +1016,7 @@ class _TodayPlanCard extends StatelessWidget {
               const SizedBox(width: 10),
               IconButton(
                 tooltip: '重新生成',
-                onPressed: onRegenerate,
+                onPressed: busy ? null : onRegenerate,
                 icon: const Icon(Icons.autorenew_rounded, size: 21),
               ),
             ],
@@ -1030,11 +1044,22 @@ class _TodayPlanCard extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           if (tasks.isEmpty)
-            const EmptyState(
-              title: '今天的计划还在准备中',
-              message: '点右上角重新生成试试看。',
-              icon: Icons.auto_awesome_outlined,
-            )
+            (_hasAnyContent
+                ? EmptyState(
+                    title: '今天的任务已经生成完了',
+                    message: '点右上角「重新生成」可以换个安排。',
+                    icon: Icons.auto_awesome_outlined,
+                    action: FilledButton.icon(
+                      onPressed: onRegenerate,
+                      icon: const Icon(Icons.autorenew_rounded, size: 18),
+                      label: const Text('重新生成'),
+                    ),
+                  )
+                : const EmptyState(
+                    title: '还没有可用内容',
+                    message: '请家长在「家长中心 → 我的 → 资源库」导入资源后，\n系统才会为孩子生成今天的学习任务。',
+                    icon: Icons.video_library_outlined,
+                  ))
           else
             ...tasks.map(
               (task) => Padding(
@@ -1544,16 +1569,21 @@ class _QuotaRow extends StatelessWidget {
         const SizedBox(height: 5),
         Row(
           children: [
-            Text(
-              unlimited
-                  ? '已用 ${minutesLabel(usedMin)}'
-                  : '已用 ${minutesLabel(usedMin)} / ${minutesLabel(allowanceMin)}',
-              style: theme.textTheme.labelSmall,
+            Expanded(
+              child: Text(
+                unlimited
+                    ? '已用 ${minutesLabel(usedMin)}'
+                    : '已用 ${minutesLabel(usedMin)} / ${minutesLabel(allowanceMin)}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall,
+              ),
             ),
-            const Spacer(),
             if (!unlimited)
               Text(
                 '单次 ${(quota.sessionSec / 60).round()} 分钟',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.labelSmall,
               ),
           ],

@@ -281,7 +281,7 @@ class _RecorderWidgetState extends State<RecorderWidget> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: _score! >= 60 ? const Color(0xFFDDEBDD) : AppColors.cream,
+              color: _score! >= 60 ? AppColors.selectedTint : AppColors.cream,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Row(

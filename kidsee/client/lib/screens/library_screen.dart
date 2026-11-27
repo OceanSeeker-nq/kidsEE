@@ -474,9 +474,18 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                 ),
                                 InkResponse(
                                   onTap: () async {
+                                    final ok = await showConfirmDialog(
+                                      context,
+                                      title: '清空搜索历史？',
+                                      message: '会删除全部搜索记录，不影响收藏和内容。',
+                                      confirmLabel: '清空',
+                                      dangerous: true,
+                                    );
+                                    if (!ok || !mounted) return;
                                     await SearchHistory.clear();
                                     if (!mounted) return;
                                     setState(() => _history = []);
+                                    showAppSnack(context, '搜索历史已清空');
                                   },
                                   radius: 16,
                                   child: const Padding(
@@ -747,7 +756,7 @@ class _FilterChip extends StatelessWidget {
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFDDEBDD) : Colors.white,
+          color: selected ? AppColors.selectedTint : Colors.white,
           borderRadius: BorderRadius.circular(99),
           border: Border.all(color: selected ? AppColors.moss.withValues(alpha: 0.45) : AppColors.line),
         ),
@@ -819,7 +828,7 @@ class _LevelFilter extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
         decoration: BoxDecoration(
-          color: selectedId != null ? const Color(0xFFDDEBDD) : Colors.white,
+          color: selectedId != null ? AppColors.selectedTint : Colors.white,
           borderRadius: BorderRadius.circular(99),
           border: Border.all(color: selectedId != null ? AppColors.moss.withValues(alpha: 0.45) : AppColors.line),
         ),
@@ -867,7 +876,7 @@ class _CategoryFilter extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
         decoration: BoxDecoration(
-          color: selected != null ? const Color(0xFFDDEBDD) : Colors.white,
+          color: selected != null ? AppColors.selectedTint : Colors.white,
           borderRadius: BorderRadius.circular(99),
           border: Border.all(color: selected != null ? AppColors.moss.withValues(alpha: 0.45) : AppColors.line),
         ),
