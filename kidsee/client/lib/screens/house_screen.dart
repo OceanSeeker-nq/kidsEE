@@ -4,9 +4,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../adaptive_overlays.dart';
 import '../app_scope.dart';
 import '../local/local_app.dart';
 import '../models_growth.dart';
+import '../motion.dart';
 import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -159,7 +161,7 @@ class _HouseScreenState extends State<HouseScreen> {
     try {
       for (var i = 0; i < badges.length; i++) {
         if (!mounted) return;
-        await showDialog<void>(
+        await showAppDialog<void>(
           context: context,
           barrierDismissible: false,
           builder: (_) => BadgeUnlockDialog(
@@ -212,9 +214,9 @@ class _HouseScreenState extends State<HouseScreen> {
   }
 
   Future<void> _showPullResult(GachaPullResult result) async {
-    await showDialog<void>(
+    // showAppDialog 没有 barrierColor 参数（统一遮罩），这里不再传。
+    await showAppDialog<void>(
       context: context,
-      barrierColor: Colors.black54,
       builder: (context) => GachaRevealDialog(result: result),
     );
   }
@@ -329,6 +331,9 @@ class _TreeCardState extends State<_TreeCard> with TickerProviderStateMixin {
   int? _lastLevel;
   bool _showLevelUpBadge = false;
 
+  /// 系统「移除动画」开关的当前值。
+  bool _reduceMotion = false;
+
   @override
   void initState() {
     super.initState();
@@ -336,11 +341,31 @@ class _TreeCardState extends State<_TreeCard> with TickerProviderStateMixin {
       vsync: this,
       duration: const Duration(milliseconds: 1200),
     );
+    // 不要在这里就 repeat：可否播放要等 didChangeDependencies 读到
+    // MediaQuery.disableAnimations 才知道。
     _idle = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 3200),
-    )..repeat(reverse: true);
+    );
     _lastLevel = widget.house.treeLevel;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // 成长树的 idle 摆动是纯装饰循环，能否播放取决于系统的「移除动画」。
+    // initState 里读不到 MediaQuery，必须在这里判断；
+    // 系统无障碍设置变化时这里也会被再次调用。
+    final reduce = context.motion.reduce;
+    if (reduce == _reduceMotion) return;
+    _reduceMotion = reduce;
+    if (reduce) {
+      // 装饰性循环：直接停掉，不要变快。停在 0 时摆动角度为 0（竖直不动）。
+      _idle.stop();
+      _idle.value = 0.0;
+    } else {
+      _idle.repeat(reverse: true);
+    }
   }
 
   @override
@@ -349,7 +374,13 @@ class _TreeCardState extends State<_TreeCard> with TickerProviderStateMixin {
     final newLevel = widget.house.treeLevel;
     if (_lastLevel != null && newLevel > _lastLevel!) {
       HapticFeedback.heavyImpact();
-      _levelUp.forward(from: 0);
+      // 升级是一次性庆祝动画。减少动效时直接跳到终态 1.0；
+      // 同时仍弹「升级！第 N 级」徽标，只是没有弹跳与扩散光环。
+      if (_reduceMotion) {
+        _levelUp.value = 1.0;
+      } else {
+        _levelUp.forward(from: 0);
+      }
       setState(() => _showLevelUpBadge = true);
       Future.delayed(const Duration(milliseconds: 2400), () {
         if (mounted) setState(() => _showLevelUpBadge = false);
@@ -436,7 +467,8 @@ class _TreeCardState extends State<_TreeCard> with TickerProviderStateMixin {
             },
             child: TweenAnimationBuilder<double>(
               tween: Tween(begin: 0.9, end: 1.0),
-              duration: const Duration(milliseconds: 400),
+              // 减少动效时零时长：立即到 end=1.0，树保持正常大小。
+              duration: context.motion.medium,
               curve: Curves.easeOutBack,
               builder: (context, scale, child) =>
                   Transform.scale(scale: scale, child: child),

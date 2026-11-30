@@ -1,5 +1,6 @@
 ﻿import 'package:flutter/material.dart';
 
+import '../adaptive_overlays.dart';
 import '../local/local_app.dart';
 import '../models.dart';
 import '../responsive.dart';
@@ -78,7 +79,7 @@ class _ParentCourseManageScreenState extends State<ParentCourseManageScreen> {
 
   /// 新建课包：标题 + 说明 + 解锁方式。
   Future<void> _createCourse() async {
-    final result = await showDialog<Map<String, dynamic>>(
+    final result = await showAppDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => _CourseFormDialog(
         title: '新建课包',
@@ -102,7 +103,7 @@ class _ParentCourseManageScreenState extends State<ParentCourseManageScreen> {
   }
 
   Future<void> _editCourse(Map<String, dynamic> course) async {
-    final result = await showDialog<Map<String, dynamic>>(
+    final result = await showAppDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => _CourseFormDialog(
         title: '编辑课包',
@@ -160,7 +161,7 @@ class _ParentCourseManageScreenState extends State<ParentCourseManageScreen> {
                 .map((s) => asInt((s as Map)['stepNo']))
                 .fold<int>(0, (a, b) => a > b ? a : b)) +
             1;
-    final result = await showDialog<Map<String, dynamic>>(
+    final result = await showAppDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => _StepFormDialog(
         title: '添加第 $nextNo 步',
@@ -184,7 +185,7 @@ class _ParentCourseManageScreenState extends State<ParentCourseManageScreen> {
   }
 
   Future<void> _editStep(Map<String, dynamic> step) async {
-    final result = await showDialog<Map<String, dynamic>>(
+    final result = await showAppDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => _StepFormDialog(
         title: '编辑第 ${asInt(step['stepNo'])} 步',

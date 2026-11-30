@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import '../adaptive_overlays.dart';
 import '../app_scope.dart';
 import '../local/local_resources.dart';
 import '../local/resource_package.dart';
@@ -151,7 +152,7 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
     ResourceAudit audit,
     String fileName,
   ) {
-    return showDialog<bool>(
+    return showAppDialog<bool>(
       context: context,
       builder: (ctx) {
         final theme = Theme.of(ctx);
@@ -250,7 +251,7 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
       ...extract.errors,
       for (final r in audit.rejected.take(10)) r.toString(),
     ];
-    return showDialog<void>(
+    return showAppDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('这个资源包用不了'),
@@ -332,7 +333,7 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
   Future<void> _importFromUrl() async {
     if (_busy) return;
     final controller = TextEditingController();
-    final url = await showDialog<String>(
+    final url = await showAppDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('从网络地址导入'),
@@ -419,7 +420,7 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
     final ok = preview.ok;
     final stats = preview.stats;
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showAppDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(ok ? '确认导入' : 'manifest 有问题'),
@@ -545,7 +546,7 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
   }
 
   Future<void> _removeSource(Map<String, dynamic> s) async {
-    final purge = await showDialog<bool>(
+    final purge = await showAppDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('移除这个资源源？'),
@@ -1041,7 +1042,7 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
 }''';
 
   Future<void> _copySample() async {
-    await showDialog<void>(
+    await showAppDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('清单模板'),

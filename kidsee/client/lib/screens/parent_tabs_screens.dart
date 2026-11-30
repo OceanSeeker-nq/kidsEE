@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../app_scope.dart';
 import '../local/local_mode.dart';
 import '../models.dart';
+import '../motion.dart';
 import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -110,7 +111,8 @@ class _SegChip extends StatelessWidget {
       borderRadius: 99,
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
+        // 分段选择器选中态。减少动效时零时长、即时生效。
+        duration: context.motion.micro,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         decoration: BoxDecoration(
           color: selected ? context.palette.brandSubtle : Colors.white,
@@ -248,7 +250,9 @@ class _ArticleCardState extends State<_ArticleCard> {
                 ),
                 AnimatedRotation(
                   turns: _open ? 0.5 : 0,
-                  duration: const Duration(milliseconds: 180),
+                  // 手风琴箭头翻转。减少动效时零时长：箭头仍然会翻到朝上，
+                  // 因为「展开/收起」这一状态信息不能丢（只去掉旋转过程）。
+                  duration: context.motion.short,
                   child: Icon(Icons.expand_more_rounded, color: context.palette.textSecondary),
                 ),
               ],

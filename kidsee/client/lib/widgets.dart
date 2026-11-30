@@ -3,9 +3,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'adaptive_overlays.dart';
 import 'errors.dart';
 import 'local/local_app.dart';
 import 'media_url.dart';
+import 'motion.dart';
 import 'responsive.dart';
 import 'theme.dart';
 
@@ -228,7 +230,8 @@ class SoftCard extends StatelessWidget {
     // 写死 `AppColors.paper` 会让深色主题下的卡片依旧是白底。
     final p = context.palette;
     final content = AnimatedContainer(
-      duration: const Duration(milliseconds: 180),
+      // 卡片的底色/边框随主题切换。减少动效时零时长，直接换色（颜色仍可见）。
+      duration: context.motion.short,
       padding: padding,
       decoration: BoxDecoration(
         color: color ?? p.surfacePrimary,
@@ -385,8 +388,14 @@ class _TvFocusState extends State<TvFocus> {
       child: AnimatedScale(
         // 触屏按下时做一次轻微内缩，给出「按下去」的物理反馈；
         // 焦点态（遥控/键盘）沿用原放大，二者语义不同、互不冲突。
+        //
+        // 无障碍：这里**不用** motion.scale() 把缩放压成 1.0。
+        // 焦点可见性优先级高于减少动效 —— WCAG 2.2 §2.4.7/§2.4.11 要求
+        // 焦点指示器必须清晰可见，遥控器/键盘用户靠这个放大 + 焦点环
+        // 判断「我现在在哪」。所以只缩短时长（120ms → micro，reduce 时 0ms），
+        // 保留缩放幅度本身。
         scale: _focused ? widget.scale : (_pressed ? 0.97 : 1),
-        duration: const Duration(milliseconds: 120),
+        duration: context.motion.micro,
         child: Material(
           type: MaterialType.transparency,
           borderRadius: radius,
@@ -401,7 +410,9 @@ class _TvFocusState extends State<TvFocus> {
             splashColor: focusColor.withValues(alpha: 0.12),
             highlightColor: focusColor.withValues(alpha: 0.06),
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 140),
+              // 焦点环的淡入。同样只缩短时长、不取消：焦点环必须在任何
+              // 无障碍设置下都画出来（reduce 时 0ms 直接出现，反而更快被看到）。
+              duration: context.motion.micro,
               foregroundDecoration: BoxDecoration(
                 borderRadius: radius,
                 border: Border.all(
@@ -1340,7 +1351,7 @@ Future<bool> showConfirmDialog(
   String cancelLabel = '取消',
   bool dangerous = false,
 }) async {
-  final result = await showDialog<bool>(
+  final result = await showAppDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
       title: Text(title),

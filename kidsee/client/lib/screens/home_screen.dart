@@ -1,5 +1,6 @@
 ﻿import 'package:flutter/material.dart';
 
+import '../adaptive_overlays.dart';
 import '../app_scope.dart';
 import '../local/local_app.dart';
 import '../local/local_mode.dart';
@@ -43,7 +44,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _showChallengeDialog(LevelChallenge challenge) async {
-    await showDialog<void>(
+    await showAppDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialogQ(

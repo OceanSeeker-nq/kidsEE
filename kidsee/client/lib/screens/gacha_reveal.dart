@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models_growth.dart';
+import '../motion.dart';
 import '../theme.dart';
 
 /// 扭蛋机开蛋动画（阶段 1.1）。
@@ -55,7 +56,54 @@ class _GachaRevealDialogState extends State<GachaRevealDialog>
       duration: const Duration(milliseconds: 2400),
     );
 
-    _play();
+    // 播放启动挪到 didChangeDependencies：那里才能读 MediaQuery。
+  }
+
+  /// 系统「移除动画」开关的当前值。
+  bool _reduceMotion = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // AnimationController 在 initState 里创建时读不到 MediaQuery，
+    // 这里才能安全拿到 context.motion；系统设置变化时会被再次调用。
+    final reduce = context.motion.reduce;
+    if (reduce == _reduceMotion) return;
+    _reduceMotion = reduce;
+
+    if (reduce) {
+      // 减少动效：
+      //   _burst（爆闪）/ _rise（升起）是一次性入场 -> 直接到终态 1.0。
+      //   注意 _rise 必须到 1.0：build 里用 `_rise.value < 0.05` 和 `_rise.value > 0`
+      //   决定显示蛋还是显示抽到的装饰，停在 0 会把结果永久遮掉。
+      //   _shake（揺蛋）停在 0：它只驱动「蛋左右摆动」的角度，
+      //   value=0 时角度恰好为 0（静止、不歪），而 >0.05 会让蛋一直画在屏幕上。
+      //   _ring 是装饰性旋转光环 -> 停掉（保持 value 0，直接不画）。
+      _shake.value = 0.0;
+      _burst.value = 1.0;
+      _rise.value = 1.0;
+      _ring.stop();
+      // 把原本在 _play() 尾部才给的触感也补上：用户仍需要知道「抽到了」。
+      _revealHaptic();
+    } else {
+      _play();
+    }
+  }
+
+  /// 裂开瞬间的触感反馈（稀有度越高越重）。
+  ///
+  /// 触感不是动效，减少动效模式下仍然保留——它是「抽到了」的无障碍提示。
+  void _revealHaptic() {
+    switch (widget.result.decoration.rarity) {
+      case 'epic':
+        HapticFeedback.heavyImpact();
+        break;
+      case 'rare':
+        HapticFeedback.mediumImpact();
+        break;
+      default:
+        HapticFeedback.lightImpact();
+    }
   }
 
   Future<void> _play() async {
@@ -79,8 +127,9 @@ class _GachaRevealDialogState extends State<GachaRevealDialog>
     if (!mounted) return;
     _rise.forward();
     if (!mounted) return;
-    // 只有稀有以上才转光环，普通不给太多视觉噪音
-    if (widget.result.decoration.rarity != 'common') {
+    // 只有稀有以上才转光环，普通不给太多视觉噪音。
+    // 减少动效时 _ring 一律不转（装饰性旋转最容易引发前庭不适）。
+    if (widget.result.decoration.rarity != 'common' && !_reduceMotion) {
       _ring.repeat();
     }
   }

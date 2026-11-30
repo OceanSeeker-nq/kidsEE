@@ -1,5 +1,6 @@
 ﻿import 'package:flutter/material.dart';
 
+import '../adaptive_overlays.dart';
 import '../local/local_mode.dart';
 import '../models.dart';
 import '../responsive.dart';
@@ -75,7 +76,7 @@ class _ParentPlaylistScreenState extends State<ParentPlaylistScreen> {
   }
 
   Future<void> _create() async {
-    final created = await showDialog<Map<String, dynamic>>(
+    final created = await showAppDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => const _PlaylistMetaDialog(),
     );
@@ -353,7 +354,7 @@ class _PlaylistEditScreenState extends State<PlaylistEditScreen> {
   }
 
   Future<void> _editMeta() async {
-    final result = await showDialog<Map<String, dynamic>>(
+    final result = await showAppDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => _PlaylistMetaDialog(playlist: _summary),
     );
@@ -462,10 +463,10 @@ class _PlaylistEditScreenState extends State<PlaylistEditScreen> {
         showAppSnack(context, '没有可添加的内容');
         return;
       }
-      final content = await showModalBottomSheet<Map<String, dynamic>>(
+      final content = await showAppSheet<Map<String, dynamic>>(
         context: context,
         isScrollControlled: true,
-        showDragHandle: true,
+        fallbackTitle: '选择内容',
         builder: (context) => SafeArea(
           child: SizedBox(
             height: MediaQuery.sizeOf(context).height * 0.72,
@@ -529,10 +530,10 @@ class _PlaylistEditScreenState extends State<PlaylistEditScreen> {
         showAppSnack(context, '这个内容还没有可添加的节目', error: true);
         return;
       }
-      final selection = await showModalBottomSheet<_EpisodeSelection>(
+      final selection = await showAppSheet<_EpisodeSelection>(
         context: context,
         isScrollControlled: true,
-        showDragHandle: true,
+        fallbackTitle: '选择节目',
         builder: (context) => _EpisodePickerSheet(
           contentTitle: asString(content['title']),
           mediaType: asString(content['type'], 'video'),

@@ -2,9 +2,11 @@
 
 import 'package:flutter/material.dart';
 
+import '../adaptive_overlays.dart';
 import '../app_scope.dart';
 import '../local/local_app.dart';
 import '../models.dart';
+import '../motion.dart';
 import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -177,10 +179,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
   }
 
   Future<void> _openTvKeyboard() async {
-    final result = await showModalBottomSheet<String?>(
+    final result = await showAppSheet<String?>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: context.palette.surfaceRaised,
+      fallbackTitle: '拼音首字母搜索',
       builder: (sheetContext) {
         var draft = _query;
         return Padding(
@@ -771,7 +773,8 @@ class _FilterChip extends StatelessWidget {
       borderRadius: 99,
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
+        // 筛选胶囊选中态切换（底色/描边）。减少动效时零时长、即时生效。
+        duration: context.motion.micro,
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
         decoration: BoxDecoration(
           color: selected ? p.brandSubtle : p.surfacePrimary,

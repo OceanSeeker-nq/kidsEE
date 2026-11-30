@@ -2,10 +2,12 @@
 
 import 'package:flutter/material.dart';
 
+import '../adaptive_overlays.dart';
 import '../app_scope.dart';
 import '../errors.dart';
 import '../local/local_mode.dart';
 import '../models.dart';
+import '../motion.dart';
 import '../parent_gate.dart';
 import '../responsive.dart';
 import '../theme.dart';
@@ -290,7 +292,8 @@ class _ParentRailItem extends StatelessWidget {
       semanticLabel: label,
       semanticSelected: selected,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
+        // 侧边导航选中态切换。减少动效时零时长（底色/字重仍然区分选中）。
+        duration: context.motion.short,
         padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
         decoration: BoxDecoration(
           color: selected ? context.palette.brandSubtle : Colors.transparent,
@@ -2807,12 +2810,9 @@ class _MonthlyHeatmap extends StatelessWidget {
   }
 
   void _showDay(BuildContext context, String date, MonthDayReport day) {
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
-      backgroundColor: context.palette.surfaceRaised,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-      ),
+      fallbackTitle: dateLabel(date),
       builder: (context) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 18, 24, 24),

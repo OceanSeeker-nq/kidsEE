@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../motion.dart';
 import '../theme.dart';
 
 /// 单词卡答对/答错的即时反馈（阶段 1.4）。
@@ -65,10 +66,28 @@ class _AutoLifetimeState extends State<_AutoLifetime> with SingleTickerProviderS
     duration: const Duration(milliseconds: 1100),
   );
 
+  /// 系统「移除动画」开关的当前值。
+  bool _reduceMotion = false;
+
   @override
-  void initState() {
-    super.initState();
-    _c.forward().whenComplete(widget.onDone);
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // 这个控制器**同时承担动画和生命周期**：`forward()` 的 whenComplete
+    // 是删除 OverlayEntry 的唯一入口。所以减少动效时**不能**直接停掉，
+    // 否则反馈层永远留在屏幕上、遮住整个单词卡。
+    // 正确做法：照样跑完，只是时长为零（瞬间到终态 1.0，再瞬间触发完成回调）。
+    final reduce = context.motion.reduce;
+    if (reduce == _reduceMotion) return;
+    _reduceMotion = reduce;
+    if (reduce) {
+      // 先把内容画成终态（t = 1 时星星已飞完、文字完全不透明），
+      // 再立即结束它——用户看到一帧完整的「太棒了！」然后它自己消失。
+      _c.duration = Duration.zero;
+      _c.forward(from: 0).whenComplete(widget.onDone);
+    } else {
+      _c.duration = const Duration(milliseconds: 1100);
+      _c.forward(from: 0).whenComplete(widget.onDone);
+    }
   }
 
   @override
@@ -120,7 +139,9 @@ class _CorrectFeedback extends StatelessWidget {
     final fade = t < 0.7 ? 1.0 : (1 - (t - 0.7) / 0.3).clamp(0.0, 1.0);
     // 大字弹入
     final popT = Curves.elasticOut.transform((t / 0.35).clamp(0.0, 1.0));
-    final scale = 0.5 + 0.7 * popT;
+    // 减少动效：不走弹性缩放（弹性回弹最易引发前庭不适），
+    // 直接用静态缩放 1.0，文字保持正常大小出现。
+    final scale = context.motion.scale(0.5 + 0.7 * popT);
     final fontSize = combo >= 5 ? 32.0 : (combo >= 3 ? 28.0 : 25.0);
     final p = context.palette;
 

@@ -1,5 +1,6 @@
 ﻿import 'package:flutter/material.dart';
 
+import '../adaptive_overlays.dart';
 import '../app_scope.dart';
 import '../local/local_mode.dart';
 import '../models.dart';
@@ -90,7 +91,7 @@ class _ParentWordsScreenState extends State<ParentWordsScreen> {
   }
 
   Future<void> _openEditor([WordItem? word]) async {
-    await showDialog<void>(
+    await showAppDialog<void>(
       context: context,
       builder: (_) => WordEditDialog(word: word, levels: _levels),
     );

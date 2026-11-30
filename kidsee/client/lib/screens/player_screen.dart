@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 
+import '../adaptive_overlays.dart';
 import '../app_scope.dart';
 import '../audio_handler.dart';
 import '../downloads.dart';
@@ -17,6 +18,7 @@ import '../m3u8.dart';
 import '../models.dart';
 import '../models_growth.dart';
 import '../models_media.dart';
+import '../motion.dart';
 import '../parent_gate.dart';
 import '../playback_error.dart';
 import '../speech.dart';
@@ -1290,7 +1292,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       if (wasPlaying) await _pause();
       for (var i = 0; i < badges.length; i++) {
         if (!mounted) return;
-        await showDialog<void>(
+        await showAppDialog<void>(
           context: context,
           barrierDismissible: false,
           builder: (_) => BadgeUnlockDialog(
@@ -1615,9 +1617,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   Future<void> _showSubtitleMenu() async {
     if (!_allowSubtitleToggle) return;
     final modes = _availableSubtitleModes;
-    final selected = await showModalBottomSheet<SubtitleMode>(
+    final selected = await showAppSheet<SubtitleMode>(
       context: context,
-      showDragHandle: true,
+      fallbackTitle: '字幕',
       builder: (sheetContext) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1716,7 +1718,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       child: Scaffold(
         backgroundColor: _isAudio ? const Color(0xFF263C32) : Colors.black,
         body: AnimatedContainer(
-          duration: const Duration(milliseconds: 260),
+          // 视频/音频背景渐变切换。减少动效时直接换色（渐变仍然可见，只是无过渡）。
+          duration: context.motion.medium,
           decoration: BoxDecoration(
             gradient: _isAudio
                 ? const LinearGradient(
@@ -1764,7 +1767,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                     ignoring: !_controlsVisible,
                     child: AnimatedOpacity(
                       opacity: _controlsVisible ? 1 : 0,
-                      duration: const Duration(milliseconds: 220),
+                      // 控制条淡入淡出：透明度变化不引起前庭不适，保留但缩短。
+                      duration: context.motion.overlay,
                       child: _buildControls(),
                     ),
                   ),
@@ -2923,10 +2927,14 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       child: IgnorePointer(
         child: TweenAnimationBuilder<double>(
           tween: Tween(begin: 0, end: 1),
-          duration: Duration(milliseconds: 280),
+          // 任务完成提示的滑入。减少动效时零时长，立即停在 end=1（完全可见）。
+          duration: context.motion.medium,
           builder: (context, value, child) => Opacity(
             opacity: value,
-            child: Transform.translate(offset: Offset(0, (1 - value) * -12), child: child),
+            child: Transform.translate(
+              offset: context.motion.slide(Offset(0, (1 - value) * -12)),
+              child: child,
+            ),
           ),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -3166,18 +3174,33 @@ class _AudioStageState extends State<_AudioStage> with SingleTickerProviderState
     duration: const Duration(milliseconds: 1800),
   );
 
+  /// 系统「移除动画」开关的当前值。
+  bool _reduceMotion = false;
+
   @override
-  void initState() {
-    super.initState();
-    if (widget.playing) _animation.repeat(reverse: true);
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // 封面外圈的「呼吸光环」是纯装饰循环动画。
+    // initState 里拿不到 MediaQuery，只能在这里判断；
+    // 系统无障碍设置变化时也会回到这里重新决定是否播放。
+    final reduce = context.motion.reduce;
+    if (reduce == _reduceMotion) return;
+    _reduceMotion = reduce;
+    _syncAnimation();
   }
 
   @override
   void didUpdateWidget(covariant _AudioStage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.playing && !_animation.isAnimating) {
+    _syncAnimation();
+  }
+
+  /// 根据「是否在播放」+「是否减少动效」决定呼吸动画跑不跑。
+  void _syncAnimation() {
+    final shouldRun = widget.playing && !_reduceMotion;
+    if (shouldRun && !_animation.isAnimating) {
       _animation.repeat(reverse: true);
-    } else if (!widget.playing && _animation.isAnimating) {
+    } else if (!shouldRun && _animation.isAnimating) {
       _animation.stop();
     }
   }
@@ -3300,7 +3323,27 @@ class _AudioBarsState extends State<_AudioBars> with SingleTickerProviderStateMi
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1100),
-  )..repeat();
+  );
+
+  /// 系统「移除动画」开关的当前值。
+  bool _reduceMotion = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // 音频波形条是装纯装饰的持续循环动画，只能靠它表达「声音在跑」，
+    // 但旁边的文字（「正在熏听」/「已暂停」）已完整传达状态，
+    // 所以减少动效时可以直接停掉。initState 读不到 MediaQuery，改到这里。
+    final reduce = context.motion.reduce;
+    if (reduce == _reduceMotion) return;
+    _reduceMotion = reduce;
+    if (reduce) {
+      _controller.stop();
+      _controller.value = 0.0;
+    } else {
+      _controller.repeat();
+    }
+  }
 
   @override
   void dispose() {

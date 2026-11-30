@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../adaptive_overlays.dart';
 import '../app_scope.dart';
 import '../local/local_app.dart';
 import '../models.dart';
@@ -679,13 +680,10 @@ class _ContentEditScreenState extends State<ContentEditScreen> {
       showAppSnack(context, '请先保存内容，再上传节目', error: true);
       return;
     }
-    final changed = await showModalBottomSheet<bool>(
+    final changed = await showAppSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: context.palette.surfaceRaised,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-      ),
+      fallbackTitle: '上传节目',
       builder: (_) => _EpisodeUploadSheet(
         contentId: id,
         contentType: _type,
@@ -701,13 +699,10 @@ class _ContentEditScreenState extends State<ContentEditScreen> {
       showAppSnack(context, '请先保存内容，再添加节目', error: true);
       return;
     }
-    final changed = await showModalBottomSheet<bool>(
+    final changed = await showAppSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: context.palette.surfaceRaised,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-      ),
+      fallbackTitle: '添加外部节目',
       builder: (_) => _ExternalEpisodeSheet(
         contentId: id,
         contentType: _type,
@@ -719,7 +714,7 @@ class _ContentEditScreenState extends State<ContentEditScreen> {
   }
 
   Future<void> _manageSubtitles(Map<String, dynamic> episode) async {
-    await showDialog<bool>(
+    await showAppDialog<bool>(
       context: context,
       builder: (_) => _SubtitleManagerDialog(episode: episode),
     );
@@ -727,7 +722,7 @@ class _ContentEditScreenState extends State<ContentEditScreen> {
   }
 
   Future<void> _editEpisode(Map<String, dynamic> episode) async {
-    final changed = await showDialog<bool>(
+    final changed = await showAppDialog<bool>(
       context: context,
       builder: (_) => _EpisodeEditDialog(episode: episode),
     );

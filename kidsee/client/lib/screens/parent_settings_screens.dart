@@ -5,11 +5,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../adaptive_overlays.dart';
 import '../app_scope.dart';
 import '../errors.dart';
 import '../local/local_app.dart';
 import '../local/local_mode.dart';
 import '../models.dart';
+import '../motion.dart';
 import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -1014,7 +1016,7 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
       text: asString(_settings['max_devices'], '4'),
     );
     String? error;
-    final value = await showDialog<String>(
+    final value = await showAppDialog<String>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
@@ -1174,10 +1176,10 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
         showAppSnack(context, '没有可添加的内容');
         return;
       }
-      final selected = await showModalBottomSheet<Map<String, dynamic>>(
+      final selected = await showAppSheet<Map<String, dynamic>>(
         context: context,
         isScrollControlled: true,
-        showDragHandle: true,
+        fallbackTitle: '限制 ${child.name} 观看的内容',
         builder: (context) => SafeArea(
           child: SizedBox(
             height: MediaQuery.sizeOf(context).height * 0.72,
@@ -1320,7 +1322,7 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
       }
     }
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showAppDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('确认导入家庭数据？'),
@@ -1429,7 +1431,7 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
       text: asString(_settings['weekly_goal_min'], '150'),
     );
     String? error;
-    final value = await showDialog<String>(
+    final value = await showAppDialog<String>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
@@ -1687,7 +1689,7 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
     final confirmController = TextEditingController();
     var busy = false;
     String? error;
-    final done = await showDialog<bool>(
+    final done = await showAppDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
@@ -3024,7 +3026,8 @@ class _SettingsNavItem extends StatelessWidget {
       borderRadius: 12,
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
+        // 设置页侧边导航的折叠/展开宽度变化。减少动效时零时长，直接换宽度。
+        duration: context.motion.micro,
         padding: EdgeInsets.symmetric(
           horizontal: expanded ? 10 : 12,
           vertical: expanded ? 9 : 10,

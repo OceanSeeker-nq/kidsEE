@@ -1,5 +1,6 @@
 ﻿import 'package:flutter/material.dart';
 
+import '../motion.dart';
 import '../theme.dart';
 
 /// 点读词气泡（阶段 1.6）。
@@ -38,10 +39,23 @@ class _PointWordBubbleState extends State<PointWordBubble>
   );
   bool _expanded = false;
 
+  /// 系统「移除动画」开关的当前值。
+  bool _reduceMotion = false;
+
   @override
-  void initState() {
-    super.initState();
-    _c.forward();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // 气泡滑入是展示新内容的入场动画。
+    // 减少动效时直接到终态 1.0（气泡完整出现并且不透明）；
+    // 停在 0 会让这个点读气泡完全看不见，等于丢掉功能。
+    final reduce = context.motion.reduce;
+    if (reduce == _reduceMotion) return;
+    _reduceMotion = reduce;
+    if (reduce) {
+      _c.value = 1.0;
+    } else {
+      _c.forward(from: 0);
+    }
   }
 
   @override
@@ -75,7 +89,8 @@ class _PointWordBubbleState extends State<PointWordBubble>
           borderRadius: BorderRadius.circular(16),
           onTap: () => setState(() => _expanded = !_expanded),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
+            // 展开/收起时的尺寸变化。减少动效时零时长，立即到位。
+            duration: context.motion.medium,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
             decoration: BoxDecoration(
               // 播放器上的悬浮词卡：不透明底（要盖住视频帧），

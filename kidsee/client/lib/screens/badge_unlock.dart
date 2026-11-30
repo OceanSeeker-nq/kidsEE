@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models_growth.dart';
+import '../motion.dart';
 import '../theme.dart';
 
 /// 徽章解锁弹窗（阶段 1.2）。
@@ -54,15 +55,42 @@ class _BadgeUnlockDialogState extends State<BadgeUnlockDialog>
     );
 
     HapticFeedback.mediumImpact();
-    _enter.forward();
-    _rays.repeat();
-    _sparkle.forward();
+    // 注意：真正的播放启动放在 didChangeDependencies 里（那里才能读 MediaQuery），
+    // 一次性震荡仍然在 initState 给：触感不是动效，无障碍设置不要求关掉它。
     Future.delayed(const Duration(milliseconds: 260), () {
       if (mounted) HapticFeedback.lightImpact();
     });
     Future.delayed(const Duration(milliseconds: 520), () {
       if (mounted) HapticFeedback.lightImpact();
     });
+  }
+
+  /// 系统「移除动画」开关的当前值。
+  bool _reduceMotion = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // AnimationController 在 initState 里创建时 context 还没有依赖，
+    // 读不到 MediaQuery；这里才能安全拿到 context.motion，
+    // 并且系统无障碍设置变化时会被再次调用。
+    final reduce = context.motion.reduce;
+    if (reduce == _reduceMotion) return;
+    _reduceMotion = reduce;
+
+    if (reduce) {
+      // 减少动效：
+      //   _enter  一次性入场 -> 直接跳到终态 1.0（徽章完整显示，只是瞬间出现）
+      //   _rays   装饰性旋转光芒 -> 停掉（光芒本身还在，只是不转）
+      //   _sparkle 装饰性飘落星屑 -> 停掉
+      _enter.value = 1.0;
+      _rays.stop();
+      _sparkle.stop();
+    } else {
+      _enter.forward(from: 0);
+      _rays.repeat();
+      _sparkle.forward();
+    }
   }
 
   @override
@@ -84,7 +112,9 @@ class _BadgeUnlockDialogState extends State<BadgeUnlockDialog>
         animation: Listenable.merge([_enter, _rays, _sparkle]),
         builder: (context, _) {
           final t = _enter.value;
-          final scale = 0.55 + 0.45 * Curves.elasticOut.transform(t);
+          // 减少动效：缩放直接取终态（0.55 + 0.45 * 1.0 == 1.0），
+          // 旋入角度也归零（直接用 t 而不叠加弹性曲线）。
+          final scale = 0.55 + 0.45 * (_reduceMotion ? 1.0 : Curves.elasticOut.transform(t));
           return Container(
             padding: const EdgeInsets.fromLTRB(24, 30, 24, 22),
             decoration: BoxDecoration(

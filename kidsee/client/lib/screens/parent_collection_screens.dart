@@ -1,5 +1,6 @@
 ﻿import 'package:flutter/material.dart';
 
+import '../adaptive_overlays.dart';
 import '../app_scope.dart';
 import '../local/local_mode.dart';
 import '../models.dart';
@@ -68,7 +69,7 @@ class _ParentCollectionsScreenState extends State<ParentCollectionsScreen> {
   }
 
   Future<void> _edit([CollectionSummary? collection]) async {
-    await showDialog<void>(
+    await showAppDialog<void>(
       context: context,
       builder: (_) => _CollectionEditDialog(collection: collection),
     );
@@ -301,7 +302,7 @@ class _CollectionItemsScreenState extends State<_CollectionItemsScreen> {
       showAppSnack(context, '没有可添加的内容了');
       return;
     }
-    final picked = await showDialog<ContentItem>(
+    final picked = await showAppDialog<ContentItem>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('添加到主题'),

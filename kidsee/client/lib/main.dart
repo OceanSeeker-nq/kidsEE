@@ -10,6 +10,7 @@ import 'audio_handler.dart';
 import 'local/local_app.dart';
 import 'local/local_db.dart';
 import 'local/local_mode.dart';
+import 'motion.dart';
 import 'parent_gate.dart';
 import 'responsive.dart';
 import 'screens/explore_screen.dart';
@@ -176,10 +177,33 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
+  // LOGO 呼吸是纯粹的装饰，减少动效时应当完全不跑（而不是变快）。
+  // 启动页本身没有进度含义，停在终态即可：缩放回落到 1.0（见 build 里的判断）。
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1600),
-  )..repeat(reverse: true);
+  );
+
+  /// 系统「移除动画」开关的当前值。
+  bool _reduceMotion = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // AnimationController 在 initState 里创建时读不到 MediaQuery，
+    // 只有 didChangeDependencies 能安全拿到 context.motion；
+    // 系统无障碍设置变化时这里也会被再次调用。
+    final reduce = context.motion.reduce;
+    if (reduce == _reduceMotion) return;
+    _reduceMotion = reduce;
+    if (reduce) {
+      // 循环呼吸动画：停掉即可。value 停在 0 不会让 LOGO 消失——
+      // build 里 reduce 时直接用静态 scale 1.0，不走 Tween。
+      _controller.stop();
+    } else {
+      _controller.repeat(reverse: true);
+    }
+  }
 
   @override
   void dispose() {
@@ -225,9 +249,12 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   ScaleTransition(
-                    scale: Tween<double>(begin: 0.96, end: 1.03).animate(
-                      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-                    ),
+                    scale: _reduceMotion
+                        // 减少动效：固定在中值 1.0，LOGO 正常大小、不呼吸。
+                        ? const AlwaysStoppedAnimation<double>(1.0)
+                        : Tween<double>(begin: 0.96, end: 1.03).animate(
+                            CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+                          ),
                     child: Container(
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(34),
@@ -563,7 +590,8 @@ class _RailItem extends StatelessWidget {
       semanticSelected: selected,
       semanticHint: selected ? null : '回车进入$label',
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
+        // 时长走统一刻度：减少动效时归零，选中态瞬间切换（颜色/底色仍可见）。
+        duration: context.motion.short,
         padding: EdgeInsets.symmetric(horizontal: 16, vertical: tv ? 17 : 14),
         decoration: BoxDecoration(
           color: selected ? p.brandSubtle : Colors.transparent,

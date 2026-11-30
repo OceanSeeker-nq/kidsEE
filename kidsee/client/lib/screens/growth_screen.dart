@@ -1,9 +1,11 @@
 ﻿import 'package:flutter/material.dart';
 
+import '../adaptive_overlays.dart';
 import '../app_scope.dart';
 import '../local/local_app.dart';
 import '../local/local_time.dart';
 import '../models.dart';
+import '../motion.dart';
 import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -212,10 +214,10 @@ class _GrowthScreenState extends State<GrowthScreen> {
     final state = AppScope.read(context);
     final profile = state.activeProfile;
     if (profile == null) return;
-    await showModalBottomSheet<void>(
+    await showAppSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+      fallbackTitle: level.name,
       builder: (_) => _LevelSheet(
         level: level,
         profileId: profile.id,
@@ -914,7 +916,9 @@ class _WeekMiniCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 3),
                         AnimatedContainer(
-                          duration: const Duration(milliseconds: 400),
+                          // 周柱状图长高。减少动效时零时长，柱子直接到最终高度——
+                          // 数据本身一点不少，只是没有长高的过程。
+                          duration: context.motion.medium,
                           height: 10 + factor * 50,
                           decoration: BoxDecoration(
                             color: isToday
@@ -1095,29 +1099,31 @@ class _LevelSheetState extends State<_LevelSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final color = stageColor(widget.level.stage);
+    // 背景与圆角由 showAppSheet 统一负责（手机是底部弹层、
+    // TV/宽屏降级为 Dialog，两者容器外观不同）。
+    // 这里**不能**再自绘一层 surfaceRaised + 圆角，
+    // 否则降级成 Dialog 时会变成「白底方容器套一张圆角卡片」的双层。
     return SafeArea(
       child: Container(
-        margin: const EdgeInsets.all(14),
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-        decoration: BoxDecoration(
-          color: context.palette.surfaceRaised,
-          borderRadius: BorderRadius.circular(26),
-        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(
-              child: Container(
-                width: 42,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: context.palette.borderStrong,
-                  borderRadius: BorderRadius.circular(99),
+            // 拖拽把手只在底部弹层里有意义；Dialog 里没有拖拽手势。
+            if (!Responsive.of(context).atLeast(WindowSize.expanded)) ...[
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: context.palette.borderStrong,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 14),
+              const SizedBox(height: 14),
+            ],
             Row(
               children: [
                 Container(

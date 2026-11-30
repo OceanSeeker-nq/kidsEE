@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:record/record.dart';
 
+import '../motion.dart';
 import '../theme.dart';
 
 /// 录音时的实时波形。
@@ -253,16 +254,52 @@ class _StarRatingState extends State<StarRating>
     duration: const Duration(milliseconds: 900),
   );
 
+  /// 系统「移除动画」开关的当前值。
+  bool _reduceMotion = false;
+  bool _reduceInitialized = false;
+
   @override
   void initState() {
     super.initState();
+    // 原逻辑（必须在 initState 里开始，且只能有一次）：
+    // didChangeDependencies 每遇 MediaQuery 变化都会再次进入，
+    // 如果在里面无条件 forward 会重复触发弹星，而「从不 pump 帧」的
+    // 测试场景下动画会卡在 0 —— 星星全变空心。
     _c.forward();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // 星星逐颗弹出是一次性庆祝动画。
+    // 减少动效时直接到终态 1.0：三颗星星全部点亮（build 里 `local > 0` 才算亮，
+    // 所以停在 0 会让星星永远是空心——孩子会以为自己没得分）。
+    //
+    // 非 reduce 时不重播：首次进入的 forward() 已在 initState 里发出，
+    // 这里只管「系统设置刚变成 reduce」这一种情况。
+    final reduce = context.motion.reduce;
+    final changed = reduce != _reduceMotion;
+    _reduceMotion = reduce;
+    if (!changed) return;
+    if (reduce) {
+      _c.value = 1.0;
+    } else if (_reduceInitialized) {
+      // 从 reduce 恢复：重播一次入场（首次进入不走这里，避免与 initState 重复）。
+      _c.forward(from: 0);
+    }
+    _reduceInitialized = true;
   }
 
   @override
   void didUpdateWidget(covariant StarRating old) {
     super.didUpdateWidget(old);
-    if (old.score != widget.score) _c.forward(from: 0);
+    if (old.score != widget.score) {
+      if (_reduceMotion) {
+        _c.value = 1.0;
+      } else {
+        _c.forward(from: 0);
+      }
+    }
   }
 
   @override

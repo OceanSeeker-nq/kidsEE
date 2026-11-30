@@ -10,6 +10,7 @@ import 'package:record/record.dart';
 import '../app_scope.dart';
 import '../local/local_mode.dart';
 import '../models.dart';
+import '../motion.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'recorder_amplitude.dart';
@@ -364,7 +365,26 @@ class _PulsingDotState extends State<_PulsingDot> with SingleTickerProviderState
   late final AnimationController _c = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 800),
-  )..repeat(reverse: true);
+  );
+
+  /// 系统「移除动画」开关的当前值。
+  bool _reduceMotion = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // 录音红点脉冲是装饰性循环动画（旁边还有计时文字说明正在录）。
+    // 减少动效时完全静止，但不降透明度——红色实心点本身才是「正在录音」的提示。
+    final reduce = context.motion.reduce;
+    if (reduce == _reduceMotion) return;
+    _reduceMotion = reduce;
+    if (reduce) {
+      _c.stop();
+      _c.value = 1.0; // 终态：完全不透明，红点清晰可见
+    } else {
+      _c.repeat(reverse: true);
+    }
+  }
 
   @override
   void dispose() {

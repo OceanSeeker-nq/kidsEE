@@ -1,6 +1,7 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'adaptive_overlays.dart';
 import 'app_scope.dart';
 import 'config.dart';
 import 'errors.dart';
@@ -22,7 +23,7 @@ Future<bool> requestParentPin(
   String? error;
   var obscure = true;
 
-  final result = await showDialog<bool>(
+  final result = await showAppDialog<bool>(
     context: context,
     barrierDismissible: allowCancel,
     builder: (dialogContext) {
@@ -201,7 +202,7 @@ Future<bool> showResetParentPinDialog(BuildContext context) async {
   var obscure = true;
   String? error;
 
-  final result = await showDialog<bool>(
+  final result = await showAppDialog<bool>(
     context: context,
     builder: (dialogContext) => StatefulBuilder(
       builder: (dialogContext, setDialogState) {
