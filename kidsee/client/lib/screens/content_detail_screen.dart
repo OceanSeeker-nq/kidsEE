@@ -275,7 +275,7 @@ class _ContentBodyState extends State<_ContentBody> {
                 ),
                 Pill(
                   label: content.isVideo ? '动画' : '音频',
-                  color: content.isVideo ? const Color(0xFF8A5410) : AppColors.lilac,
+                  color: content.isVideo ? AppColors.inkGoldDeep : AppColors.lilac,
                   background: Colors.white.withValues(alpha: 0.92),
                   compact: true,
                 ),
@@ -323,17 +323,17 @@ class _ContentBodyState extends State<_ContentBody> {
             Pill(label: content.isCore ? '核心内容' : '拓展内容', color: content.isCore ? AppColors.forest : AppColors.lilac),
             if (content.category.isNotEmpty) Pill(label: content.category, color: AppColors.inkSoft),
             if (content.ageMin > 0 && content.ageMax > 0)
-              Pill(label: '${content.ageMin}-${content.ageMax} 岁', color: const Color(0xFF4E7C6B)),
+              Pill(label: '${content.ageMin}-${content.ageMax} 岁', color: AppColors.inkMoss),
             // 阶段 2.3：U 值难度
             if (content.uValue != null)
               Pill(
                 label: '难度 ${content.uValue!.toStringAsFixed(1)}/10',
-                color: const Color(0xFF7C6BD6),
+                color: AppColors.rarityPurple,
               ),
             // 阶段 2.3：剑桥对标
             if (content.cambridgeLabel.isNotEmpty)
-              Pill(label: content.cambridgeLabel, color: const Color(0xFF4E7C6B)),
-            if (content.viewCount > 0) Pill(label: '已学 ${content.viewCount} 次', color: const Color(0xFF9A6A12)),
+              Pill(label: content.cambridgeLabel, color: AppColors.inkMoss),
+            if (content.viewCount > 0) Pill(label: '已学 ${content.viewCount} 次', color: AppColors.inkGold),
           ],
         ),
         if (content.description.isNotEmpty) ...[
@@ -578,9 +578,18 @@ class _EpisodeTile extends StatelessWidget {
               const SizedBox(width: 10),
               // 阶段 2.1：下载按钮（仅可播放的节目才有意义）
               if (episode.mediaAvailable)
-                GestureDetector(
+                // 图标小徽标没有文字，必须自带 label；文案说明动作（「下载本集」），
+                // 不描述图标（「下载图标」）。
+                Semantics(
+                  container: true,
+                  button: true,
+                  label: '下载本集',
                   onTap: onDownload,
-                  child: _DownloadBadge(episodeId: episode.id),
+                  excludeSemantics: true,
+                  child: GestureDetector(
+                    onTap: onDownload,
+                    child: _DownloadBadge(episodeId: episode.id),
+                  ),
                 ),
               const SizedBox(width: 6),
               Icon(

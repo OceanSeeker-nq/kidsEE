@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../app_scope.dart';
 import '../local/local_app.dart';
 import '../models_growth.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'badge_unlock.dart';
@@ -247,8 +248,8 @@ class _HouseScreenState extends State<HouseScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final width = MediaQuery.sizeOf(context).width;
-    final pad = width >= 900 ? 34.0 : 18.0;
+    // 页面边距改由统一自适应体系给出，不再用 `width >= 900 ? 34 : 18` 的魔法数字。
+    final pad = Responsive.of(context).pagePadding;
     final house = _house;
 
     return Scaffold(
@@ -257,6 +258,7 @@ class _HouseScreenState extends State<HouseScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
+          tooltip: '返回',
           onPressed: () => Navigator.of(context).pop(),
           icon: const Icon(Icons.arrow_back_rounded, color: AppColors.ink),
         ),
@@ -519,7 +521,7 @@ class _StatsRow extends StatelessWidget {
           value: '${house.coins}',
           label: '成长币',
           icon: Icons.savings_rounded,
-          color: const Color(0xFFB7791F),
+          color: AppColors.chartVideo,
         ),
         StatTile(
           value: '${house.treeExp}',
@@ -560,7 +562,7 @@ class _GachaCard extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [Color(0xFFFFE3A3), Color(0xFFFFC85C)],
+                colors: [AppColors.celebrateSoft, AppColors.celebrateStrong],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -615,8 +617,10 @@ class _DecorationGrid extends StatelessWidget {
         icon: Icons.auto_awesome_outlined,
       );
     }
-    final width = MediaQuery.sizeOf(context).width;
-    final columns = width >= 1000 ? 5 : (width >= 640 ? 4 : 3);
+    // 装饰网格是「纯展示」网格，比内容网格多铺一列更紧凑：
+    // 统一体系的 gridColumns + 1，并 clamp 到 [3, 6] 避免极端宽度下碎成一条。
+    final r = Responsive.of(context);
+    final columns = (r.gridColumns + 1).clamp(3, 6);
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
@@ -712,8 +716,8 @@ class _BadgeGrid extends StatelessWidget {
         icon: Icons.military_tech_outlined,
       );
     }
-    final width = MediaQuery.sizeOf(context).width;
-    final columns = width >= 1000 ? 4 : (width >= 640 ? 3 : 2);
+    // 徽章墙与内容网格同档：直接用统一体系的列数（compact 2 → xlarge 6）。
+    final columns = Responsive.of(context).gridColumns;
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),

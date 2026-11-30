@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_scope.dart';
 import '../local/local_mode.dart';
 import '../models.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -111,8 +112,8 @@ class _SpeakingScreenState extends State<SpeakingScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final width = MediaQuery.sizeOf(context).width;
-    final pad = width >= 900 ? 34.0 : 18.0;
+    // 页面边距改由统一自适应体系给出，不再用 `width >= 900 ? 34 : 18` 的魔法数字。
+    final pad = Responsive.of(context).pagePadding;
     final count = asInt(_stats['count']);
     final avg = asInt(_stats['avgScore']);
     final best = asInt(_stats['bestScore']);
@@ -123,6 +124,7 @@ class _SpeakingScreenState extends State<SpeakingScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
+          tooltip: '返回',
           onPressed: () => Navigator.of(context).pop(),
           icon: const Icon(Icons.arrow_back_rounded, color: AppColors.ink),
         ),

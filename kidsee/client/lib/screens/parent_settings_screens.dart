@@ -10,6 +10,7 @@ import '../errors.dart';
 import '../local/local_app.dart';
 import '../local/local_mode.dart';
 import '../models.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -209,12 +210,12 @@ class _ParentPlanScreenState extends State<ParentPlanScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final width = MediaQuery.sizeOf(context).width;
+    final r = Responsive.of(context);
     final content = ListView(
       padding: EdgeInsets.fromLTRB(
-        widget.embedded ? (width >= 1060 ? 32 : 18) : 18,
+        widget.embedded ? r.pagePadding : 18,
         widget.embedded ? 24 : 12,
-        widget.embedded ? (width >= 1060 ? 32 : 18) : 18,
+        widget.embedded ? r.pagePadding : 18,
         36,
       ),
       children: [
@@ -223,6 +224,7 @@ class _ParentPlanScreenState extends State<ParentPlanScreen> {
           children: [
             if (!widget.embedded) ...[
               IconButton(
+                tooltip: '返回',
                 onPressed: () => Navigator.of(context).pop(),
                 icon: const Icon(Icons.arrow_back_rounded),
               ),
@@ -288,7 +290,7 @@ class _ParentPlanScreenState extends State<ParentPlanScreen> {
                     child: Text(
                       '这个级别还没有已上架内容。生成计划时会从其他级别借用相近内容；建议先在内容库补充本级别资源。',
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: const Color(0xFF9A5B12),
+                        color: AppColors.inkGoldDeep,
                       ),
                     ),
                   ),
@@ -361,8 +363,8 @@ class _ParentPlanScreenState extends State<ParentPlanScreen> {
           ),
           const SizedBox(height: 14),
           SoftCard(
-            color: const Color(0xFFF2F7EA),
-            border: Border.all(color: const Color(0xFFCFE0C3)),
+            color: AppColors.mintSurface,
+            border: Border.all(color: AppColors.mintBorder),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1824,7 +1826,7 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final state = AppScope.of(context);
-    final width = MediaQuery.sizeOf(context).width;
+    final r = Responsive.of(context);
     final child = _child;
     final quota = _quota;
 
@@ -2788,8 +2790,8 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
     // 单机版：存储与部署讲的是服务端 OSS，本地没有这一层，整块移除。
 
     _aboutCard = SoftCard(
-      color: const Color(0xFFF2F7EA),
-      border: Border.all(color: const Color(0xFFCFE0C3)),
+      color: AppColors.mintSurface,
+      border: Border.all(color: AppColors.mintBorder),
       child: Row(
         children: [
           const Icon(Icons.eco_rounded, color: AppColors.forest, size: 26),
@@ -2813,9 +2815,9 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
 
     final content = ListView(
       padding: EdgeInsets.fromLTRB(
-        widget.embedded ? (width >= 1060 ? 32 : 18) : 18,
+        widget.embedded ? r.pagePadding : 18,
         widget.embedded ? 24 : 12,
-        widget.embedded ? (width >= 1060 ? 32 : 18) : 18,
+        widget.embedded ? r.pagePadding : 18,
         36,
       ),
       children: [
@@ -2824,6 +2826,7 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
           children: [
             if (!widget.embedded) ...[
               IconButton(
+                tooltip: '返回',
                 onPressed: () => Navigator.of(context).pop(),
                 icon: const Icon(Icons.arrow_back_rounded),
               ),
@@ -2874,7 +2877,7 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
           // 两栏本来就不需要等高：Row 的 crossAxisAlignment.start
           // 已经能让左栏按自身内容高度靠上对齐。去掉 IntrinsicHeight 既修好了
           // 点击，也省掉一次额外布局。
-          if (width >= 1000)
+          if (r.useTwoPane)
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -2884,7 +2887,7 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
                   onSelect: (index) => setState(() => _group = index),
                 ),
                 const SizedBox(width: 16),
-                Expanded(child: _groupBody(width, child, quota)),
+                Expanded(child: _groupBody(r.width, child, quota)),
               ],
             )
           else ...[
@@ -2895,7 +2898,7 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
               horizontal: true,
             ),
             const SizedBox(height: 14),
-            _groupBody(width, child, quota),
+            _groupBody(r.width, child, quota),
           ],
         ],
       ],
@@ -2975,7 +2978,7 @@ class _SettingsGroupNav extends StatelessWidget {
       child: SoftCard(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
         child: Column(
-          // 必须是 min：默认的 max 会向父级要「尽量高」，在宽屏（>=1000）
+          // 必须是 min：默认的 max 会向父级要「尽量高」，在宽屏（useTwoPane）
           // 贴着其他栏放时，每个导航项会被拉高、InkWell 命中区跟着变宽高，
           // 相邻项重叠后点击就落到错误的项上（或直接落空）。
           mainAxisSize: MainAxisSize.min,
@@ -3248,6 +3251,7 @@ class _ChildProfileEditorScreenState extends State<ChildProfileEditorScreen> {
                       Row(
                         children: [
                           IconButton(
+                            tooltip: '关闭',
                             onPressed: () => Navigator.pop(context),
                             icon: const Icon(Icons.close_rounded),
                           ),
@@ -3295,27 +3299,38 @@ class _ChildProfileEditorScreenState extends State<ChildProfileEditorScreen> {
                         runSpacing: 7,
                         children: [
                           for (final avatar in _avatarChoices)
-                            GestureDetector(
+                            // 头像是一个 emoji，读屏会念出符号本名（如
+                            // “西瓜”），所以统一念「头像 N，已选中」。
+                            Semantics(
+                              container: true,
+                              button: true,
+                              selected: _avatar == avatar,
+                              label:
+                                  '头像 ${_avatarChoices.indexOf(avatar) + 1}',
                               onTap: () => setState(() => _avatar = avatar),
-                              child: Container(
-                                width: 44,
-                                height: 44,
-                                decoration: BoxDecoration(
-                                  color: _avatar == avatar
-                                      ? AppColors.selectedTint
-                                      : AppColors.cream,
-                                  borderRadius: BorderRadius.circular(13),
-                                  border: Border.all(
+                              excludeSemantics: true,
+                              child: GestureDetector(
+                                onTap: () => setState(() => _avatar = avatar),
+                                child: Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: BoxDecoration(
                                     color: _avatar == avatar
-                                        ? AppColors.moss
-                                        : AppColors.line,
-                                    width: _avatar == avatar ? 2 : 1,
+                                        ? AppColors.selectedTint
+                                        : AppColors.cream,
+                                    borderRadius: BorderRadius.circular(13),
+                                    border: Border.all(
+                                      color: _avatar == avatar
+                                          ? AppColors.moss
+                                          : AppColors.line,
+                                      width: _avatar == avatar ? 2 : 1,
+                                    ),
                                   ),
-                                ),
-                                child: Center(
-                                  child: Text(
-                                    avatar,
-                                    style: const TextStyle(fontSize: 22),
+                                  child: Center(
+                                    child: Text(
+                                      avatar,
+                                      style: const TextStyle(fontSize: 22),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -3330,28 +3345,39 @@ class _ChildProfileEditorScreenState extends State<ChildProfileEditorScreen> {
                         runSpacing: 9,
                         children: [
                           for (final color in _colorChoices)
-                            GestureDetector(
+                            // 纯色圆点无法用颜色名称描述（违反 WCAG 1.4.1 不得
+                            // 仅靠颜色传达信息），所以按序号编号朗读。
+                            Semantics(
+                              container: true,
+                              button: true,
+                              selected: _color == color,
+                              label:
+                                  '主题色 ${_colorChoices.indexOf(color) + 1}',
                               onTap: () => setState(() => _color = color),
-                              child: Container(
-                                width: 36,
-                                height: 36,
-                                decoration: BoxDecoration(
-                                  color: colorFromHex(color),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: _color == color
-                                        ? AppColors.ink
-                                        : Colors.transparent,
-                                    width: 2.5,
+                              excludeSemantics: true,
+                              child: GestureDetector(
+                                onTap: () => setState(() => _color = color),
+                                child: Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    color: colorFromHex(color),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: _color == color
+                                          ? AppColors.ink
+                                          : Colors.transparent,
+                                      width: 2.5,
+                                    ),
                                   ),
+                                  child: _color == color
+                                      ? const Icon(
+                                          Icons.check_rounded,
+                                          color: Colors.white,
+                                          size: 19,
+                                        )
+                                      : null,
                                 ),
-                                child: _color == color
-                                    ? const Icon(
-                                        Icons.check_rounded,
-                                        color: Colors.white,
-                                        size: 19,
-                                      )
-                                    : null,
                               ),
                             ),
                         ],

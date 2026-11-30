@@ -96,8 +96,8 @@ class _GachaRevealDialogState extends State<GachaRevealDialog>
 
   /// 稀有度对应的主色。
   Color get _auraColor => switch (widget.result.decoration.rarity) {
-        'epic' => const Color(0xFFFFB300),
-        'rare' => const Color(0xFF7C6BD6),
+        'epic' => AppColors.rarityGold,
+        'rare' => AppColors.rarityPurple,
         _ => const Color(0xFFFFD966),
       };
 
@@ -281,8 +281,8 @@ class _ShakingEgg extends StatelessWidget {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  const Color(0xFFFFE3A3),
-                  Color.lerp(const Color(0xFFFFC85C), color, 0.4)!,
+                  AppColors.celebrateSoft,
+                  Color.lerp(AppColors.celebrateStrong, color, 0.4)!,
                 ],
               ),
               borderRadius: BorderRadius.circular(55),

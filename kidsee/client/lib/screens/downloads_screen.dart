@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../downloads.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -54,8 +55,8 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final width = MediaQuery.sizeOf(context).width;
-    final pad = width >= 760 ? 26.0 : 14.0;
+    // 原为 `width >= 760 ? 26 : 14`，改由统一自适应体系给出，避免 760 这个孤立阈值。
+    final pad = Responsive.of(context).pagePadding;
 
     return Scaffold(
       backgroundColor: AppColors.cream,
@@ -63,6 +64,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
+          tooltip: '返回',
           onPressed: () => Navigator.of(context).pop(),
           icon: const Icon(Icons.arrow_back_rounded, color: AppColors.ink),
         ),

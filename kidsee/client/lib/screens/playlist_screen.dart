@@ -4,6 +4,7 @@ import '../errors.dart';
 import '../local/local_app.dart';
 import '../models.dart';
 import '../parent_gate.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'player_screen.dart';
@@ -108,7 +109,8 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final width = MediaQuery.sizeOf(context).width;
+    // 原为 `width >= 760 ? 26 : 12` 的左右边距，改由统一自适应体系给出。
+    final pad = Responsive.of(context).pagePadding;
     final summary = _summary;
     return Scaffold(
       body: PageFrame(
@@ -118,12 +120,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
             color: AppColors.moss,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(
-                width >= 760 ? 26 : 12,
-                10,
-                width >= 760 ? 26 : 12,
-                30,
-              ),
+              padding: EdgeInsets.fromLTRB(pad, 10, pad, 30),
               children: [
                 Row(
                   children: [

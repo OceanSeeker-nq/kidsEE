@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../local/local_mode.dart';
 import '../models.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -62,8 +63,8 @@ class _FamilyHomeScreenState extends State<FamilyHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final width = MediaQuery.sizeOf(context).width;
-    final pad = width >= 980 ? 32.0 : 18.0;
+    final r = Responsive.of(context);
+    final pad = r.pagePadding;
     final d = _data;
 
     if (_loading) {
@@ -144,7 +145,7 @@ class _FamilyHomeScreenState extends State<FamilyHomeScreen> {
                   value: '${d?['childCount'] ?? 0}',
                   label: '孩子档案',
                   icon: Icons.child_care_rounded,
-                  color: const Color(0xFFB7791F),
+                  color: AppColors.chartVideo,
                 ),
               ],
             ),
@@ -348,7 +349,7 @@ class _ChildOverviewCard extends StatelessWidget {
                 const SizedBox(width: 4),
                 Text('树 ${child['treeLevel'] ?? 0} 级', style: theme.textTheme.labelSmall),
                 const SizedBox(width: 14),
-                Icon(Icons.savings_rounded, size: 15, color: const Color(0xFFB7791F)),
+                Icon(Icons.savings_rounded, size: 15, color: AppColors.chartVideo),
                 const SizedBox(width: 4),
                 Text('${child['coins'] ?? 0} 币', style: theme.textTheme.labelSmall),
                 if (asInt(child['speakingAvg']) > 0) ...[

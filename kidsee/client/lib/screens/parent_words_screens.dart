@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_scope.dart';
 import '../local/local_mode.dart';
 import '../models.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -119,10 +120,10 @@ class _ParentWordsScreenState extends State<ParentWordsScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final width = MediaQuery.sizeOf(context).width;
+    final r = Responsive.of(context);
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(width >= 1060 ? 32 : 18, 20, width >= 1060 ? 32 : 18, 36),
+      padding: EdgeInsets.fromLTRB(r.pagePadding, 20, r.pagePadding, 36),
       children: [
         Row(
           children: [

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_scope.dart';
 import '../models.dart';
 import '../parent_gate.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'parent_screens.dart';
@@ -58,8 +59,13 @@ class _ProfilePickerScreenState extends State<ProfilePickerScreen> {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
-    final width = MediaQuery.sizeOf(context).width;
-    final columns = width >= 1180 ? 3 : width >= 720 ? 2 : 1;
+    final r = Responsive.of(context);
+    // 原来的断点 1180 / 720 是「3 列 / 2 列 / 1 列」。
+    // 这里的卡片是「头像 + 名字 + 两个 Pill + 底部动作行」的高卡片，
+    // 不像内容封面那类矮卡片可以铺到 5–6 列，所以在 gridColumns 的
+    // 基础上压掉两档：compact 2→1（保证不溢出），medium 3→2，
+    // expanded 及以上封顶 3 列。
+    final columns = (r.gridColumns - 2).clamp(1, 3);
     return Scaffold(
       body: PageFrame(
         child: SingleChildScrollView(
@@ -226,7 +232,7 @@ class _ProfileCard extends StatelessWidget {
                       ),
                       Pill(
                         label: '⭐ ${profile.stars}',
-                        color: const Color(0xFF9A6A12),
+                        color: AppColors.inkGold,
                         background: Colors.white.withValues(alpha: 0.85),
                         compact: true,
                       ),

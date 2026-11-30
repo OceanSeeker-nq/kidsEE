@@ -12,6 +12,7 @@ import 'package:video_player/video_player.dart';
 import '../app_scope.dart';
 import '../local/local_mode.dart';
 import '../models.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -236,8 +237,8 @@ class _DubbingScreenState extends State<DubbingScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final width = MediaQuery.sizeOf(context).width;
-    final pad = width >= 900 ? 30.0 : 16.0;
+    // 原为 `width >= 900 ? 30 : 16`，改由统一自适应体系给出（compact 16 / 平板起 24+）。
+    final pad = Responsive.of(context).pagePadding;
     final clipLen = (_end - _start).clamp(0, 999);
 
     return Scaffold(
@@ -246,6 +247,7 @@ class _DubbingScreenState extends State<DubbingScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
+          tooltip: '返回',
           onPressed: () => Navigator.of(context).pop(),
           icon: const Icon(Icons.arrow_back_rounded, color: AppColors.ink),
         ),

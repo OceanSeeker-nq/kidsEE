@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../app_scope.dart';
 import '../local/local_app.dart';
 import '../models.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'parent_course_screens.dart';
@@ -103,7 +104,7 @@ class _ParentContentScreenState extends State<ParentContentScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final width = MediaQuery.sizeOf(context).width;
+    final r = Responsive.of(context);
     final stats = _overview?['stats'] is Map
         ? Map<String, dynamic>.from(_overview!['stats'] as Map)
         : <String, dynamic>{};
@@ -117,9 +118,9 @@ class _ParentContentScreenState extends State<ParentContentScreen> {
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(
-          widget.embedded ? (width >= 1060 ? 32 : 18) : 18,
+          widget.embedded ? r.pagePadding : 18,
           widget.embedded ? 24 : 12,
-          widget.embedded ? (width >= 1060 ? 32 : 18) : 18,
+          widget.embedded ? r.pagePadding : 18,
           36,
         ),
         children: [
@@ -128,6 +129,7 @@ class _ParentContentScreenState extends State<ParentContentScreen> {
             children: [
               if (!widget.embedded) ...[
                 IconButton(
+                  tooltip: '返回',
                   onPressed: () => Navigator.of(context).pop(),
                   icon: const Icon(Icons.arrow_back_rounded),
                 ),
@@ -189,7 +191,7 @@ class _ParentContentScreenState extends State<ParentContentScreen> {
                 compact: true,
                 color: asBool(storage['configured'])
                     ? AppColors.forest
-                    : const Color(0xFFB7791F),
+                    : AppColors.chartVideo,
               ),
             ],
           ),
@@ -318,7 +320,7 @@ class _AdminContentRow extends StatelessWidget {
     final statusColor = status == 'active'
         ? AppColors.moss
         : status == 'draft'
-        ? const Color(0xFFB7791F)
+        ? AppColors.chartVideo
         : AppColors.inkSoft;
     return SoftCard(
       padding: const EdgeInsets.all(12),
@@ -362,7 +364,7 @@ class _AdminContentRow extends StatelessWidget {
                       const Pill(
                         label: '推荐',
                         compact: true,
-                        color: Color(0xFFB7791F),
+                        color: AppColors.chartVideo,
                         icon: Icons.star_rounded,
                       ),
                     ],
@@ -755,7 +757,7 @@ class _ContentEditScreenState extends State<ContentEditScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final width = MediaQuery.sizeOf(context).width;
+    final r = Responsive.of(context);
     final hasEpisodes = _episodes.isNotEmpty;
 
     final form = SoftCard(
@@ -1188,9 +1190,9 @@ class _ContentEditScreenState extends State<ContentEditScreen> {
         child: SafeArea(
           child: ListView(
             padding: EdgeInsets.fromLTRB(
-              width >= 760 ? 26 : 12,
+              r.pagePadding,
               10,
-              width >= 760 ? 26 : 12,
+              r.pagePadding,
               30,
             ),
             children: [
@@ -1256,7 +1258,7 @@ class _ContentEditScreenState extends State<ContentEditScreen> {
                     child: LoadingView(message: '正在读取内容…'),
                   ),
                 )
-              else if (width >= 1040)
+              else if (r.useTwoPane)
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1424,6 +1426,7 @@ class _EpisodeUploadSheetState extends State<_EpisodeUploadSheet> {
                     child: Text('上传节目', style: theme.textTheme.headlineSmall),
                   ),
                   IconButton(
+                    tooltip: '关闭',
                     onPressed: _busy ? null : () => Navigator.pop(context),
                     icon: const Icon(Icons.close_rounded),
                   ),
@@ -1669,6 +1672,7 @@ class _ExternalEpisodeSheetState extends State<_ExternalEpisodeSheet> {
                     child: Text('添加外链节目', style: theme.textTheme.headlineSmall),
                   ),
                   IconButton(
+                    tooltip: '关闭',
                     onPressed: _busy ? null : () => Navigator.pop(context),
                     icon: const Icon(Icons.close_rounded),
                   ),

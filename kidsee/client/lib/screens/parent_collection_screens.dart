@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_scope.dart';
 import '../local/local_mode.dart';
 import '../models.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -106,10 +107,10 @@ class _ParentCollectionsScreenState extends State<ParentCollectionsScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final width = MediaQuery.sizeOf(context).width;
+    final r = Responsive.of(context);
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(width >= 1060 ? 32 : 18, 20, width >= 1060 ? 32 : 18, 36),
+      padding: EdgeInsets.fromLTRB(r.pagePadding, 20, r.pagePadding, 36),
       children: [
         Row(
           children: [
@@ -375,6 +376,7 @@ class _CollectionItemsScreenState extends State<_CollectionItemsScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
+          tooltip: '返回',
           onPressed: () => Navigator.of(context).pop(),
           icon: const Icon(Icons.arrow_back_rounded, color: AppColors.ink),
         ),

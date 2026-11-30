@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../app_scope.dart';
 import '../local/local_mode.dart';
 import '../models_growth.dart';
+import '../responsive.dart';
 import '../share_image.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -139,8 +140,8 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final width = MediaQuery.sizeOf(context).width;
-    final pad = width >= 900 ? 34.0 : 18.0;
+    // 页面边距改由统一自适应体系给出，不再用 `width >= 900 ? 34 : 18` 的魔法数字。
+    final pad = Responsive.of(context).pagePadding;
     final s = _summary;
 
     return Scaffold(
@@ -149,6 +150,7 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
+          tooltip: '返回',
           onPressed: () => Navigator.of(context).pop(),
           icon: const Icon(Icons.arrow_back_rounded, color: AppColors.ink),
         ),
@@ -248,7 +250,7 @@ class _WeekTotals extends StatelessWidget {
           value: '${totals.avgScore}',
           label: '跟读均分',
           icon: Icons.grade_rounded,
-          color: const Color(0xFFB7791F),
+          color: AppColors.chartVideo,
         ),
       ],
     );

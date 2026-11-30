@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../local/local_mode.dart';
 import '../models.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -99,12 +100,12 @@ class _ParentPlaylistScreenState extends State<ParentPlaylistScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final width = MediaQuery.sizeOf(context).width;
+    final r = Responsive.of(context);
     final content = ListView(
       padding: EdgeInsets.fromLTRB(
-        widget.embedded ? (width >= 1060 ? 32 : 18) : 18,
+        widget.embedded ? r.pagePadding : 18,
         widget.embedded ? 24 : 12,
-        widget.embedded ? (width >= 1060 ? 32 : 18) : 18,
+        widget.embedded ? r.pagePadding : 18,
         36,
       ),
       children: [
@@ -113,6 +114,7 @@ class _ParentPlaylistScreenState extends State<ParentPlaylistScreen> {
           children: [
             if (!widget.embedded) ...[
               IconButton(
+                tooltip: '返回',
                 onPressed: () => Navigator.of(context).pop(),
                 icon: const Icon(Icons.arrow_back_rounded),
               ),
@@ -171,14 +173,14 @@ class _ParentPlaylistScreenState extends State<ParentPlaylistScreen> {
             ),
           )
         else ...[
-          if (width >= 1000)
+          if (r.useTwoPane)
             Wrap(
               spacing: 14,
               runSpacing: 14,
               children: [
                 for (final playlist in _playlists)
                   SizedBox(
-                    width: (width - 100) / 2,
+                    width: (r.width - 100) / 2,
                     child: _playlistCard(playlist),
                   ),
               ],
@@ -190,8 +192,8 @@ class _ParentPlaylistScreenState extends State<ParentPlaylistScreen> {
             ],
           const SizedBox(height: 4),
           SoftCard(
-            color: const Color(0xFFF2F7EA),
-            border: Border.all(color: const Color(0xFFCFE0C3)),
+            color: AppColors.mintSurface,
+            border: Border.all(color: AppColors.mintBorder),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -564,8 +566,11 @@ class _PlaylistEditScreenState extends State<PlaylistEditScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final width = MediaQuery.sizeOf(context).width;
-    final wide = width >= 1000;
+    final r = Responsive.of(context);
+    // 播单详情页右栏是逐集列表（每行带封面缩略图），左栏是封面 + 元信息卡。
+    // 840–1199 时两栏各分到 ~400dp，缩略图 + 标题 + 两个排序按钮会挤，
+    // 所以这个页面比别的要求更宽：到 large（1200dp）才开双栏。
+    final wide = r.atLeast(WindowSize.large);
 
     final headerCard = SoftCard(
       child: Column(
@@ -772,9 +777,9 @@ class _PlaylistEditScreenState extends State<PlaylistEditScreen> {
 
     final body = ListView(
       padding: EdgeInsets.fromLTRB(
-        width >= 760 ? 26 : 12,
+        r.pagePadding,
         10,
-        width >= 760 ? 26 : 12,
+        r.pagePadding,
         30,
       ),
       children: [

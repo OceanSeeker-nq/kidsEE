@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_scope.dart';
 import '../local/local_app.dart';
 import '../models.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'content_detail_screen.dart';
@@ -97,8 +98,8 @@ class _FilmZoneScreenState extends State<FilmZoneScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final width = MediaQuery.sizeOf(context).width;
-    final pad = width >= 900 ? 34.0 : 18.0;
+    // 页面边距改由统一自适应体系给出，不再用 `width >= 900 ? 34 : 18` 的魔法数字。
+    final pad = Responsive.of(context).pagePadding;
     final state = AppScope.of(context);
 
     if (_loading) {
@@ -239,8 +240,15 @@ class _FeaturedRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final heroHeight = width >= 1100 ? 320.0 : (width >= 700 ? 260.0 : 200.0);
+    // 原来按 `1100 / 700` 两个孤立阈值分三档，现改为按统一档位取值：
+    // compact / medium → 200，expanded → 260，large 及以上 → 320。
+    // 注意 medium(600–839) 也取 200，与原实现（< 700 取 200）基本一致。
+    final r = Responsive.of(context);
+    final heroHeight = r.atLeast(WindowSize.large)
+        ? 320.0
+        : r.atLeast(WindowSize.expanded)
+            ? 260.0
+            : 200.0;
     return SizedBox(
       height: heroHeight,
       child: ListView.separated(
@@ -354,6 +362,8 @@ class _FilmShelf extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // 按屏幕高度分档的硬编码卡片高度：这里保留原行为不改（规则 D）。
+    // 原因：它由纵向空间决定，与宽度档位无关，改成 gap 推导反而会引入新的断点。
     final height = MediaQuery.sizeOf(context).height;
     final cardHeight = height >= 800 ? 280.0 : 250.0;
     return Padding(
@@ -400,8 +410,9 @@ class _FilmGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final columns = width >= 1500 ? 6 : width >= 1220 ? 5 : width >= 940 ? 4 : width >= 680 ? 3 : 2;
+    // 列数不再自己写一套 `1500/1220/940/680` 阈值，直接用统一体系的档位列数。
+    final r = Responsive.of(context);
+    final columns = r.gridColumns;
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
@@ -409,7 +420,8 @@ class _FilmGrid extends StatelessWidget {
         crossAxisCount: columns,
         mainAxisSpacing: 14,
         crossAxisSpacing: 14,
-        childAspectRatio: 0.74,
+        // 卡片宽高比随档位微调（细节见 Responsive.gridCardAspect），不再定死 0.74。
+        childAspectRatio: r.gridCardAspect,
       ),
       itemCount: items.length,
       itemBuilder: (context, index) =>

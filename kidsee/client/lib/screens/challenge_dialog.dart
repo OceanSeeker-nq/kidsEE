@@ -36,7 +36,7 @@ class AlertDialogQ extends StatelessWidget {
                     ),
                     child: const Icon(
                       Icons.emoji_events_rounded,
-                      color: Color(0xFF8A5410),
+                      color: AppColors.inkGoldDeep,
                       size: 28,
                     ),
                   ),

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../app_scope.dart';
 import '../local/local_mode.dart';
 import '../models.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'parent_collection_screens.dart';
@@ -37,7 +38,7 @@ class _ParentGrowScreenState extends State<ParentGrowScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= 980;
+    final wide = Responsive.of(context).useSideNav;
     return Column(
       children: [
         Padding(
@@ -147,7 +148,7 @@ class ParentGuideScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final wide = MediaQuery.sizeOf(context).width >= 980;
+    final wide = Responsive.of(context).useSideNav;
     return PageFrame(
       child: ListView(
         padding: EdgeInsets.fromLTRB(wide ? 32 : 18, wide ? 24 : 16, wide ? 32 : 18, 36),
@@ -281,7 +282,7 @@ class ParentMineScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
-    final wide = MediaQuery.sizeOf(context).width >= 980;
+    final wide = Responsive.of(context).useSideNav;
     final profiles = state.profiles;
 
     return PageFrame(
@@ -520,7 +521,7 @@ class _ChildRow extends StatelessWidget {
           Pill(
             label: '${profile.stars} 星',
             icon: Icons.star_rounded,
-            color: const Color(0xFFB7791F),
+            color: AppColors.chartVideo,
             compact: true,
           ),
         ],

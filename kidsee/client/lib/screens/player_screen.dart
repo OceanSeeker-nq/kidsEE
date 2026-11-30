@@ -1733,17 +1733,29 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 // 手势层：单击显隐控制条；双击左半屏快退 / 右半屏快进 10s。
                 // 音频只保留单击显隐，不接双击 seek。
                 Positioned.fill(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.translucent,
+                  // 这层是整个播放器的手势底座（单击显隐控制条、双击快进快退）。
+                  // 它本身不应该是一个读屏焦点——控制条上的按钮才是——但需要
+                  // 把「点空白处可以显隐控制条」这个提示挂上去，否则盲用户永远
+                  // 不知道控制条为什么突然消失了。
+                  child: Semantics(
+                    container: true,
+                    label: '视频画面',
+                    hint: _audioOnly
+                        ? '轻点显示或隐藏控制条'
+                        : '轻点显示控制条，双击左侧快退，双击右侧快进',
                     onTap: _toggleControls,
-                    onDoubleTapDown: _audioOnly
-                        ? null
-                        : (details) {
-                            final w = MediaQuery.sizeOf(context).width;
-                            _doubleTapSeek(forward: details.localPosition.dx >= w / 2);
-                          },
-                    onDoubleTap: _audioOnly ? null : () {},
-                    child: _buildStage(),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onTap: _toggleControls,
+                      onDoubleTapDown: _audioOnly
+                          ? null
+                          : (details) {
+                              final w = MediaQuery.sizeOf(context).width;
+                              _doubleTapSeek(forward: details.localPosition.dx >= w / 2);
+                            },
+                      onDoubleTap: _audioOnly ? null : () {},
+                      child: _buildStage(),
+                    ),
                   ),
                 ),
                 // 控制条淡入淡出（“更多”弹层/下拉菜单自己会置顶，不受影响）
@@ -2749,13 +2761,13 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 width: 80,
                 height: 80,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [Color(0xFFFFE3A3), AppColors.sun]),
+                  gradient: const LinearGradient(colors: [AppColors.celebrateSoft, AppColors.sun]),
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(color: AppColors.sun.withValues(alpha: 0.4), blurRadius: 26),
                   ],
                 ),
-                child: const Icon(Icons.auto_awesome_rounded, size: 40, color: Color(0xFF6A4B13)),
+                child: const Icon(Icons.auto_awesome_rounded, size: 40, color: AppColors.inkGoldDeep),
               ),
               const SizedBox(height: 16),
               Text('这一集完成啦', style: Theme.of(context).textTheme.headlineSmall, textAlign: TextAlign.center),
@@ -2789,7 +2801,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                     if (!_quota!.unlimited)
                       Pill(
                         label: '剩余 ${quotaRemainingLabel(_quota!.remainingSec)}',
-                        color: const Color(0xFF9A6A12),
+                        color: AppColors.inkGold,
                         compact: true,
                       ),
                   ],

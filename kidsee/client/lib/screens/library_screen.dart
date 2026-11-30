@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../app_scope.dart';
 import '../local/local_app.dart';
 import '../models.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import '../search_history.dart';
@@ -311,8 +312,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
-    final width = MediaQuery.sizeOf(context).width;
-    final columns = width >= 1500 ? 6 : width >= 1220 ? 5 : width >= 940 ? 4 : width >= 680 ? 3 : 2;
+    final r = Responsive.of(context);
+    final columns = r.gridColumns;
     return PageFrame(
       padded: false,
       child: RefreshIndicator(
@@ -322,7 +323,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(width >= 900 ? 34 : 18, 20, width >= 900 ? 34 : 18, 0),
+              padding: EdgeInsets.fromLTRB(r.pagePadding, 20, r.pagePadding, 0),
               sliver: SliverToBoxAdapter(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -443,26 +444,38 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                         for (final h in _history)
                                           Padding(
                                             padding: const EdgeInsets.only(right: 6),
-                                            child: GestureDetector(
+                                            // 搜索历史标签：读屏只说「搜索 佩奇」，
+                                            // 看不出这是一个可复用的搜索词。
+                                            child: Semantics(
+                                              container: true,
+                                              button: true,
+                                              label: '搜索 $h',
                                               onTap: () {
                                                 _search.text = h;
                                                 _submitSearch(h);
                                               },
-                                              child: Container(
-                                                padding: const EdgeInsets.symmetric(
-                                                  horizontal: 11,
-                                                  vertical: 5,
-                                                ),
-                                                decoration: BoxDecoration(
-                                                  color: AppColors.cream,
-                                                  borderRadius: BorderRadius.circular(99),
-                                                  border: Border.all(color: AppColors.line),
-                                                ),
-                                                child: Text(
-                                                  h,
-                                                  style: const TextStyle(
-                                                    fontSize: 12,
-                                                    color: AppColors.inkSoft,
+                                              excludeSemantics: true,
+                                              child: GestureDetector(
+                                                onTap: () {
+                                                  _search.text = h;
+                                                  _submitSearch(h);
+                                                },
+                                                child: Container(
+                                                  padding: const EdgeInsets.symmetric(
+                                                    horizontal: 11,
+                                                    vertical: 5,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: AppColors.cream,
+                                                    borderRadius: BorderRadius.circular(99),
+                                                    border: Border.all(color: AppColors.line),
+                                                  ),
+                                                  child: Text(
+                                                    h,
+                                                    style: const TextStyle(
+                                                      fontSize: 12,
+                                                      color: AppColors.inkSoft,
+                                                    ),
                                                   ),
                                                 ),
                                               ),
@@ -673,7 +686,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               )
             else
               SliverPadding(
-                padding: EdgeInsets.fromLTRB(width >= 900 ? 34 : 18, 0, width >= 900 ? 34 : 18, 12),
+                padding: EdgeInsets.fromLTRB(r.pagePadding, 0, r.pagePadding, 12),
                 sliver: SliverGrid(
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: columns,

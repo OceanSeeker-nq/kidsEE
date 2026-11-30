@@ -5,6 +5,7 @@ import '../local/local_app.dart';
 import '../local/local_mode.dart';
 import '../local/local_time.dart';
 import '../models.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'content_detail_screen.dart';
@@ -307,7 +308,11 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       );
     }
-    final wide = MediaQuery.sizeOf(context).width >= 1120;
+    final r = Responsive.of(context);
+    // 宽屏两栏（左今日计划 / 右播单与提醒）。阈值用 useTwoPane（840dp）
+    // 而不是原来的 1120：平板横竖屏一直等到 1120 才变两栏，
+    // 中间 600–1119 全在堆单列。
+    final wide = r.useTwoPane;
     final pendingTasks = home.plan.tasks.where((task) => !task.done).length;
     final showReminder =
         _reminderDue && !home.plan.completed && pendingTasks > 0;
@@ -320,9 +325,9 @@ class _HomeScreenState extends State<HomeScreen> {
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(
-            wide ? 34 : 18,
+            r.pagePadding,
             wide ? 28 : 18,
-            wide ? 34 : 18,
+            r.pagePadding,
             36,
           ),
           child: Column(
@@ -763,6 +768,9 @@ class _HomeHeader extends StatelessWidget {
     // _HomeHeader 在 Column 里，拿不到有限高度约束，
     // LayoutBuilder 会得到 100000 的高度导致内部 Row 溢出。
     final w = MediaQuery.sizeOf(context).width;
+    // 380 / 300 是极窄场景（手表、分屏一半）的保护阈值，不是布局档位：
+    // 低于它连续天数和日期 Pill 会把标题挤掉，所以按宽度逐个收掉。
+    // 它远低于 compact 的 600dp，因此**刻意不接 Responsive**。
     final showStreak = home.streak > 0 && w >= 380;
     final showDatePill = w >= 300;
 
@@ -832,7 +840,7 @@ class _StreakBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFFFFE3A3), Color(0xFFFFC85C)],
+          colors: [AppColors.celebrateSoft, AppColors.celebrateStrong],
         ),
         borderRadius: BorderRadius.circular(14),
       ),
@@ -841,7 +849,7 @@ class _StreakBadge extends StatelessWidget {
         children: [
           const Icon(
             Icons.local_fire_department_rounded,
-            color: Color(0xFF8A5410),
+            color: AppColors.inkGoldDeep,
             size: 17,
           ),
           const SizedBox(width: 3),
@@ -850,7 +858,7 @@ class _StreakBadge extends StatelessWidget {
             maxLines: 1,
             softWrap: false,
             style: theme.textTheme.labelMedium?.copyWith(
-              color: const Color(0xFF7A4A0E),
+              color: AppColors.inkGoldDeep,
               fontWeight: FontWeight.w900,
             ),
           ),
@@ -983,7 +991,7 @@ class _TodayPlanCard extends StatelessWidget {
                 ),
                 child: const Icon(
                   Icons.wb_sunny_rounded,
-                  color: Color(0xFF6A4B13),
+                  color: AppColors.inkGoldDeep,
                   size: 25,
                 ),
               ),
@@ -1715,7 +1723,7 @@ class _RhythmCard extends StatelessWidget {
                   value: '${level.targetVideoMin}′',
                   label: '每日动画参考',
                   icon: Icons.ondemand_video_rounded,
-                  color: const Color(0xFFB47B22),
+                  color: AppColors.dataGold,
                   compact: true,
                 ),
               ),
@@ -1749,7 +1757,7 @@ class _RhythmCard extends StatelessWidget {
                   value: '${level.hoursTarget}h',
                   label: '累计输入',
                   icon: Icons.schedule_rounded,
-                  color: const Color(0xFF4E7C6B),
+                  color: AppColors.inkMoss,
                   compact: true,
                 ),
               ),
@@ -1947,7 +1955,7 @@ class _MiniContentCard extends StatelessWidget {
                   child: Pill(
                     label: item.levelCode,
                     color: item.isVideo
-                        ? const Color(0xFF6B4A10)
+                        ? AppColors.inkGoldDeep
                         : AppColors.lilac,
                     background: Colors.white.withValues(alpha: 0.9),
                     compact: true,

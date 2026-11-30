@@ -4,6 +4,7 @@ import '../app_scope.dart';
 import '../local/local_app.dart';
 import '../local/local_time.dart';
 import '../models.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'content_detail_screen.dart';
@@ -254,8 +255,11 @@ class _GrowthScreenState extends State<GrowthScreen> {
     final totals = Map<String, dynamic>.from(stats['totals'] as Map? ?? {});
     final badges = (stats['badges'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
     final weekly = stats['weekly'] is Map ? WeeklyReport.fromJson(Map<String, dynamic>.from(stats['weekly'] as Map)) : null;
-    final width = MediaQuery.sizeOf(context).width;
-    final wide = width >= 1020;
+    final r = Responsive.of(context);
+    // 左栏是级别旅程列表（逐级展开、行高较大），右栏叠了 5 张统计卡。
+    // 840–1199 时两栏各分到 ~400dp，旅程列表里的级别名会被压得折行，
+    // 所以这个页面比别的要求更宽：到 large（1200dp）才开双栏。
+    final wide = r.atLeast(WindowSize.large);
 
     return PageFrame(
       padded: false,
@@ -727,7 +731,7 @@ class _TotalsCard extends StatelessWidget {
                   value: minutesLabel(asDouble(totals['videoMin'])),
                   label: '动画时间',
                   icon: Icons.ondemand_video_rounded,
-                  color: const Color(0xFFB47B22),
+                  color: AppColors.dataGold,
                   compact: true,
                 ),
               ),
@@ -761,7 +765,7 @@ class _TotalsCard extends StatelessWidget {
                   value: '${asInt(totals['episodesFinished'])}',
                   label: '完成集数',
                   icon: Icons.task_alt_rounded,
-                  color: const Color(0xFF4E7C6B),
+                  color: AppColors.inkMoss,
                   compact: true,
                 ),
               ),
@@ -815,7 +819,7 @@ class _BadgesCard extends StatelessWidget {
                     children: [
                       Icon(
                         isEarned ? Icons.workspace_premium_rounded : Icons.lock_outline_rounded,
-                        color: isEarned ? const Color(0xFF9A6A12) : AppColors.inkSoft.withValues(alpha: 0.4),
+                        color: isEarned ? AppColors.inkGold : AppColors.inkSoft.withValues(alpha: 0.4),
                         size: 25,
                       ),
                       const SizedBox(height: 5),
@@ -1114,10 +1118,10 @@ class _LevelSheetState extends State<_LevelSheet> {
               spacing: 7,
               runSpacing: 7,
               children: [
-                Pill(label: '动画参考 ${widget.level.targetVideoMin} 分钟/天', color: const Color(0xFF9A6A12), compact: true),
+                Pill(label: '动画参考 ${widget.level.targetVideoMin} 分钟/天', color: AppColors.inkGold, compact: true),
                 Pill(label: '音频参考 ${widget.level.targetAudioMin} 分钟/天', color: AppColors.lilac, compact: true),
                 Pill(label: '词量 ${widget.level.wordTarget}', color: AppColors.forest, compact: true),
-                Pill(label: '累计 ${widget.level.hoursTarget} 小时', color: const Color(0xFF4E7C6B), compact: true),
+                Pill(label: '累计 ${widget.level.hoursTarget} 小时', color: AppColors.inkMoss, compact: true),
               ],
             ),
             const SizedBox(height: 16),

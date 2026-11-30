@@ -9,6 +9,7 @@ import '../app_scope.dart';
 import '../local/local_resources.dart';
 import '../local/resource_package.dart';
 import '../local/resource_validate.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -199,7 +200,7 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
                     _auditSection(
                       theme,
                       icon: Icons.info_outline_rounded,
-                      color: const Color(0xFF9A6A12),
+                      color: AppColors.inkGold,
                       title: '缺 ${audit.missingFiles.length} 个文件（不影响导入）',
                       lines: [
                         for (final f in audit.missingFiles.take(8)) f,
@@ -213,7 +214,7 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
                     _auditSection(
                       theme,
                       icon: Icons.warning_amber_rounded,
-                      color: const Color(0xFF9A6A12),
+                      color: AppColors.inkGold,
                       title: '提醒',
                       lines: [
                         ...extract.warnings,
@@ -584,8 +585,8 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final width = MediaQuery.sizeOf(context).width;
-    final pad = width >= 900 ? 34.0 : 18.0;
+    // 页面边距改由统一自适应体系给出，不再用 `width >= 900 ? 34 : 18` 的魔法数字。
+    final pad = Responsive.of(context).pagePadding;
 
     return PageFrame(
       child: RefreshIndicator(
@@ -677,8 +678,8 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
               StatTile(value: '$contents', label: '内容', icon: Icons.video_library_rounded, color: AppColors.forest),
               StatTile(value: '$episodes', label: '剧集', icon: Icons.movie_rounded, color: AppColors.lilac),
               StatTile(value: '$words', label: '词卡', icon: Icons.abc_rounded, color: AppColors.coral),
-              StatTile(value: '$withMedia', label: '有媒体', icon: Icons.play_circle_rounded, color: const Color(0xFFB47B22)),
-              StatTile(value: '$withSub', label: '有字幕', icon: Icons.subtitles_rounded, color: const Color(0xFF4E7C6B)),
+              StatTile(value: '$withMedia', label: '有媒体', icon: Icons.play_circle_rounded, color: AppColors.dataGold),
+              StatTile(value: '$withSub', label: '有字幕', icon: Icons.subtitles_rounded, color: AppColors.inkMoss),
             ],
           ),
           if (empty) ...[
@@ -737,7 +738,7 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
               child: Column(
                 children: [
                   const Icon(Icons.inventory_2_rounded,
-                      color: Color(0xFF9A6A12), size: 26),
+                      color: AppColors.inkGold, size: 26),
                   const SizedBox(height: 6),
                   Text('导入离线资源包',
                       style: theme.textTheme.titleSmall

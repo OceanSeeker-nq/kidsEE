@@ -4,6 +4,7 @@ import '../app_scope.dart';
 import '../local/local_mode.dart';
 import '../local/local_time.dart';
 import '../models.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -131,8 +132,8 @@ class _PlacementScreenState extends State<PlacementScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final width = MediaQuery.sizeOf(context).width;
-    final pad = width >= 760 ? 26.0 : 14.0;
+    // 原为 `width >= 760 ? 26 : 14`，改由统一自适应体系给出，避免 760 这个孤立阈值。
+    final pad = Responsive.of(context).pagePadding;
 
     return Scaffold(
       body: PageFrame(

@@ -4,6 +4,7 @@ import '../app_scope.dart';
 import '../local/local_app.dart';
 import '../models.dart';
 import '../parent_gate.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'house_screen.dart';
@@ -197,8 +198,11 @@ class _MeScreenState extends State<MeScreen> {
     final theme = Theme.of(context);
     final profile = state.activeProfile;
     if (profile == null) return const SizedBox.shrink();
-    final width = MediaQuery.sizeOf(context).width;
-    final wide = width >= 1060;
+    final r = Responsive.of(context);
+    // 宽屏两栏（左档案 / 右设置）。阈值用 useTwoPane（840dp）
+    // 而不是原来的 1060：平板竖屏 840–1059 一直是单列堆叠，
+    // 白白浪费了横向空间。
+    final wide = r.useTwoPane;
     return PageFrame(
       padded: false,
       child: RefreshIndicator(
@@ -310,7 +314,7 @@ class _MeScreenState extends State<MeScreen> {
                   physics: const NeverScrollableScrollPhysics(),
                   itemCount: _favorites.length,
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: width >= 1250 ? 4 : width >= 760 ? 3 : 2,
+                    crossAxisCount: r.gridColumns,
                     mainAxisSpacing: 12,
                     crossAxisSpacing: 12,
                     childAspectRatio: 0.82,
@@ -468,7 +472,7 @@ class _ProfilePanel extends StatelessWidget {
                   ],
                 ),
               ),
-              Pill(label: '⭐ ${profile.stars}', color: const Color(0xFF9A6A12)),
+              Pill(label: '⭐ ${profile.stars}', color: AppColors.inkGold),
             ],
           ),
           const SizedBox(height: 16),

@@ -7,6 +7,7 @@ import '../errors.dart';
 import '../local/local_mode.dart';
 import '../models.dart';
 import '../parent_gate.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'parent_settings_screens.dart';
@@ -112,7 +113,10 @@ class _ParentShellState extends State<ParentShell> {
       );
     }
 
-    final wide = MediaQuery.sizeOf(context).width >= 980;
+    // 侧边栏 + 内容的双栏。阈值用 useSideNav（840dp）而不是原来的 980：
+    // 宽屏时左侧是 _ParentRail，右侧才是页面，两者本来就是同一套
+    // 「横向空间够不够放侧栏」的判断，用同一个语义以保持一致。
+    final wide = Responsive.of(context).useSideNav;
     final tab = state.parentTab.clamp(0, _items.length - 1);
     final rawPages = <Widget>[
       _showReports
@@ -282,6 +286,9 @@ class _ParentRailItem extends StatelessWidget {
     return TvFocus(
       borderRadius: 16,
       onTap: onTap,
+      // 与孩子端导航保持一致：label 说明去哪，selected 说明当前在哪。
+      semanticLabel: label,
+      semanticSelected: selected,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
@@ -291,10 +298,12 @@ class _ParentRailItem extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(
-              selected ? selectedIcon : icon,
-              size: 22,
-              color: selected ? AppColors.forest : AppColors.inkSoft,
+            ExcludeSemantics(
+              child: Icon(
+                selected ? selectedIcon : icon,
+                size: 22,
+                color: selected ? AppColors.forest : AppColors.inkSoft,
+              ),
             ),
             const SizedBox(width: 12),
             Text(
@@ -353,17 +362,21 @@ class _ParentBottomNav extends StatelessWidget {
                   child: TvFocus(
                     borderRadius: 12,
                     onTap: () => onSelect(i),
+                    semanticLabel: _ParentShellState._items[i].$3,
+                    semanticSelected: selected == i,
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(
-                          selected == i
-                              ? _ParentShellState._items[i].$2
-                              : _ParentShellState._items[i].$1,
-                          size: 22,
-                          color: selected == i
-                              ? AppColors.forest
-                              : AppColors.inkSoft,
+                        ExcludeSemantics(
+                          child: Icon(
+                            selected == i
+                                ? _ParentShellState._items[i].$2
+                                : _ParentShellState._items[i].$1,
+                            size: 22,
+                            color: selected == i
+                                ? AppColors.forest
+                                : AppColors.inkSoft,
+                          ),
                         ),
                         const SizedBox(height: 3),
                         Text(
@@ -387,25 +400,28 @@ class _ParentBottomNav extends StatelessWidget {
                 child: TvFocus(
                   borderRadius: 12,
                   onTap: onExit,
+                  semanticLabel: '退出家长中心',
                   child: const Padding(
                     padding: EdgeInsets.symmetric(vertical: 8),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.close_rounded,
-                          size: 21,
-                          color: AppColors.inkSoft,
-                        ),
-                        SizedBox(height: 3),
-                        Text(
-                          '退出',
-                          style: TextStyle(
-                            fontSize: 10.5,
+                    child: ExcludeSemantics(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.close_rounded,
+                            size: 21,
                             color: AppColors.inkSoft,
                           ),
-                        ),
-                      ],
+                          SizedBox(height: 3),
+                          Text(
+                            '退出',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              color: AppColors.inkSoft,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -540,7 +556,7 @@ class _ParentOverviewScreenState extends State<ParentOverviewScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final width = MediaQuery.sizeOf(context).width;
+    final r = Responsive.of(context);
     final items = (_data?['items'] as List? ?? [])
         .map((e) => Map<String, dynamic>.from(e as Map))
         .toList();
@@ -587,9 +603,9 @@ class _ParentOverviewScreenState extends State<ParentOverviewScreen> {
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(
-            width >= 1060 ? 32 : 18,
+            r.pagePadding,
             24,
-            width >= 1060 ? 32 : 18,
+            r.pagePadding,
             36,
           ),
           children: [
@@ -666,7 +682,7 @@ class _ParentOverviewScreenState extends State<ParentOverviewScreen> {
                     value: '$topStreak 天',
                     label: '最长连续完成',
                     icon: Icons.local_fire_department_rounded,
-                    color: const Color(0xFFB7791F),
+                    color: AppColors.chartVideo,
                   ),
                 ],
               ),
@@ -773,7 +789,7 @@ class _ParentOverviewScreenState extends State<ParentOverviewScreen> {
                       ),
                     ),
                   ),
-                  if (width >= 980) ...[
+                  if (r.useTwoPane) ...[
                     const SizedBox(width: 14),
                     Expanded(
                       flex: 2,
@@ -927,14 +943,14 @@ class _AlertCard extends StatelessWidget {
             children: [
               const Icon(
                 Icons.notifications_active_rounded,
-                color: Color(0xFF8A5A12),
+                color: AppColors.inkGoldDeep,
                 size: 21,
               ),
               const SizedBox(width: 8),
               Text(
                 '需要留意',
                 style: theme.textTheme.titleSmall?.copyWith(
-                  color: const Color(0xFF6B4710),
+                  color: AppColors.inkGoldDeep,
                 ),
               ),
             ],
@@ -953,7 +969,7 @@ class _AlertCard extends StatelessWidget {
                       height: 5,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: Color(0xFFB7791F),
+                          color: AppColors.chartVideo,
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -964,7 +980,7 @@ class _AlertCard extends StatelessWidget {
                     child: Text(
                       alert,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: const Color(0xFF6B4710),
+                        color: AppColors.inkGoldDeep,
                       ),
                     ),
                   ),
@@ -1565,9 +1581,9 @@ class _ParentReportsScreenState extends State<ParentReportsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final state = AppScope.of(context);
-    final width = MediaQuery.sizeOf(context).width;
     final profile = state.profiles.where((p) => p.id == _profileId).toList();
     final active = profile.isEmpty ? null : profile.first;
+    final r = Responsive.of(context);
 
     final content = RefreshIndicator(
       onRefresh: _load,
@@ -1575,9 +1591,9 @@ class _ParentReportsScreenState extends State<ParentReportsScreen> {
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(
-          widget.embedded ? (width >= 1060 ? 32 : 18) : 18,
+          widget.embedded ? r.pagePadding : 18,
           widget.embedded ? 24 : 12,
-          widget.embedded ? (width >= 1060 ? 32 : 18) : 18,
+          widget.embedded ? r.pagePadding : 18,
           36,
         ),
         children: [
@@ -1586,6 +1602,7 @@ class _ParentReportsScreenState extends State<ParentReportsScreen> {
             children: [
               if (!widget.embedded) ...[
                 IconButton(
+                  tooltip: '返回',
                   onPressed: () => Navigator.of(context).pop(),
                   icon: const Icon(Icons.arrow_back_rounded),
                 ),
@@ -2053,14 +2070,14 @@ class _WeeklyReportView extends StatelessWidget {
               value: '${report.streak} 天',
               label: '连续完成',
               icon: Icons.local_fire_department_rounded,
-              color: const Color(0xFFB7791F),
+              color: AppColors.chartVideo,
             ),
           ],
         ),
         const SizedBox(height: 14),
         SoftCard(
-          color: const Color(0xFFF2F7EA),
-          border: Border.all(color: const Color(0xFFCFE0C3)),
+          color: AppColors.mintSurface,
+          border: Border.all(color: AppColors.mintBorder),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -2162,8 +2179,8 @@ class _WeeklyReportView extends StatelessWidget {
           ),
         const SizedBox(height: 14),
         SoftCard(
-          color: const Color(0xFFF2F7EA),
-          border: Border.all(color: const Color(0xFFCFE0C3)),
+          color: AppColors.mintSurface,
+          border: Border.all(color: AppColors.mintBorder),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -2570,7 +2587,7 @@ class _MonthlyReportView extends StatelessWidget {
               value: '${report.completedDays} 天',
               label: '完整完成',
               icon: Icons.emoji_events_rounded,
-              color: const Color(0xFFB7791F),
+              color: AppColors.chartVideo,
             ),
           ],
         ),
