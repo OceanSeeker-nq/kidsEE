@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app_scope.dart';
@@ -61,12 +61,12 @@ Future<bool> requestParentPin(
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: AppColors.sun.withValues(alpha: 0.22),
+                    color: context.palette.accent.withValues(alpha: 0.22),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.lock_outline_rounded,
-                    color: AppColors.forest,
+                    color: context.palette.brandPrimary,
                     size: 20,
                   ),
                 ),
@@ -117,20 +117,20 @@ Future<bool> requestParentPin(
                       },
                     ),
                     if (error != null) ...[
-                      const SizedBox(height: 10),
+                      SizedBox(height: 10),
                       Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.error_outline_rounded,
                             size: 17,
-                            color: AppColors.coral,
+                            color: context.palette.error,
                           ),
-                          const SizedBox(width: 6),
+                          SizedBox(width: 6),
                           Expanded(
                             child: Text(
                               error!,
                               style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: AppColors.coral),
+                                  ?.copyWith(color: context.palette.error),
                             ),
                           ),
                         ],
@@ -311,12 +311,12 @@ Future<bool> showResetParentPinDialog(BuildContext context) async {
                         value != pinController.text ? '两次输入的家长密码不一致' : null,
                   ),
                   if (error != null) ...[
-                    const SizedBox(height: 10),
+                    SizedBox(height: 10),
                     Text(
                       error!,
                       style: Theme.of(
                         context,
-                      ).textTheme.bodySmall?.copyWith(color: AppColors.coral),
+                      ).textTheme.bodySmall?.copyWith(color: context.palette.error),
                     ),
                   ],
                 ],

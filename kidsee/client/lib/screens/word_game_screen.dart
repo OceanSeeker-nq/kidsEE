@@ -1,4 +1,4 @@
-import 'dart:math';
+﻿import 'dart:math';
 
 import 'package:flutter/material.dart';
 
@@ -305,6 +305,7 @@ class _WordGameScreenState extends State<WordGameScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final p = context.palette;
     // 页面边距改由统一自适应体系给出，不再用 `width >= 900 ? 34 : 18` 的魔法数字。
     final pad = Responsive.of(context).pagePadding;
 
@@ -326,7 +327,7 @@ class _WordGameScreenState extends State<WordGameScreen> {
                 if (!_finished && _questions.isNotEmpty)
                   Pill(
                     label: '${_index + 1} / ${_questions.length}',
-                    color: AppColors.forest,
+                    color: p.brandPrimary,
                   ),
               ],
             ),
@@ -351,14 +352,14 @@ class _WordGameScreenState extends State<WordGameScreen> {
             else if (_finished)
               Expanded(child: _buildResult(theme))
             else
-              Expanded(child: _buildQuestion(theme)),
+              Expanded(child: _buildQuestion(theme, context)),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildQuestion(ThemeData theme) {
+  Widget _buildQuestion(ThemeData theme, BuildContext context) {
     final q = _current;
     if (q == null) return const SizedBox.shrink();
 
@@ -368,7 +369,7 @@ class _WordGameScreenState extends State<WordGameScreen> {
         AppProgressBar(
           value: (_index + (_answered ? 1 : 0)) / _questions.length,
           height: 8,
-          color: AppColors.forest,
+          color: context.palette.brandPrimary,
         ),
         const SizedBox(height: 18),
         Expanded(
@@ -404,14 +405,18 @@ class _WordGameScreenState extends State<WordGameScreen> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 34, vertical: 20),
             decoration: BoxDecoration(
-              color: AppColors.cream,
+              color: context.palette.surfaceSecondary,
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: AppColors.line),
+              border: Border.all(color: context.palette.borderDefault),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.volume_up_rounded, color: AppColors.forest, size: 34),
+                Icon(
+                  Icons.volume_up_rounded,
+                  color: context.palette.brandPrimary,
+                  size: 34,
+                ),
                 const SizedBox(width: 10),
                 Text('再听一次', style: theme.textTheme.titleSmall),
               ],
@@ -492,12 +497,14 @@ class _WordGameScreenState extends State<WordGameScreen> {
                 height: 52,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: i < built.length
-                      ? (_answered && !_letterWrong ? AppColors.lime : Colors.white)
-                      : Colors.white,
+                  color: i < built.length && _answered && !_letterWrong
+                      ? context.palette.brandSubtle
+                      : context.palette.surfacePrimary,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: _answered && _letterWrong ? AppColors.coral : AppColors.line,
+                    color: _answered && _letterWrong
+                        ? context.palette.error
+                        : context.palette.borderDefault,
                     width: 2,
                   ),
                 ),
@@ -527,9 +534,9 @@ class _WordGameScreenState extends State<WordGameScreen> {
                         height: 52,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: AppColors.cream,
+                          color: context.palette.surfaceSecondary,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.line),
+                          border: Border.all(color: context.palette.borderDefault),
                         ),
                         child: Text(
                           _letters[idx],
@@ -545,7 +552,9 @@ class _WordGameScreenState extends State<WordGameScreen> {
           Text(
             _letterWrong ? '再想想，正确的是 ${q.answer.text}' : '拼对啦！',
             style: theme.textTheme.titleSmall?.copyWith(
-              color: _letterWrong ? AppColors.coral : AppColors.forest,
+              color: _letterWrong
+                  ? context.palette.error
+                  : context.palette.brandPrimary,
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -603,20 +612,26 @@ class _WordGameScreenState extends State<WordGameScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                 decoration: BoxDecoration(
-                  color: AppColors.cream,
+                  color: context.palette.surfaceSecondary,
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: AppColors.sun.withValues(alpha: 0.6)),
+                  border: Border.all(
+                    color: context.palette.accent.withValues(alpha: 0.6),
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.monetization_on_rounded, color: AppColors.sun, size: 26),
+                    Icon(
+                      Icons.monetization_on_rounded,
+                      color: context.palette.accent,
+                      size: 26,
+                    ),
                     const SizedBox(width: 9),
                     Text(
                       '+$coins 成长币',
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w800,
-                        color: AppColors.ink,
+                        color: context.palette.textPrimary,
                       ),
                     ),
                   ],
@@ -651,7 +666,12 @@ class _WordGameScreenState extends State<WordGameScreen> {
             ),
             if (_error != null) ...[
               const SizedBox(height: 14),
-              Text(_error!, style: theme.textTheme.labelSmall?.copyWith(color: AppColors.coral)),
+              Text(
+                _error!,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: context.palette.error,
+                ),
+              ),
             ],
           ],
         ),
@@ -678,16 +698,17 @@ class _OptionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    Color border = AppColors.line;
-    Color bg = Colors.white;
+    final pal = context.palette;
+    Color border = pal.borderDefault;
+    Color bg = pal.surfacePrimary;
     switch (state) {
       case _OptionState.correct:
-        border = AppColors.forest;
-        bg = AppColors.lime.withValues(alpha: 0.4);
+        border = pal.brandPrimary;
+        bg = pal.brandSubtle.withValues(alpha: pal.isDark ? 1 : 0.4);
         break;
       case _OptionState.wrong:
-        border = AppColors.coral;
-        bg = AppColors.coral.withValues(alpha: 0.12);
+        border = pal.error;
+        bg = pal.error.withValues(alpha: 0.12);
         break;
       case _OptionState.dimmed:
         break;

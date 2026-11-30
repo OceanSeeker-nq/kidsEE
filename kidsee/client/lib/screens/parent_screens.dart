@@ -1,4 +1,4 @@
-import 'dart:math' as math;
+﻿import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -74,10 +74,10 @@ class _ParentShellState extends State<ParentShell> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.lock_clock_rounded,
                       size: 48,
-                      color: AppColors.forest,
+                      color: context.palette.brandPrimary,
                     ),
                     const SizedBox(height: 16),
                     Text(
@@ -188,9 +188,9 @@ class _ParentRail extends StatelessWidget {
     final theme = Theme.of(context);
     return Container(
       width: 232,
-      decoration: const BoxDecoration(
-        color: AppColors.paper,
-        border: Border(right: BorderSide(color: AppColors.line)),
+      decoration: BoxDecoration(
+        color: context.palette.surfacePrimary,
+        border: Border(right: BorderSide(color: context.palette.borderDefault)),
       ),
       child: SafeArea(
         child: Padding(
@@ -206,14 +206,14 @@ class _ParentRail extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(13),
                 decoration: BoxDecoration(
-                  color: AppColors.selectedTint,
+                  color: context.palette.brandSubtle,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.family_restroom_rounded,
-                      color: AppColors.forest,
+                      color: context.palette.brandPrimary,
                       size: 23,
                     ),
                     const SizedBox(width: 10),
@@ -293,7 +293,7 @@ class _ParentRailItem extends StatelessWidget {
         duration: const Duration(milliseconds: 160),
         padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
         decoration: BoxDecoration(
-          color: selected ? AppColors.selectedTint : Colors.transparent,
+          color: selected ? context.palette.brandSubtle : Colors.transparent,
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
@@ -302,7 +302,7 @@ class _ParentRailItem extends StatelessWidget {
               child: Icon(
                 selected ? selectedIcon : icon,
                 size: 22,
-                color: selected ? AppColors.forest : AppColors.inkSoft,
+                color: selected ? context.palette.brandPrimary : context.palette.textSecondary,
               ),
             ),
             const SizedBox(width: 12),
@@ -311,17 +311,17 @@ class _ParentRailItem extends StatelessWidget {
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: selected ? AppColors.forest : AppColors.inkSoft,
+                color: selected ? context.palette.brandPrimary : context.palette.textSecondary,
               ),
             ),
             const Spacer(),
             if (selected)
-              const SizedBox(
+              SizedBox(
                 width: 6,
                 height: 6,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: AppColors.sun,
+                    color: context.palette.accent,
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -347,9 +347,9 @@ class _ParentBottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.paper,
-        border: Border(top: BorderSide(color: AppColors.line)),
+      decoration: BoxDecoration(
+        color: context.palette.surfacePrimary,
+        border: Border(top: BorderSide(color: context.palette.borderDefault)),
       ),
       child: SafeArea(
         top: false,
@@ -374,8 +374,8 @@ class _ParentBottomNav extends StatelessWidget {
                                 : _ParentShellState._items[i].$1,
                             size: 22,
                             color: selected == i
-                                ? AppColors.forest
-                                : AppColors.inkSoft,
+                                ? context.palette.brandPrimary
+                                : context.palette.textSecondary,
                           ),
                         ),
                         const SizedBox(height: 3),
@@ -387,8 +387,8 @@ class _ParentBottomNav extends StatelessWidget {
                                 ? FontWeight.w800
                                 : FontWeight.w600,
                             color: selected == i
-                                ? AppColors.forest
-                                : AppColors.inkSoft,
+                                ? context.palette.brandPrimary
+                                : context.palette.textSecondary,
                           ),
                         ),
                       ],
@@ -401,8 +401,8 @@ class _ParentBottomNav extends StatelessWidget {
                   borderRadius: 12,
                   onTap: onExit,
                   semanticLabel: '退出家长中心',
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
                     child: ExcludeSemantics(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -410,14 +410,14 @@ class _ParentBottomNav extends StatelessWidget {
                           Icon(
                             Icons.close_rounded,
                             size: 21,
-                            color: AppColors.inkSoft,
+                            color: context.palette.textSecondary,
                           ),
                           SizedBox(height: 3),
                           Text(
                             '退出',
                             style: TextStyle(
                               fontSize: 10.5,
-                              color: AppColors.inkSoft,
+                              color: context.palette.textSecondary,
                             ),
                           ),
                         ],
@@ -599,7 +599,7 @@ class _ParentOverviewScreenState extends State<ParentOverviewScreen> {
       padded: false,
       child: RefreshIndicator(
         onRefresh: _load,
-        color: AppColors.moss,
+        color: context.palette.success,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(
@@ -670,13 +670,13 @@ class _ParentOverviewScreenState extends State<ParentOverviewScreen> {
                     value: '$completion%',
                     label: '今日计划完成率',
                     icon: Icons.task_alt_rounded,
-                    color: AppColors.forest,
+                    color: context.palette.brandPrimary,
                   ),
                   StatTile(
                     value: '${items.length}',
                     label: '孩子档案',
                     icon: Icons.child_care_rounded,
-                    color: AppColors.coral,
+                    color: context.palette.error,
                   ),
                   StatTile(
                     value: '$topStreak 天',
@@ -735,9 +735,9 @@ class _ParentOverviewScreenState extends State<ParentOverviewScreen> {
                         children: [
                           Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.video_library_rounded,
-                                color: AppColors.forest,
+                                color: context.palette.brandPrimary,
                               ),
                               const SizedBox(width: 9),
                               Expanded(
@@ -775,8 +775,8 @@ class _ParentOverviewScreenState extends State<ParentOverviewScreen> {
                                 compact: true,
                                 icon: Icons.upload_file_rounded,
                                 color: asInt(contentStats['emptyContents']) > 0
-                                    ? AppColors.coral
-                                    : AppColors.forest,
+                                    ? context.palette.error
+                                    : context.palette.brandPrimary,
                               ),
                             ],
                           ),
@@ -799,9 +799,9 @@ class _ParentOverviewScreenState extends State<ParentOverviewScreen> {
                           children: [
                             Row(
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.dns_rounded,
-                                  color: AppColors.forest,
+                                  color: context.palette.brandPrimary,
                                 ),
                                 const SizedBox(width: 9),
                                 Text(
@@ -850,9 +850,9 @@ class _ParentOverviewScreenState extends State<ParentOverviewScreen> {
                   children: [
                     Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.history_rounded,
-                          color: AppColors.forest,
+                          color: context.palette.brandPrimary,
                         ),
                         const SizedBox(width: 9),
                         Text('最近播放', style: theme.textTheme.titleLarge),
@@ -934,23 +934,24 @@ class _AlertCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return SoftCard(
-      color: const Color(0xFFFFF5DA),
-      border: Border.all(color: const Color(0xFFE9CE8D)),
+      // 提醒卡底色/描边走色板：写死浅黄会在深色主题下变成刺眼的白卡。
+      color: context.palette.warningSurface,
+      border: Border.all(color: context.palette.warningBorder),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.notifications_active_rounded,
-                color: AppColors.inkGoldDeep,
+                color: context.palette.dataGoldStrong,
                 size: 21,
               ),
               const SizedBox(width: 8),
               Text(
                 '需要留意',
                 style: theme.textTheme.titleSmall?.copyWith(
-                  color: AppColors.inkGoldDeep,
+                  color: context.palette.dataGoldStrong,
                 ),
               ),
             ],
@@ -980,7 +981,7 @@ class _AlertCard extends StatelessWidget {
                     child: Text(
                       alert,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: AppColors.inkGoldDeep,
+                        color: context.palette.dataGoldStrong,
                       ),
                     ),
                   ),
@@ -1077,7 +1078,7 @@ class _ChildOverviewCard extends StatelessWidget {
                     '$pct%',
                     style: theme.textTheme.labelSmall?.copyWith(
                       fontWeight: FontWeight.w900,
-                      color: AppColors.forest,
+                      color: context.palette.brandPrimary,
                     ),
                   ),
                 ),
@@ -1117,7 +1118,7 @@ class _ChildOverviewCard extends StatelessWidget {
                 value: '${asInt(week['completionPct'])}%',
                 label: '本周完成率',
                 compact: true,
-                color: AppColors.forest,
+                color: context.palette.brandPrimary,
               ),
             ],
           );
@@ -1263,10 +1264,10 @@ class _QuotaLine extends StatelessWidget {
           tooltip: '加 10 分钟',
           onPressed: onBonus,
           visualDensity: VisualDensity.compact,
-          icon: const Icon(
+          icon: Icon(
             Icons.add_circle_outline_rounded,
             size: 21,
-            color: AppColors.forest,
+            color: context.palette.brandPrimary,
           ),
         ),
       ],
@@ -1296,7 +1297,7 @@ class _OverviewTaskRow extends StatelessWidget {
               color: mediaColor(mediaType).withValues(alpha: 0.16),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Icon(mediaIcon(mediaType), size: 15, color: AppColors.ink),
+            child: Icon(mediaIcon(mediaType), size: 15, color: context.palette.textPrimary),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -1312,12 +1313,12 @@ class _OverviewTaskRow extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelMedium?.copyWith(
                           decoration: done ? TextDecoration.lineThrough : null,
-                          color: done ? AppColors.inkSoft : AppColors.ink,
+                          color: done ? context.palette.textSecondary : context.palette.textPrimary,
                         ),
                       ),
                     ),
                     if (asBool(task['required']) && !done)
-                      Pill(label: '必做', color: AppColors.forest, compact: true),
+                      Pill(label: '必做', color: context.palette.brandPrimary, compact: true),
                   ],
                 ),
                 if (!done && pct > 0)
@@ -1334,9 +1335,9 @@ class _OverviewTaskRow extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           if (done)
-            const Icon(
+            Icon(
               Icons.check_circle_rounded,
-              color: AppColors.moss,
+              color: context.palette.success,
               size: 20,
             )
           else
@@ -1375,7 +1376,7 @@ class _InfoLine extends StatelessWidget {
               value,
               style: Theme.of(
                 context,
-              ).textTheme.bodySmall?.copyWith(color: AppColors.ink),
+              ).textTheme.bodySmall?.copyWith(color: context.palette.textPrimary),
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -1587,7 +1588,7 @@ class _ParentReportsScreenState extends State<ParentReportsScreen> {
 
     final content = RefreshIndicator(
       onRefresh: _load,
-      color: AppColors.moss,
+      color: context.palette.success,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(
@@ -1667,9 +1668,9 @@ class _ParentReportsScreenState extends State<ParentReportsScreen> {
                 ),
                 SegmentedButton<String>(
                   style: SegmentedButton.styleFrom(
-                    selectedBackgroundColor: AppColors.selectedTint,
-                    selectedForegroundColor: AppColors.forest,
-                    foregroundColor: AppColors.inkSoft,
+                    selectedBackgroundColor: context.palette.brandSubtle,
+                    selectedForegroundColor: context.palette.brandPrimary,
+                    foregroundColor: context.palette.textSecondary,
                   ),
                   showSelectedIcon: false,
                   segments: const [
@@ -1809,7 +1810,7 @@ class _DailyReportView extends StatelessWidget {
               value: '${report.completionPct}%',
               label: '必做完成率',
               icon: Icons.task_alt_rounded,
-              color: AppColors.forest,
+              color: context.palette.brandPrimary,
             ),
             StatTile(
               value: plan == null
@@ -1817,7 +1818,7 @@ class _DailyReportView extends StatelessWidget {
                   : '${report.requiredDone}/${report.requiredCount}',
               label: '完成任务',
               icon: Icons.checklist_rounded,
-              color: AppColors.coral,
+              color: context.palette.error,
             ),
           ],
         ),
@@ -1863,7 +1864,7 @@ class _DailyReportView extends StatelessWidget {
                         Icon(
                           mediaIcon(task.mediaType),
                           size: 20,
-                          color: AppColors.inkSoft,
+                          color: context.palette.textSecondary,
                         ),
                         const SizedBox(width: 9),
                         Expanded(
@@ -1889,7 +1890,7 @@ class _DailyReportView extends StatelessWidget {
                           task.done
                               ? Icons.check_circle_rounded
                               : Icons.radio_button_unchecked_rounded,
-                          color: task.done ? AppColors.moss : AppColors.line,
+                          color: task.done ? context.palette.success : context.palette.borderDefault,
                           size: 21,
                         ),
                       ],
@@ -2064,7 +2065,7 @@ class _WeeklyReportView extends StatelessWidget {
               value: '${report.completionPct}%',
               label: '必做完成率',
               icon: Icons.task_alt_rounded,
-              color: AppColors.forest,
+              color: context.palette.brandPrimary,
             ),
             StatTile(
               value: '${report.streak} 天',
@@ -2076,16 +2077,16 @@ class _WeeklyReportView extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         SoftCard(
-          color: AppColors.mintSurface,
-          border: Border.all(color: AppColors.mintBorder),
+          color: context.palette.brandSubtle,
+          border: Border.all(color: context.palette.success.withValues(alpha: 0.35)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.flag_rounded,
-                    color: AppColors.forest,
+                    color: context.palette.brandPrimary,
                     size: 21,
                   ),
                   const SizedBox(width: 8),
@@ -2098,7 +2099,7 @@ class _WeeklyReportView extends StatelessWidget {
                   Text(
                     report.goalPct > 999 ? '999%+' : '${report.goalPct}%',
                     style: theme.textTheme.titleSmall?.copyWith(
-                      color: AppColors.forest,
+                      color: context.palette.brandPrimary,
                     ),
                   ),
                 ],
@@ -2106,7 +2107,7 @@ class _WeeklyReportView extends StatelessWidget {
               const SizedBox(height: 9),
               AppProgressBar(
                 value: (report.goalPct / 100).clamp(0.0, 1.0).toDouble(),
-                color: AppColors.forest,
+                color: context.palette.brandPrimary,
                 height: 9,
               ),
               const SizedBox(height: 6),
@@ -2179,16 +2180,16 @@ class _WeeklyReportView extends StatelessWidget {
           ),
         const SizedBox(height: 14),
         SoftCard(
-          color: AppColors.mintSurface,
-          border: Border.all(color: AppColors.mintBorder),
+          color: context.palette.brandSubtle,
+          border: Border.all(color: context.palette.success.withValues(alpha: 0.35)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.tips_and_updates_rounded,
-                    color: AppColors.forest,
+                    color: context.palette.brandPrimary,
                     size: 21,
                   ),
                   const SizedBox(width: 8),
@@ -2202,14 +2203,14 @@ class _WeeklyReportView extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Padding(
-                        padding: EdgeInsets.only(top: 7),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 7),
                         child: SizedBox(
                           width: 5,
                           height: 5,
                           child: DecoratedBox(
                             decoration: BoxDecoration(
-                              color: AppColors.moss,
+                              color: context.palette.success,
                               shape: BoxShape.circle,
                             ),
                           ),
@@ -2220,7 +2221,7 @@ class _WeeklyReportView extends StatelessWidget {
                         child: Text(
                           tip,
                           style: theme.textTheme.bodySmall?.copyWith(
-                            color: AppColors.ink,
+                            color: context.palette.textPrimary,
                           ),
                         ),
                       ),
@@ -2262,7 +2263,7 @@ class _Legend extends StatelessWidget {
                 item.$2,
                 style: Theme.of(
                   context,
-                ).textTheme.labelSmall?.copyWith(color: AppColors.ink),
+                ).textTheme.labelSmall?.copyWith(color: context.palette.textPrimary),
               ),
             ],
           ),
@@ -2329,7 +2330,7 @@ class _WeeklyBars extends StatelessWidget {
                                 for (var i = 0; i <= 4; i++)
                                   Container(
                                     height: 1,
-                                    color: AppColors.line.withValues(
+                                    color: context.palette.borderDefault.withValues(
                                       alpha: 0.7,
                                     ),
                                   ),
@@ -2575,13 +2576,13 @@ class _MonthlyReportView extends StatelessWidget {
               value: '${report.completionPct}%',
               label: '必做完成率',
               icon: Icons.task_alt_rounded,
-              color: AppColors.forest,
+              color: context.palette.brandPrimary,
             ),
             StatTile(
               value: '${report.activeDays} 天',
               label: '有学习记录',
               icon: Icons.calendar_month_rounded,
-              color: AppColors.coral,
+              color: context.palette.error,
             ),
             StatTile(
               value: '${report.completedDays} 天',
@@ -2717,11 +2718,11 @@ class _MonthlyHeatmap extends StatelessWidget {
                                   child: Container(
                                     height: cellHeight,
                                     decoration: BoxDecoration(
-                                      color: future ? AppColors.cream : fill,
+                                      color: future ? context.palette.surfaceSecondary : fill,
                                       borderRadius: BorderRadius.circular(10),
                                       border: date == today
                                           ? Border.all(
-                                              color: AppColors.forest,
+                                              color: context.palette.brandPrimary,
                                               width: 1.8,
                                             )
                                           : null,
@@ -2744,7 +2745,7 @@ class _MonthlyHeatmap extends StatelessWidget {
                                               ?.copyWith(
                                                 color: dark
                                                     ? Colors.white
-                                                    : AppColors.inkSoft,
+                                                    : context.palette.textSecondary,
                                                 fontWeight: FontWeight.w800,
                                               ),
                                         ),
@@ -2759,10 +2760,10 @@ class _MonthlyHeatmap extends StatelessWidget {
                                                 ?.copyWith(
                                                   fontSize: 9.5,
                                                   color: dark
-                                                      ? Colors.white.withValues(
+                                                      ? context.palette.onBrandPrimary.withValues(
                                                           alpha: 0.9,
                                                         )
-                                                      : AppColors.inkSoft,
+                                                      : context.palette.textSecondary,
                                                 ),
                                           ),
                                       ],
@@ -2808,7 +2809,7 @@ class _MonthlyHeatmap extends StatelessWidget {
   void _showDay(BuildContext context, String date, MonthDayReport day) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.paper,
+      backgroundColor: context.palette.surfaceRaised,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
@@ -2887,7 +2888,7 @@ class _ReportTableCard extends StatelessWidget {
           title,
           style: Theme.of(
             context,
-          ).textTheme.labelMedium?.copyWith(color: AppColors.forest),
+          ).textTheme.labelMedium?.copyWith(color: context.palette.brandPrimary),
         ),
         children: [
           SingleChildScrollView(

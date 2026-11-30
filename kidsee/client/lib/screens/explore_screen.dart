@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
 import '../local/local_app.dart';
@@ -233,22 +233,28 @@ class _ExploreScreenState extends State<ExploreScreen> {
               '按孩子当前级别挑选，家长禁看的内容不会出现在这里。',
               style: theme.textTheme.bodySmall,
             ),
-            const SizedBox(height: 18),
+            SizedBox(height: 18),
 
             // 词句库入口卡片
             TvFocus(
               borderRadius: 20,
               onTap: _openWords,
-              child: Container(
+              child: Builder(
+                builder: (context) {
+                  final p = context.palette;
+                  return Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [AppColors.softLilac, AppColors.selectedTint],
+                  // 浅紫 → 浅绿的主题渐变：深色下换成深紫 → 品牌浅底。
+                  gradient: LinearGradient(
+                    colors: p.isDark
+                        ? [const Color(0xFF2E2A44), p.brandSubtle]
+                        : [AppColors.softLilac, context.palette.brandSubtle],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppColors.line),
+                  border: Border.all(color: p.borderDefault),
                 ),
                 child: Row(
                   children: [
@@ -257,10 +263,14 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       height: 50,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.7),
+                        color: p.surfacePrimary.withValues(alpha: 0.7),
                         borderRadius: BorderRadius.circular(16),
                       ),
-                      child: const Icon(Icons.abc_rounded, color: AppColors.lilac, size: 28),
+                      child: Icon(
+                        Icons.abc_rounded,
+                        color: p.categoryPurple,
+                        size: 28,
+                      ),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -276,9 +286,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         ],
                       ),
                     ),
-                    const Icon(Icons.chevron_right_rounded, color: AppColors.inkSoft),
+                    Icon(Icons.chevron_right_rounded, color: p.textSecondary),
                   ],
                 ),
+                  );
+                },
               ),
             ),
             const SizedBox(height: 26),
@@ -430,7 +442,7 @@ class _Shelf extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, size: 20, color: AppColors.forest),
+              Icon(icon, size: 20, color: context.palette.brandPrimary),
               const SizedBox(width: 9),
               Text(title, style: theme.textTheme.headlineSmall),
               const SizedBox(width: 10),
@@ -448,19 +460,23 @@ class _Shelf extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: 10),
           if (headerExtra != null) ...[
             headerExtra!,
-            const SizedBox(height: 10),
+            SizedBox(height: 10),
           ],
           if (items.isEmpty)
             Container(
               height: 84,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: AppColors.paper,
+                color: context.palette.surfacePrimary,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: AppColors.line.withValues(alpha: 0.8)),
+                border: Border.all(
+                  color: context.palette.borderDefault.withValues(
+                    alpha: context.palette.isDark ? 1 : 0.8,
+                  ),
+                ),
               ),
               child: Text('这里还没有内容', style: theme.textTheme.labelSmall),
             )
@@ -496,27 +512,28 @@ class _SceneChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return TvFocus(
       borderRadius: 99,
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: p.surfacePrimary,
           borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: AppColors.line),
+          border: Border.all(color: p.borderDefault),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 14, color: AppColors.forest),
+            Icon(icon, size: 14, color: p.brandPrimary),
             const SizedBox(width: 5),
             Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
-                color: AppColors.forest,
+                color: p.brandPrimary,
               ),
             ),
           ],
@@ -563,7 +580,7 @@ class _CollectionShelf extends StatelessWidget {
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: collections.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              separatorBuilder: (_, __) => SizedBox(width: 12),
               itemBuilder: (context, index) {
                 final c = collections[index];
                 return SizedBox(
@@ -571,16 +588,20 @@ class _CollectionShelf extends StatelessWidget {
                   child: TvFocus(
                     borderRadius: 18,
                     onTap: () => onTap(c),
-                    child: Container(
+                    child: Builder(builder: (context) {
+                      final p = context.palette;
+                      return Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [AppColors.softLilac, AppColors.selectedTint],
+                        gradient: LinearGradient(
+                          colors: p.isDark
+                              ? [const Color(0xFF2E2A44), p.brandSubtle]
+                              : [AppColors.softLilac, context.palette.brandSubtle],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
                         borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: AppColors.line),
+                        border: Border.all(color: p.borderDefault),
                       ),
                       child: Row(
                         children: [
@@ -589,13 +610,16 @@ class _CollectionShelf extends StatelessWidget {
                             height: 46,
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.7),
+                              color: p.surfacePrimary.withValues(alpha: 0.7),
                               borderRadius: BorderRadius.circular(14),
                             ),
                             child: c.icon.isNotEmpty
-                                ? Text(c.icon, style: const TextStyle(fontSize: 22))
-                                : const Icon(Icons.auto_stories_rounded,
-                                    color: AppColors.lilac, size: 22),
+                                ? Text(c.icon, style: TextStyle(fontSize: 22))
+                                : Icon(
+                                    Icons.auto_stories_rounded,
+                                    color: p.categoryPurple,
+                                    size: 22,
+                                  ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -621,7 +645,8 @@ class _CollectionShelf extends StatelessWidget {
                           ),
                         ],
                       ),
-                    ),
+                      );
+                    }),
                   ),
                 );
               },

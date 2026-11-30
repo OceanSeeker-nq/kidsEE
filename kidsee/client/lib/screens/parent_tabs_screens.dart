@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -113,21 +113,21 @@ class _SegChip extends StatelessWidget {
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         decoration: BoxDecoration(
-          color: selected ? AppColors.selectedTint : Colors.white,
+          color: selected ? context.palette.brandSubtle : Colors.white,
           borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: selected ? AppColors.moss.withValues(alpha: 0.45) : AppColors.line),
+          border: Border.all(color: selected ? context.palette.success.withValues(alpha: 0.45) : context.palette.borderDefault),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 16, color: selected ? AppColors.forest : AppColors.inkSoft),
-            const SizedBox(width: 6),
+            Icon(icon, size: 16, color: selected ? context.palette.brandPrimary : context.palette.textSecondary),
+            SizedBox(width: 6),
             Text(
               label,
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: selected ? AppColors.forest : AppColors.inkSoft,
+                color: selected ? context.palette.brandPrimary : context.palette.textSecondary,
               ),
             ),
           ],
@@ -241,15 +241,15 @@ class _ArticleCardState extends State<_ArticleCard> {
           children: [
             Row(
               children: [
-                Icon(widget.article.icon, size: 20, color: AppColors.forest),
-                const SizedBox(width: 10),
+                Icon(widget.article.icon, size: 20, color: context.palette.brandPrimary),
+                SizedBox(width: 10),
                 Expanded(
                   child: Text(widget.article.title, style: theme.textTheme.titleMedium),
                 ),
                 AnimatedRotation(
                   turns: _open ? 0.5 : 0,
                   duration: const Duration(milliseconds: 180),
-                  child: const Icon(Icons.expand_more_rounded, color: AppColors.inkSoft),
+                  child: Icon(Icons.expand_more_rounded, color: context.palette.textSecondary),
                 ),
               ],
             ),
@@ -295,7 +295,7 @@ class ParentMineScreen extends StatelessWidget {
             asString(state.family?['name'], '我的家庭'),
             style: theme.textTheme.bodySmall,
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: 16),
 
           // 家庭主页入口（D2）
           TvFocus(
@@ -306,13 +306,19 @@ class ParentMineScreen extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [AppColors.softLilac, AppColors.selectedTint],
+                // 浅紫 → 品牌浅底的渐变：深色下换成深紫。
+                gradient: LinearGradient(
+                  colors: [
+                    context.palette.isDark
+                        ? const Color(0xFF2E2A44)
+                        : AppColors.softLilac,
+                    context.palette.brandSubtle,
+                  ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.line),
+                border: Border.all(color: context.palette.borderDefault),
               ),
               child: Row(
                 children: [
@@ -324,15 +330,15 @@ class ParentMineScreen extends StatelessWidget {
                       color: Colors.white.withValues(alpha: 0.7),
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: const Icon(Icons.home_rounded, color: AppColors.lilac, size: 24),
+                    child: Icon(Icons.home_rounded, color: context.palette.categoryPurple, size: 24),
                   ),
-                  const SizedBox(width: 14),
+                  SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('家庭主页', style: theme.textTheme.titleMedium),
-                        const SizedBox(height: 3),
+                        SizedBox(height: 3),
                         Text(
                           '一屏看清每个孩子今天学了多久、完成多少',
                           style: theme.textTheme.labelSmall,
@@ -340,7 +346,7 @@ class ParentMineScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const Icon(Icons.chevron_right_rounded, color: AppColors.inkSoft),
+                  Icon(Icons.chevron_right_rounded, color: context.palette.textSecondary),
                 ],
               ),
             ),
@@ -552,19 +558,19 @@ class _MenuRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
         child: Row(
           children: [
-            Icon(icon, size: 20, color: AppColors.forest),
-            const SizedBox(width: 12),
+            Icon(icon, size: 20, color: context.palette.brandPrimary),
+            SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(title, style: theme.textTheme.titleSmall),
-                  const SizedBox(height: 2),
+                  SizedBox(height: 2),
                   Text(subtitle, style: theme.textTheme.labelSmall),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: AppColors.inkSoft),
+            Icon(Icons.chevron_right_rounded, color: context.palette.textSecondary),
           ],
         ),
       ),

@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:flutter/material.dart';
 
@@ -112,7 +112,7 @@ class _ContentDetailScreenState extends State<ContentDetailScreen> {
   Widget build(BuildContext context) {
     final content = _content;
     return Scaffold(
-      backgroundColor: AppColors.cream,
+      backgroundColor: context.palette.backgroundPrimary,
       body: PageFrame(
         maxWidth: 1120,
         child: Column(
@@ -140,7 +140,7 @@ class _ContentDetailScreenState extends State<ContentDetailScreen> {
                       onPressed: widget.profileId == null ? null : _toggleFavorite,
                       icon: Icon(
                         content.favorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                        color: content.favorite ? AppColors.coral : AppColors.inkSoft,
+                        color: content.favorite ? context.palette.error : context.palette.textSecondary,
                       ),
                     ),
                 ],
@@ -269,14 +269,14 @@ class _ContentBodyState extends State<_ContentBody> {
               children: [
                 Pill(
                   label: '${content.levelCode} · ${content.stage}',
-                  color: AppColors.forest,
-                  background: Colors.white.withValues(alpha: 0.92),
+                  color: context.palette.brandPrimary,
+                  background: context.palette.surfaceRaised.withValues(alpha: 0.92),
                   compact: true,
                 ),
                 Pill(
                   label: content.isVideo ? '动画' : '音频',
-                  color: content.isVideo ? AppColors.inkGoldDeep : AppColors.lilac,
-                  background: Colors.white.withValues(alpha: 0.92),
+                  color: content.isVideo ? context.palette.warning : context.palette.categoryPurple,
+                  background: context.palette.surfaceRaised.withValues(alpha: 0.92),
                   compact: true,
                 ),
               ],
@@ -313,17 +313,17 @@ class _ContentBodyState extends State<_ContentBody> {
         Text(content.title, style: theme.textTheme.displaySmall),
         if (content.subtitle.isNotEmpty) ...[
           const SizedBox(height: 6),
-          Text(content.subtitle, style: theme.textTheme.bodyLarge?.copyWith(color: AppColors.inkSoft)),
+          Text(content.subtitle, style: theme.textTheme.bodyLarge?.copyWith(color: context.palette.textSecondary)),
         ],
         const SizedBox(height: 12),
         Wrap(
           spacing: 7,
           runSpacing: 7,
           children: [
-            Pill(label: content.isCore ? '核心内容' : '拓展内容', color: content.isCore ? AppColors.forest : AppColors.lilac),
-            if (content.category.isNotEmpty) Pill(label: content.category, color: AppColors.inkSoft),
+            Pill(label: content.isCore ? '核心内容' : '拓展内容', color: content.isCore ? context.palette.brandPrimary : AppColors.lilac),
+            if (content.category.isNotEmpty) Pill(label: content.category, color: context.palette.textSecondary),
             if (content.ageMin > 0 && content.ageMax > 0)
-              Pill(label: '${content.ageMin}-${content.ageMax} 岁', color: AppColors.inkMoss),
+              Pill(label: '${content.ageMin}-${content.ageMax} 岁', color: context.palette.success),
             // 阶段 2.3：U 值难度
             if (content.uValue != null)
               Pill(
@@ -332,15 +332,15 @@ class _ContentBodyState extends State<_ContentBody> {
               ),
             // 阶段 2.3：剑桥对标
             if (content.cambridgeLabel.isNotEmpty)
-              Pill(label: content.cambridgeLabel, color: AppColors.inkMoss),
-            if (content.viewCount > 0) Pill(label: '已学 ${content.viewCount} 次', color: AppColors.inkGold),
+              Pill(label: content.cambridgeLabel, color: context.palette.success),
+            if (content.viewCount > 0) Pill(label: '已学 ${content.viewCount} 次', color: context.palette.warning),
           ],
         ),
         if (content.description.isNotEmpty) ...[
           const SizedBox(height: 16),
           Text(
             content.description,
-            style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.inkSoft, height: 1.7),
+            style: theme.textTheme.bodyMedium?.copyWith(color: context.palette.textSecondary, height: 1.7),
           ),
         ],
         if (content.tags.isNotEmpty) ...[
@@ -349,7 +349,7 @@ class _ContentBodyState extends State<_ContentBody> {
             spacing: 6,
             runSpacing: 6,
             children: content.tags
-                .map((tag) => Pill(label: tag, color: AppColors.inkSoft, background: AppColors.line.withValues(alpha: 0.45), compact: true))
+                .map((tag) => Pill(label: tag, color: context.palette.textSecondary, background: context.palette.borderDefault.withValues(alpha: 0.45), compact: true))
                 .toList(),
           ),
         ],
@@ -434,12 +434,12 @@ class _ContentBodyState extends State<_ContentBody> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                           decoration: BoxDecoration(
-                            color: selected ? AppColors.selectedTint : Colors.white,
+                            color: selected ? context.palette.brandSubtle : context.palette.surfacePrimary,
                             borderRadius: BorderRadius.circular(99),
                             border: Border.all(
                               color: selected
-                                  ? AppColors.moss.withValues(alpha: 0.45)
-                                  : AppColors.line,
+                                  ? context.palette.success.withValues(alpha: 0.45)
+                                  : context.palette.borderDefault,
                             ),
                           ),
                           child: Text(
@@ -447,7 +447,7 @@ class _ContentBodyState extends State<_ContentBody> {
                             style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                              color: selected ? AppColors.forest : AppColors.inkSoft,
+                              color: selected ? context.palette.brandPrimary : context.palette.textSecondary,
                             ),
                           ),
                         ),
@@ -509,7 +509,7 @@ class _EpisodeTile extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: episode.completed ? AppColors.lime.withValues(alpha: 0.09) : AppColors.cream.withValues(alpha: 0.65),
+            color: episode.completed ? context.palette.brandSubtle : context.palette.surfaceSecondary.withValues(alpha: context.palette.isDark ? 1 : 0.65),
             borderRadius: BorderRadius.circular(16),
           ),
           child: Row(
@@ -518,7 +518,7 @@ class _EpisodeTile extends StatelessWidget {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: episode.completed ? AppColors.moss : color.withValues(alpha: 0.25),
+                  color: episode.completed ? context.palette.success : color.withValues(alpha: 0.25),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Center(
@@ -564,11 +564,11 @@ class _EpisodeTile extends StatelessWidget {
                           ),
                         ] else if (episode.completed) ...[
                           const SizedBox(width: 8),
-                          Text('已完成', style: theme.textTheme.labelSmall?.copyWith(color: AppColors.moss)),
+                          Text('已完成', style: theme.textTheme.labelSmall?.copyWith(color: context.palette.success)),
                         ],
                         if (!episode.mediaAvailable) ...[
                           const SizedBox(width: 8),
-                          Text('待上传媒体', style: theme.textTheme.labelSmall?.copyWith(color: AppColors.coral)),
+                          Text('待上传媒体', style: theme.textTheme.labelSmall?.copyWith(color: context.palette.error)),
                         ],
                       ],
                     ),
@@ -594,7 +594,7 @@ class _EpisodeTile extends StatelessWidget {
               const SizedBox(width: 6),
               Icon(
                 episode.completed ? Icons.replay_rounded : Icons.play_circle_fill_rounded,
-                color: episode.mediaAvailable ? AppColors.forest : AppColors.inkSoft.withValues(alpha: 0.3),
+                color: episode.mediaAvailable ? context.palette.brandPrimary : context.palette.textSecondary.withValues(alpha: 0.3),
                 size: 30,
               ),
             ],
@@ -630,7 +630,7 @@ class _DownloadBadge extends StatelessWidget {
     return Icon(
       done ? Icons.download_done_rounded : Icons.download_outlined,
       size: 18,
-      color: done ? AppColors.moss : AppColors.inkSoft,
+      color: done ? context.palette.success : context.palette.textSecondary,
     );
   }
 }

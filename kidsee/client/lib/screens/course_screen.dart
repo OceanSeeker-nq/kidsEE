@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
 import '../local/local_mode.dart';
@@ -118,15 +118,16 @@ class _CourseScreenState extends State<CourseScreen> {
     final pad = Responsive.of(context).pagePadding;
     final course = _course;
 
+    final p = context.palette;
     return Scaffold(
-      backgroundColor: AppColors.cream,
+      backgroundColor: p.backgroundPrimary,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
           tooltip: '返回',
           onPressed: () => Navigator.of(context).pop(),
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.ink),
+          icon: Icon(Icons.arrow_back_rounded, color: p.textPrimary),
         ),
         title: Text(course?.title ?? '课程', style: theme.textTheme.headlineSmall),
       ),
@@ -171,6 +172,7 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final p = context.palette;
     return SoftCard(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -183,14 +185,20 @@ class _Header extends StatelessWidget {
                 height: 52,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [AppColors.softLilac, AppColors.selectedTint],
+                  gradient: LinearGradient(
+                    colors: p.isDark
+                        ? [const Color(0xFF2E2A44), p.brandSubtle]
+                        : [AppColors.softLilac, context.palette.brandSubtle],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: const Icon(Icons.menu_book_rounded, color: AppColors.lilac, size: 26),
+                child: Icon(
+                  Icons.menu_book_rounded,
+                  color: p.categoryPurple,
+                  size: 26,
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -239,24 +247,25 @@ class _StepTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final p = context.palette;
     final locked = !step.unlocked;
     final color = step.done
-        ? AppColors.forest
+        ? p.brandPrimary
         : locked
-            ? AppColors.inkSoft
-            : AppColors.lilac;
+            ? p.textSecondary
+            : p.categoryPurple;
 
     return Opacity(
       opacity: locked ? 0.55 : 1,
       child: Container(
         padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
         decoration: BoxDecoration(
-          color: AppColors.paper,
+          color: p.surfacePrimary,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
             color: step.done
-                ? AppColors.lime.withValues(alpha: 0.6)
-                : AppColors.line.withValues(alpha: 0.85),
+                ? p.success.withValues(alpha: 0.6)
+                : p.borderDefault.withValues(alpha: p.isDark ? 1 : 0.85),
           ),
         ),
         child: Row(

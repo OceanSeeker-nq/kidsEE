@@ -1,4 +1,4 @@
-import 'dart:math' as math;
+﻿import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -121,12 +121,12 @@ class _GachaRevealDialogState extends State<GachaRevealDialog>
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  const Color(0xFFFDF8EC),
-                  Color.lerp(const Color(0xFFF2F6E9), _auraColor, 0.18)!,
+                  Color(0xFFFDF8EC),
+                  Color.lerp(Color(0xFFF2F6E9), _auraColor, 0.18)!,
                 ],
               ),
               borderRadius: BorderRadius.circular(28),
-              border: Border.all(color: AppColors.line),
+              border: Border.all(color: context.palette.borderDefault),
               boxShadow: [
                 BoxShadow(
                   color: _auraColor.withValues(alpha: 0.35 * _burst.value),
@@ -187,7 +187,7 @@ class _GachaRevealDialogState extends State<GachaRevealDialog>
                     ],
                   ),
                 ),
-                const SizedBox(height: 6),
+                SizedBox(height: 6),
                 // 文字随卡片一起淡入
                 Opacity(
                   opacity: Curves.easeIn.transform(_rise.value.clamp(0.0, 1.0)),
@@ -195,31 +195,31 @@ class _GachaRevealDialogState extends State<GachaRevealDialog>
                     children: [
                       Text(
                         widget.result.isNew ? '抽到新装饰！' : '又抽到一个',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
-                          color: AppColors.inkSoft,
+                          color: context.palette.textSecondary,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      SizedBox(height: 4),
                       Text(
                         d.name,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.w900,
-                          color: AppColors.ink,
+                          color: context.palette.textPrimary,
                         ),
                       ),
-                      const SizedBox(height: 6),
+                      SizedBox(height: 6),
                       _RarityPill(rarity: d.rarity, color: _auraColor, label: d.rarityLabel),
-                      const SizedBox(height: 12),
+                      SizedBox(height: 12),
                       Text(
                         widget.result.isNew
                             ? '花费 ${widget.result.netCost} 成长币'
                             : '已拥有，返还 ${widget.result.refund} 币（实际花费 ${widget.result.netCost}）',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 12, color: AppColors.inkSoft),
+                        style: TextStyle(fontSize: 12, color: context.palette.textSecondary),
                       ),
                     ],
                   ),
@@ -421,7 +421,7 @@ class _RarityPill extends StatelessWidget {
         style: TextStyle(
           fontSize: 11.5,
           fontWeight: FontWeight.w800,
-          color: rarity == 'common' ? AppColors.inkSoft : color,
+          color: rarity == 'common' ? context.palette.textSecondary : color,
         ),
       ),
     );

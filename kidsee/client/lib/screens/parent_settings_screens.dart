@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -279,7 +279,7 @@ class _ParentPlanScreenState extends State<ParentPlanScreen> {
                 ],
               ),
               if (_level != null) ...[
-                const SizedBox(height: 10),
+                SizedBox(height: 10),
                 Text(
                   '${_level!.name} · ${_level!.ageRange} · 每日参考 视频 ${_level!.targetVideoMin} 分钟 / 音频 ${_level!.targetAudioMin} 分钟 · 当前有 ${_level!.contentCount} 条可用内容',
                   style: theme.textTheme.labelSmall,
@@ -290,7 +290,7 @@ class _ParentPlanScreenState extends State<ParentPlanScreen> {
                     child: Text(
                       '这个级别还没有已上架内容。生成计划时会从其他级别借用相近内容；建议先在内容库补充本级别资源。',
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: AppColors.inkGoldDeep,
+                        color: context.palette.dataGoldStrong,
                       ),
                     ),
                   ),
@@ -341,15 +341,15 @@ class _ParentPlanScreenState extends State<ParentPlanScreen> {
                       },
                     ),
                   ),
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.info_outline_rounded,
                       size: 17,
-                      color: AppColors.inkSoft,
+                      color: context.palette.textSecondary,
                     ),
-                    const SizedBox(width: 7),
+                    SizedBox(width: 7),
                     Expanded(
                       child: Text(
                         '视频任务通常按动画实际时长完成；音频任务按目标分钟数取较小值。必做任务全部完成后，当天计划才算完成。',
@@ -361,18 +361,18 @@ class _ParentPlanScreenState extends State<ParentPlanScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 14),
+          SizedBox(height: 14),
           SoftCard(
-            color: AppColors.mintSurface,
-            border: Border.all(color: AppColors.mintBorder),
+            color: context.palette.brandSubtle,
+            border: Border.all(color: context.palette.success.withValues(alpha: 0.35)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.auto_awesome_rounded,
-                      color: AppColors.forest,
+                      color: context.palette.brandPrimary,
                       size: 20,
                     ),
                     const SizedBox(width: 8),
@@ -430,9 +430,9 @@ class _PlanItemEditor extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.cream,
+        color: context.palette.surfaceSecondary,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.line),
+        border: Border.all(color: context.palette.borderDefault),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -449,20 +449,20 @@ class _PlanItemEditor extends StatelessWidget {
                 child: Icon(
                   mediaIcon(mediaType),
                   size: 16,
-                  color: AppColors.ink,
+                  color: context.palette.textPrimary,
                 ),
               ),
-              const SizedBox(width: 8),
+              SizedBox(width: 8),
               Text('计划项 ${index + 1}', style: theme.textTheme.titleSmall),
-              const Spacer(),
+              Spacer(),
               IconButton(
                 tooltip: '删除这一项',
                 onPressed: onRemove,
                 visualDensity: VisualDensity.compact,
-                icon: const Icon(
+                icon: Icon(
                   Icons.delete_outline_rounded,
                   size: 20,
-                  color: AppColors.inkSoft,
+                  color: context.palette.textSecondary,
                 ),
               ),
             ],
@@ -1036,11 +1036,11 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
                 ),
               ),
               if (error != null) ...[
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 Text(
                   error!,
-                  style: const TextStyle(
-                    color: AppColors.coral,
+                  style: TextStyle(
+                    color: context.palette.error,
                     fontSize: 12.5,
                   ),
                 ),
@@ -1191,7 +1191,7 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
-                const Padding(
+                Padding(
                   padding: EdgeInsets.fromLTRB(20, 0, 20, 10),
                   child: Text('受限内容不会出现在推荐和自动计划里，也无法直接播放。'),
                 ),
@@ -1203,15 +1203,15 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
                       return ListTile(
                         leading: Icon(
                           mediaIcon(asString(item['type'], 'video')),
-                          color: AppColors.forest,
+                          color: context.palette.brandPrimary,
                         ),
                         title: Text(asString(item['title'])),
                         subtitle: Text(
                           '${asString(item['levelCode'], 'P1')} · ${asString(item['category'], '未分类')}',
                         ),
-                        trailing: const Icon(
+                        trailing: Icon(
                           Icons.block_rounded,
-                          color: AppColors.coral,
+                          color: context.palette.error,
                         ),
                         onTap: () => Navigator.pop(context, item),
                       );
@@ -1332,20 +1332,20 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
             children: [
               Text('文件：${file.name}',
                   style: Theme.of(ctx).textTheme.labelMedium),
-              const SizedBox(height: 4),
+              SizedBox(height: 4),
               Text('导出时间：$exportedAt',
                   style: Theme.of(ctx).textTheme.labelSmall),
-              const SizedBox(height: 10),
+              SizedBox(height: 10),
               Text('包含 $profileCount 个孩子档案'
                   '${names.isEmpty ? '' : '（${names.join("、")}${profileCount > names.length ? '…' : ''}）'}'),
-              const SizedBox(height: 14),
+              SizedBox(height: 14),
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.coral.withValues(alpha: 0.10),
+                  color: context.palette.error.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: AppColors.coral.withValues(alpha: 0.35),
+                    color: context.palette.error.withValues(alpha: 0.35),
                   ),
                 ),
                 child: Column(
@@ -1453,11 +1453,11 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
                   ),
                 ),
                 if (error != null) ...[
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   Text(
                     error!,
-                    style: const TextStyle(
-                      color: AppColors.coral,
+                    style: TextStyle(
+                      color: context.palette.error,
                       fontSize: 12.5,
                     ),
                   ),
@@ -1717,7 +1717,7 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
                     labelText: '新家长密码（4–8 位数字）',
                   ),
                 ),
-                const SizedBox(height: 10),
+                SizedBox(height: 10),
                 TextField(
                   controller: confirmController,
                   obscureText: true,
@@ -1726,11 +1726,11 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
                   decoration: const InputDecoration(labelText: '确认新家长密码'),
                 ),
                 if (error != null) ...[
-                  const SizedBox(height: 10),
+                  SizedBox(height: 10),
                   Text(
                     error!,
-                    style: const TextStyle(
-                      color: AppColors.coral,
+                    style: TextStyle(
+                      color: context.palette.error,
                       fontSize: 12.5,
                     ),
                   ),
@@ -1877,21 +1877,21 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
             subtitle: '电视大屏模式只影响当前设备',
             icon: Icons.tune_rounded,
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: 8),
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
             value: state.tvMode,
             onChanged: state.setTvMode,
             title: const Text('电视大屏模式'),
             subtitle: const Text('放大字号与按钮，适合遥控器方向键操作。'),
-            secondary: const Icon(Icons.tv_rounded, color: AppColors.forest),
+            secondary: Icon(Icons.tv_rounded, color: context.palette.brandPrimary),
           ),
-          const Divider(),
+          Divider(),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(
+            leading: Icon(
               Icons.schedule_rounded,
-              color: AppColors.forest,
+              color: context.palette.brandPrimary,
             ),
             title: const Text('每周目标'),
             subtitle: Text(
@@ -1902,24 +1902,24 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
               child: Text(_savingWeeklyGoal ? '保存中…' : '调整'),
             ),
           ),
-          const Divider(),
+          Divider(),
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
             value: _flagValue(_settings['limit_level_browse']),
             onChanged: (value) => _setFamilyFlag('limit_level_browse', value),
             title: const Text('孩子不能自行切换级别'),
             subtitle: const Text('关闭后，孩子在首页可以浏览其他级别的内容。'),
-            secondary: const Icon(
+            secondary: Icon(
               Icons.stairs_rounded,
-              color: AppColors.forest,
+              color: context.palette.brandPrimary,
             ),
           ),
-          const Divider(),
+          Divider(),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(
+            leading: Icon(
               Icons.devices_other_rounded,
-              color: AppColors.forest,
+              color: context.palette.brandPrimary,
             ),
             title: const Text('设备数量上限'),
             subtitle: Text(
@@ -1930,16 +1930,16 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
               child: const Text('调整'),
             ),
           ),
-          const Divider(),
+          Divider(),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(
+            leading: Icon(
               Icons.lock_outline_rounded,
-              color: AppColors.forest,
+              color: context.palette.brandPrimary,
             ),
             title: const Text('家长密码保护'),
             subtitle: const Text('额度、内容、模板和家庭设置都需要家长密码。'),
-            trailing: const Pill(label: '已启用', color: AppColors.moss),
+            trailing: Pill(label: '已启用', color: context.palette.success),
           ),
         ],
       ),
@@ -1954,12 +1954,12 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
             subtitle: '每天定点发一条本机提醒，不接第三方推送',
             icon: Icons.notifications_none_rounded,
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: 8),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(
+            leading: Icon(
               Icons.notifications_active_outlined,
-              color: AppColors.forest,
+              color: context.palette.brandPrimary,
             ),
             title: const Text('每日学习提醒'),
             subtitle: Text(
@@ -1996,16 +1996,16 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
               ],
             ),
           ),
-          const Divider(),
-          const ListTile(
+          Divider(),
+          ListTile(
             contentPadding: EdgeInsets.zero,
             leading: Icon(
               Icons.info_outline_rounded,
-              color: AppColors.inkSoft,
+              color: context.palette.textSecondary,
             ),
             title: Text('系统推送'),
             subtitle: Text('家庭版不接入厂商推送服务，提醒只在打开应用时出现。'),
-            trailing: Pill(label: '不启用', color: AppColors.inkSoft),
+            trailing: Pill(label: '不启用', color: context.palette.textSecondary),
           ),
         ],
       ),
@@ -2027,7 +2027,7 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
           ),
           const SizedBox(height: 10),
           if (state.profiles.isEmpty)
-            const EmptyState(
+            EmptyState(
               title: '还没有孩子档案',
               message: '添加孩子后即可选择级别并生成计划。',
               icon: Icons.child_care_rounded,
@@ -2040,13 +2040,13 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
                   padding: const EdgeInsets.all(11),
                   decoration: BoxDecoration(
                     color: _childId == profile.id
-                        ? AppColors.selectedTint
-                        : AppColors.cream,
+                        ? context.palette.brandSubtle
+                        : context.palette.surfaceSecondary,
                     borderRadius: BorderRadius.circular(15),
                     border: Border.all(
                       color: _childId == profile.id
-                          ? AppColors.moss
-                          : AppColors.line,
+                          ? context.palette.success
+                          : context.palette.borderDefault,
                     ),
                   ),
                   child: Row(
@@ -2126,7 +2126,7 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
               '关闭的环节不会出现在每日计划里，已生成的今日计划需要重新生成才会生效。',
               style: theme.textTheme.labelSmall,
             ),
-            const SizedBox(height: 10),
+            SizedBox(height: 10),
             for (final stage in _stageOptions)
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
@@ -2137,14 +2137,14 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
                     : (value) => _toggleStage(stage.$1, value),
                 title: Text(stage.$2),
                 subtitle: Text(stage.$3),
-                secondary: Icon(stage.$4, color: AppColors.forest),
+                secondary: Icon(stage.$4, color: context.palette.brandPrimary),
               ),
             if (_enabledStages.isEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
                   '至少保留一个环节。',
-                  style: theme.textTheme.labelSmall?.copyWith(color: AppColors.coral),
+                  style: theme.textTheme.labelSmall?.copyWith(color: context.palette.error),
                 ),
               ),
           ],
@@ -2345,7 +2345,7 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.cream,
+                  color: context.palette.surfaceSecondary,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Column(
@@ -2353,7 +2353,7 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.work_outline_rounded, size: 16, color: AppColors.forest),
+                        Icon(Icons.work_outline_rounded, size: 16, color: context.palette.brandPrimary),
                         const SizedBox(width: 6),
                         Text('周一到周五', style: theme.textTheme.labelMedium),
                       ],
@@ -2369,7 +2369,7 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
                             decoration: const InputDecoration(labelText: '开始', isDense: true),
                           ),
                         ),
-                        const SizedBox(width: 10),
+                        SizedBox(width: 10),
                         Expanded(
                           child: TextField(
                             controller: _weekdayEnd,
@@ -2380,10 +2380,10 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 14),
+                    SizedBox(height: 14),
                     Row(
                       children: [
-                        const Icon(Icons.weekend_outlined, size: 16, color: AppColors.coral),
+                        Icon(Icons.weekend_outlined, size: 16, color: context.palette.error),
                         const SizedBox(width: 6),
                         Text('周六和周日', style: theme.textTheme.labelMedium),
                       ],
@@ -2436,7 +2436,7 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
           if (child != null) ...[
             if (_childExtrasLoading)
               const LinearProgressIndicator(minHeight: 2),
-            const SizedBox(height: 6),
+            SizedBox(height: 6),
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               dense: true,
@@ -2448,9 +2448,9 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
                     }),
               title: const Text('只显示英文内容'),
               subtitle: const Text('中文内容不会出现在推荐、每日计划和播放列表里。'),
-              secondary: const Icon(
+              secondary: Icon(
                 Icons.translate_rounded,
-                color: AppColors.forest,
+                color: context.palette.brandPrimary,
               ),
             ),
             SwitchListTile.adaptive(
@@ -2464,9 +2464,9 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
                     }),
               title: const Text('自动播放下一集'),
               subtitle: const Text('当前内容播完后，倒计时 3 秒进入下一集。'),
-              secondary: const Icon(
+              secondary: Icon(
                 Icons.skip_next_rounded,
-                color: AppColors.forest,
+                color: context.palette.brandPrimary,
               ),
             ),
             SwitchListTile.adaptive(
@@ -2480,9 +2480,9 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
                     }),
               title: const Text('自动跳过片头'),
               subtitle: const Text('内容设置了片头结束时间时，开场自动跳到正片。'),
-              secondary: const Icon(
+              secondary: Icon(
                 Icons.skip_next_rounded,
-                color: AppColors.forest,
+                color: context.palette.brandPrimary,
               ),
             ),
             SwitchListTile.adaptive(
@@ -2496,9 +2496,9 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
                     }),
               title: const Text('自动跳过片尾'),
               subtitle: const Text('到达片尾时间点时直接结束本集，进入完成结算。'),
-              secondary: const Icon(
+              secondary: Icon(
                 Icons.skip_previous_rounded,
-                color: AppColors.forest,
+                color: context.palette.brandPrimary,
               ),
             ),
             SwitchListTile.adaptive(
@@ -2512,9 +2512,9 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
                     }),
               title: const Text('默认显示字幕'),
               subtitle: const Text('内容有字幕轨道时默认打开。'),
-              secondary: const Icon(
+              secondary: Icon(
                 Icons.subtitles_rounded,
-                color: AppColors.forest,
+                color: context.palette.brandPrimary,
               ),
             ),
             SwitchListTile.adaptive(
@@ -2530,16 +2530,16 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
                     }),
               title: const Text('允许在播放器里切换字幕'),
               subtitle: const Text('关闭后，字幕开关与轨道选择会隐藏。'),
-              secondary: const Icon(
+              secondary: Icon(
                 Icons.closed_caption_off_rounded,
-                color: AppColors.forest,
+                color: context.palette.brandPrimary,
               ),
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(
+              leading: Icon(
                 Icons.subtitles_outlined,
-                color: AppColors.forest,
+                color: context.palette.brandPrimary,
               ),
               title: const Text('默认字幕语言'),
               subtitle: const Text('打开字幕时优先选择这一条轨道。'),
@@ -2581,11 +2581,11 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
           ),
           if (child != null) ...[
             if (_childExtrasLoading)
-              const LinearProgressIndicator(minHeight: 2),
-            const SizedBox(height: 6),
+              LinearProgressIndicator(minHeight: 2),
+            SizedBox(height: 6),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.speed_rounded, color: AppColors.forest),
+              leading: Icon(Icons.speed_rounded, color: context.palette.brandPrimary),
               title: const Text('默认播放速度'),
               trailing: DropdownButton<double>(
                 value: _profileSpeed(),
@@ -2606,9 +2606,9 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(
+              leading: Icon(
                 Icons.repeat_rounded,
-                color: AppColors.forest,
+                color: context.palette.brandPrimary,
               ),
               title: const Text('循环模式'),
               trailing: DropdownButton<String>(
@@ -2629,9 +2629,9 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(
+              leading: Icon(
                 Icons.queue_music_rounded,
-                color: AppColors.forest,
+                color: context.palette.brandPrimary,
               ),
               title: const Text('首页固定播放列表'),
               subtitle: const Text('孩子首页会显示这个列表的快捷入口。'),
@@ -2683,9 +2683,9 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
                   ),
           ),
           if (_childExtrasLoading) const LinearProgressIndicator(minHeight: 2),
-          const SizedBox(height: 6),
+          SizedBox(height: 6),
           if (child != null && _restrictions.isEmpty && !_childExtrasLoading)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
               child: Text('还没有受限内容。受限内容不会进入推荐、自动计划，也无法直接播放。'),
             ),
@@ -2694,7 +2694,7 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
               contentPadding: EdgeInsets.zero,
               leading: Icon(
                 mediaIcon(asString(item['type'], 'video')),
-                color: AppColors.coral,
+                color: context.palette.error,
               ),
               title: Text(asString(item['title'], '未命名内容')),
               subtitle: Text(
@@ -2730,18 +2730,18 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
             icon: Icons.download_rounded,
             onPressed: _exporting ? null : _exportData,
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: 10),
           AsyncActionButton(
             label: _importing ? '正在导入…' : '导入家庭数据（JSON）',
             icon: Icons.upload_file_rounded,
             onPressed: _importing ? null : _importData,
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: 6),
           Text(
             '导入会替换本机所有孩子档案与学习进度。适合换手机 / 重装后恢复；'
             '内容库（视频、词卡）不会被动。',
             style: theme.textTheme.labelSmall
-                ?.copyWith(color: AppColors.inkSoft),
+                ?.copyWith(color: context.palette.textSecondary),
           ),
         ],
       ),
@@ -2758,12 +2758,12 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
             subtitle: '家庭账号与家长密码分开管理',
             icon: Icons.shield_outlined,
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: 6),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(
+            leading: Icon(
               Icons.person_outline_rounded,
-              color: AppColors.forest,
+              color: context.palette.brandPrimary,
             ),
             title: Text(asString(state.user?['displayName'], '家庭管理员')),
             subtitle: Text(
@@ -2771,12 +2771,12 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
             ),
           ),
           // 单机没有登录账号密码，所以「修改登录密码」整行移除。
-          const Divider(),
+          Divider(),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(
+            leading: Icon(
               Icons.lock_reset_rounded,
-              color: AppColors.forest,
+              color: context.palette.brandPrimary,
             ),
             title: const Text('修改家长密码'),
             subtitle: const Text('用于进入家长中心和解除播放限制。'),
@@ -2790,11 +2790,11 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
     // 单机版：存储与部署讲的是服务端 OSS，本地没有这一层，整块移除。
 
     _aboutCard = SoftCard(
-      color: AppColors.mintSurface,
-      border: Border.all(color: AppColors.mintBorder),
+      color: context.palette.brandSubtle,
+      border: Border.all(color: context.palette.success.withValues(alpha: 0.35)),
       child: Row(
         children: [
-          const Icon(Icons.eco_rounded, color: AppColors.forest, size: 26),
+          Icon(Icons.eco_rounded, color: context.palette.brandPrimary, size: 26),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -3019,7 +3019,7 @@ class _SettingsNavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? AppColors.forest : AppColors.inkSoft;
+    final color = selected ? context.palette.brandPrimary : context.palette.textSecondary;
     return TvFocus(
       borderRadius: 12,
       onTap: onTap,
@@ -3030,10 +3030,10 @@ class _SettingsNavItem extends StatelessWidget {
           vertical: expanded ? 9 : 10,
         ),
         decoration: BoxDecoration(
-          color: selected ? AppColors.lime.withValues(alpha: 0.18) : Colors.transparent,
+          color: selected ? context.palette.brandSubtle.withValues(alpha: 0.18) : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: selected ? AppColors.moss.withValues(alpha: 0.35) : Colors.transparent,
+            color: selected ? context.palette.success.withValues(alpha: 0.35) : Colors.transparent,
           ),
         ),
         child: Row(
@@ -3316,13 +3316,13 @@ class _ChildProfileEditorScreenState extends State<ChildProfileEditorScreen> {
                                   height: 44,
                                   decoration: BoxDecoration(
                                     color: _avatar == avatar
-                                        ? AppColors.selectedTint
-                                        : AppColors.cream,
+                                        ? context.palette.brandSubtle
+                                        : context.palette.surfaceSecondary,
                                     borderRadius: BorderRadius.circular(13),
                                     border: Border.all(
                                       color: _avatar == avatar
-                                          ? AppColors.moss
-                                          : AppColors.line,
+                                          ? context.palette.success
+                                          : context.palette.borderDefault,
                                       width: _avatar == avatar ? 2 : 1,
                                     ),
                                   ),
@@ -3365,7 +3365,7 @@ class _ChildProfileEditorScreenState extends State<ChildProfileEditorScreen> {
                                     shape: BoxShape.circle,
                                     border: Border.all(
                                       color: _color == color
-                                          ? AppColors.ink
+                                          ? context.palette.textPrimary
                                           : Colors.transparent,
                                       width: 2.5,
                                     ),

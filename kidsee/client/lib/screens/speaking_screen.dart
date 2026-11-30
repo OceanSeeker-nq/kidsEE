@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
 import '../local/local_mode.dart';
@@ -118,15 +118,16 @@ class _SpeakingScreenState extends State<SpeakingScreen> {
     final avg = asInt(_stats['avgScore']);
     final best = asInt(_stats['bestScore']);
 
+    final p = context.palette;
     return Scaffold(
-      backgroundColor: AppColors.cream,
+      backgroundColor: p.backgroundPrimary,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
           tooltip: '返回',
           onPressed: () => Navigator.of(context).pop(),
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.ink),
+          icon: Icon(Icons.arrow_back_rounded, color: p.textPrimary),
         ),
         title: Text('我的录音', style: theme.textTheme.headlineSmall),
       ),
@@ -141,19 +142,19 @@ class _SpeakingScreenState extends State<SpeakingScreen> {
                   value: '$count',
                   label: '今日开口',
                   icon: Icons.mic_rounded,
-                  color: AppColors.forest,
+                  color: p.brandPrimary,
                 ),
                 StatTile(
                   value: '$avg',
                   label: '平均分',
                   icon: Icons.grade_rounded,
-                  color: AppColors.lilac,
+                  color: context.palette.categoryPurple,
                 ),
                 StatTile(
                   value: '$best',
                   label: '最好成绩',
                   icon: Icons.emoji_events_rounded,
-                  color: AppColors.coral,
+                  color: context.palette.error,
                 ),
               ],
             ),
@@ -192,6 +193,7 @@ class _RecordingTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final p = context.palette;
     final good = item.score >= 60;
     return SoftCard(
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
@@ -202,7 +204,7 @@ class _RecordingTile extends StatelessWidget {
             height: 44,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: good ? AppColors.selectedTint : AppColors.cream,
+              color: good ? p.brandSubtle : p.surfaceSecondary,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Text(
@@ -210,7 +212,7 @@ class _RecordingTile extends StatelessWidget {
               style: TextStyle(
                 fontWeight: FontWeight.w900,
                 fontSize: 15,
-                color: good ? AppColors.forest : AppColors.inkSoft,
+                color: good ? p.brandPrimary : p.textSecondary,
               ),
             ),
           ),
@@ -236,7 +238,7 @@ class _RecordingTile extends StatelessWidget {
           IconButton(
             tooltip: '删除',
             onPressed: onDelete,
-            icon: const Icon(Icons.delete_outline_rounded, size: 20, color: AppColors.inkSoft),
+            icon: Icon(Icons.delete_outline_rounded, size: 20, color: p.textSecondary),
           ),
         ],
       ),

@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:flutter/material.dart';
 
@@ -58,15 +58,16 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     // 原为 `width >= 760 ? 26 : 14`，改由统一自适应体系给出，避免 760 这个孤立阈值。
     final pad = Responsive.of(context).pagePadding;
 
+    final p = context.palette;
     return Scaffold(
-      backgroundColor: AppColors.cream,
+      backgroundColor: p.backgroundPrimary,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
           tooltip: '返回',
           onPressed: () => Navigator.of(context).pop(),
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.ink),
+          icon: Icon(Icons.arrow_back_rounded, color: p.textPrimary),
         ),
         title: Text('我的下载', style: theme.textTheme.headlineSmall),
         actions: [
@@ -115,13 +116,13 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                         height: 40,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: AppColors.lilac.withValues(alpha: 0.15),
+                          color: const Color(0xFF7870B0).withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.sd_storage_rounded,
                           size: 20,
-                          color: AppColors.lilac,
+                          color: context.palette.categoryPurple,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -163,6 +164,7 @@ class _DownloadRow extends StatelessWidget {
     final done = item.status == DownloadStatus.done;
     final failed = item.status == DownloadStatus.failed;
 
+    final p = context.palette;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: SoftCard(
@@ -173,12 +175,12 @@ class _DownloadRow extends StatelessWidget {
               width: 52,
               height: 52,
               decoration: BoxDecoration(
-                color: AppColors.cream,
+                color: p.surfaceSecondary,
                 borderRadius: BorderRadius.circular(12),
               ),
               clipBehavior: Clip.antiAlias,
               child: item.coverUrl.isEmpty
-                  ? const Icon(Icons.movie_outlined, size: 22, color: AppColors.inkSoft)
+                  ? Icon(Icons.movie_outlined, size: 22, color: p.textSecondary)
                   : NetworkCover(url: item.coverUrl, radius: 12),
             ),
             const SizedBox(width: 12),
@@ -192,16 +194,16 @@ class _DownloadRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleSmall,
                   ),
-                  const SizedBox(height: 3),
+                  SizedBox(height: 3),
                   if (done)
                     Text(
                       '已下载 · ${item.sizeLabel}',
-                      style: theme.textTheme.labelSmall?.copyWith(color: AppColors.moss),
+                      style: theme.textTheme.labelSmall?.copyWith(color: context.palette.success),
                     )
                   else if (failed)
                     Text(
                       '下载失败，点重试',
-                      style: theme.textTheme.labelSmall?.copyWith(color: AppColors.coral),
+                      style: theme.textTheme.labelSmall?.copyWith(color: context.palette.error),
                     )
                   else
                     Row(

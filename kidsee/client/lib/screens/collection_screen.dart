@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
 import '../local/local_app.dart';
@@ -91,15 +91,16 @@ class _CollectionScreenState extends State<CollectionScreen> {
     final detail = _detail;
     final summary = detail?.summary ?? widget.initialSummary;
 
+    final p = context.palette;
     return Scaffold(
-      backgroundColor: AppColors.cream,
+      backgroundColor: p.backgroundPrimary,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
           tooltip: '返回',
           onPressed: () => Navigator.of(context).pop(),
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.ink),
+          icon: Icon(Icons.arrow_back_rounded, color: p.textPrimary),
         ),
         title: Text(summary?.title ?? '主题', style: theme.textTheme.headlineSmall),
       ),
@@ -140,6 +141,7 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final p = context.palette;
     return SoftCard(
       padding: const EdgeInsets.all(20),
       child: Row(
@@ -149,16 +151,24 @@ class _Header extends StatelessWidget {
             height: 64,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [AppColors.softLilac, AppColors.selectedTint],
+              // 浅紫 → 浅绿的封面渐变：深色下换成低饱和的深紫 → 品牌浅底，
+              // 免得亮粉色块在深底上完全脱离层级。
+              gradient: LinearGradient(
+                colors: p.isDark
+                    ? [const Color(0xFF2E2A44), p.brandSubtle]
+                    : [AppColors.softLilac, context.palette.brandSubtle],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
               borderRadius: BorderRadius.circular(18),
             ),
             child: summary.icon.isNotEmpty
-                ? Text(summary.icon, style: const TextStyle(fontSize: 30))
-                : const Icon(Icons.collections_bookmark_rounded, color: AppColors.lilac, size: 30),
+                ? Text(summary.icon, style: TextStyle(fontSize: 30))
+                : Icon(
+                    Icons.collections_bookmark_rounded,
+                    color: p.categoryPurple,
+                    size: 30,
+                  ),
           ),
           const SizedBox(width: 16),
           Expanded(
@@ -173,7 +183,7 @@ class _Header extends StatelessWidget {
                 const SizedBox(height: 8),
                 Pill(
                   label: '${summary.itemCount} 个内容',
-                  color: AppColors.forest,
+                  color: p.brandPrimary,
                   compact: true,
                 ),
               ],
@@ -193,15 +203,18 @@ class _ItemTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final p = context.palette;
     return TvFocus(
       borderRadius: 18,
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: AppColors.paper,
+          color: p.surfacePrimary,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.line.withValues(alpha: 0.85)),
+          border: Border.all(
+            color: p.borderDefault.withValues(alpha: p.isDark ? 1 : 0.85),
+          ),
         ),
         child: Row(
           children: [
@@ -228,15 +241,20 @@ class _ItemTile extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleSmall,
                   ),
-                  const SizedBox(height: 4),
+                  SizedBox(height: 4),
                   Row(
                     children: [
                       if (item.levelCode.isNotEmpty) ...[
                         Pill(label: item.levelCode, compact: true),
-                        const SizedBox(width: 6),
+                        SizedBox(width: 6),
                       ],
                       if (item.category.isNotEmpty)
-                        Pill(label: item.category, color: AppColors.lilac, compact: true),
+                        Pill(
+                          label: item.category,
+                          // 分类紫是内容语义分类色；深色下由语义槽自动提亮。
+                          color: p.categoryPurple,
+                          compact: true,
+                        ),
                       const Spacer(),
                       if (item.durationSec > 0)
                         Text(
@@ -251,7 +269,7 @@ class _ItemTile extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            const Icon(Icons.chevron_right_rounded, color: AppColors.inkSoft),
+            Icon(Icons.chevron_right_rounded, color: p.textSecondary),
           ],
         ),
       ),

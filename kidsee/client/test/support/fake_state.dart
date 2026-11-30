@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:kidsee/app_scope.dart';
 import 'package:kidsee/app_state.dart';
 import 'package:kidsee/models.dart';
+import 'package:kidsee/theme.dart';
 
 /// 构造已登录的 AppState，用来渲染需要登录态的页面。
 ///
@@ -52,10 +53,36 @@ AppState loggedOutState() {
 ///
 /// 注意：必须提供 Scaffold。页面内部的 PopupMenuButton / InkWell 需要
 /// Material 祖先，否则会渲染异常并报出离奇的溢出错误。
-Widget wrapWithScope(AppState state, Widget child, {bool scaffold = true}) {
+Widget wrapWithScope(
+  AppState state,
+  Widget child, {
+  bool scaffold = true,
+}) {
   return AppScope(
     state: state,
     child: MaterialApp(
+      // 带上真实主题：否则 `context.palette` 会退化成 Material 默认色，
+      // 深色/三形态的回归完全测不到。
+      theme: buildTheme(),
+      darkTheme: buildTheme(brightness: Brightness.dark),
+      themeMode: ThemeMode.light,
+      home: scaffold ? Scaffold(body: child) : child,
+      debugShowCheckedModeBanner: false,
+    ),
+  );
+}
+
+/// 直接把页面包在**深色**主题里（深色回归用）。
+Widget wrapWithDarkScope(
+  AppState state,
+  Widget child, {
+  bool scaffold = true,
+  FormFactor formFactor = FormFactor.mobile,
+}) {
+  return AppScope(
+    state: state,
+    child: MaterialApp(
+      theme: buildTheme(formFactor: formFactor, brightness: Brightness.dark),
       home: scaffold ? Scaffold(body: child) : child,
       debugShowCheckedModeBanner: false,
     ),

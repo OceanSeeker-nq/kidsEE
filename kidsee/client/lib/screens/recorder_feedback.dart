@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:record/record.dart';
@@ -115,26 +115,33 @@ class _LiveWaveformState extends State<LiveWaveform> {
               active: widget.active,
               hasReal: _hasRealAmplitude,
               tooQuiet: tooQuiet,
+              // CustomPainter 拿不到 BuildContext，主题色由这里注入。
+              quietColor: context.palette.error,
+              realColor: context.palette.brandPrimary,
+              placeholderColor: context.palette.textSecondary,
             ),
             size: Size.infinite,
           ),
         ),
         if (widget.active && !_hasRealAmplitude)
-          const Padding(
-            padding: EdgeInsets.only(top: 2),
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
             child: Text(
               '波形示意（此设备拿不到实时音量）',
-              style: TextStyle(fontSize: 10, color: AppColors.inkSoft),
+              style: TextStyle(
+                fontSize: 10,
+                color: context.palette.textSecondary,
+              ),
             ),
           )
         else if (tooQuiet)
-          const Padding(
-            padding: EdgeInsets.only(top: 2),
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
             child: Text(
               '再大声一点～',
               style: TextStyle(
                 fontSize: 11,
-                color: AppColors.coral,
+                color: context.palette.error,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -150,20 +157,26 @@ class _WavePainter extends CustomPainter {
     required this.active,
     required this.hasReal,
     required this.tooQuiet,
+    required this.quietColor,
+    required this.realColor,
+    required this.placeholderColor,
   });
 
   final List<double> levels;
   final bool active;
   final bool hasReal;
   final bool tooQuiet;
+  final Color quietColor;
+  final Color realColor;
+  final Color placeholderColor;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (!active) return;
     final mid = size.height / 2;
     final color = tooQuiet
-        ? AppColors.coral
-        : (hasReal ? AppColors.forest : AppColors.inkSoft);
+        ? quietColor
+        : (hasReal ? realColor : placeholderColor);
     final paint = Paint()
       ..color = color.withValues(alpha: hasReal ? 0.8 : 0.28)
       ..strokeCap = StrokeCap.round;
@@ -261,12 +274,13 @@ class _StarRatingState extends State<StarRating>
   @override
   Widget build(BuildContext context) {
     final earned = StarRating.starsFor(widget.score);
+    final p = context.palette;
     if (earned == 0) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 6),
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
         child: Text(
           '再大声一点试试～',
-          style: TextStyle(fontSize: 14, color: AppColors.inkSoft),
+          style: TextStyle(fontSize: 14, color: p.textSecondary),
         ),
       );
     }
@@ -293,8 +307,8 @@ class _StarRatingState extends State<StarRating>
                       lit ? Icons.star_rounded : Icons.star_outline_rounded,
                       size: 26,
                       color: lit
-                          ? AppColors.sun
-                          : AppColors.inkSoft.withValues(alpha: 0.3),
+                          ? p.accent
+                          : p.textSecondary.withValues(alpha: 0.3),
                     ),
                   ),
                 );
@@ -304,11 +318,11 @@ class _StarRatingState extends State<StarRating>
         ),
         // 诚实标注：这不是发音准确度
         if (widget.showHint)
-          const Padding(
-            padding: EdgeInsets.only(top: 3),
+          Padding(
+            padding: const EdgeInsets.only(top: 3),
             child: Text(
               '这是开口鼓励分，不是发音准确度',
-              style: TextStyle(fontSize: 10, color: AppColors.inkSoft),
+              style: TextStyle(fontSize: 10, color: p.textSecondary),
             ),
           ),
       ],

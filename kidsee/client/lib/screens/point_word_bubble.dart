@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../theme.dart';
 
@@ -56,6 +56,7 @@ class _PointWordBubbleState extends State<PointWordBubble>
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return AnimatedBuilder(
       animation: _c,
       builder: (context, child) {
@@ -77,12 +78,17 @@ class _PointWordBubbleState extends State<PointWordBubble>
             duration: const Duration(milliseconds: 220),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.96),
+              // 播放器上的悬浮词卡：不透明底（要盖住视频帧），
+              // 但颜色必须跟主题走 —— 深色下纯白会变成刺眼的亮块。
+              color: p.surfaceRaised.withValues(alpha: 0.96),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.sun.withValues(alpha: 0.7), width: 1.5),
+              border: Border.all(
+                color: p.accent.withValues(alpha: 0.7),
+                width: 1.5,
+              ),
               boxShadow: [
                 BoxShadow(
-                  color: AppColors.sun.withValues(alpha: 0.28),
+                  color: p.accent.withValues(alpha: p.isDark ? 0.18 : 0.28),
                   blurRadius: 18,
                   spreadRadius: 1,
                 ),
@@ -97,17 +103,17 @@ class _PointWordBubbleState extends State<PointWordBubble>
                   children: [
                     Text(
                       _text,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 19,
                         fontWeight: FontWeight.w900,
-                        color: AppColors.ink,
+                        color: p.textPrimary,
                       ),
                     ),
                     const SizedBox(width: 8),
                     if (_phonetic.isNotEmpty)
                       Text(
                         _phonetic,
-                        style: const TextStyle(fontSize: 11, color: AppColors.inkSoft),
+                        style: TextStyle(fontSize: 11, color: p.textSecondary),
                       ),
                     const SizedBox(width: 8),
                     InkResponse(
@@ -116,13 +122,13 @@ class _PointWordBubbleState extends State<PointWordBubble>
                       child: Container(
                         padding: const EdgeInsets.all(5),
                         decoration: BoxDecoration(
-                          color: AppColors.forest.withValues(alpha: 0.12),
+                          color: p.brandPrimary.withValues(alpha: 0.12),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.volume_up_rounded,
                           size: 16,
-                          color: AppColors.forest,
+                          color: p.brandPrimary,
                         ),
                       ),
                     ),
@@ -130,10 +136,10 @@ class _PointWordBubbleState extends State<PointWordBubble>
                     InkResponse(
                       onTap: widget.onDismiss,
                       radius: 16,
-                      child: const Icon(
+                      child: Icon(
                         Icons.close_rounded,
                         size: 15,
-                        color: AppColors.inkSoft,
+                        color: p.textSecondary,
                       ),
                     ),
                   ],
@@ -142,12 +148,12 @@ class _PointWordBubbleState extends State<PointWordBubble>
                   const SizedBox(height: 6),
                   Text(
                     _meaning,
-                    style: const TextStyle(fontSize: 13, color: AppColors.ink),
+                    style: TextStyle(fontSize: 13, color: p.textPrimary),
                   ),
                   const SizedBox(height: 2),
-                  const Text(
+                  Text(
                     '点单词可收起，点喇叭听发音',
-                    style: TextStyle(fontSize: 10, color: AppColors.inkSoft),
+                    style: TextStyle(fontSize: 10, color: p.textSecondary),
                   ),
                 ],
               ],

@@ -1,4 +1,4 @@
-import 'dart:io';
+﻿import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
@@ -45,12 +45,12 @@ class WordVisual extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              AppColors.lime.withValues(alpha: 0.22),
-              AppColors.moss.withValues(alpha: 0.1),
+              context.palette.brandSubtle,
+              context.palette.success.withValues(alpha: 0.1),
             ],
           ),
           borderRadius: BorderRadius.circular(radius),
-          border: Border.all(color: AppColors.line),
+          border: Border.all(color: context.palette.borderDefault),
         ),
         child: Text(
           emoji,
@@ -96,16 +96,16 @@ class WordVisual extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: AppColors.cream,
+        color: context.palette.surfaceSecondary,
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: AppColors.line),
+        border: Border.all(color: context.palette.borderDefault),
       ),
       child: Text(
         letter,
         style: TextStyle(
           fontSize: size * 0.42,
           fontWeight: FontWeight.w900,
-          color: AppColors.moss,
+          color: context.palette.success,
         ),
       ),
     );
@@ -164,9 +164,9 @@ class _WordSpeakButtonState extends State<WordSpeakButton> {
           padding: EdgeInsets.symmetric(horizontal: hasLabel ? 14 : 0),
           constraints: BoxConstraints(minWidth: widget.size),
           decoration: BoxDecoration(
-            color: AppColors.forest.withValues(alpha: 0.1),
+            color: context.palette.brandPrimary.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(99),
-            border: Border.all(color: AppColors.forest.withValues(alpha: 0.28)),
+            border: Border.all(color: context.palette.brandPrimary.withValues(alpha: 0.28)),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -182,16 +182,16 @@ class _WordSpeakButtonState extends State<WordSpeakButton> {
                 Icon(
                   Icons.volume_up_rounded,
                   size: widget.size * 0.48,
-                  color: AppColors.forest,
+                  color: context.palette.brandPrimary,
                 ),
               if (hasLabel) ...[
                 const SizedBox(width: 6),
                 Text(
                   widget.label!,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.forest,
+                    color: context.palette.brandPrimary,
                   ),
                 ),
               ],

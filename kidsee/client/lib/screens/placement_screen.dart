@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
 import '../local/local_mode.dart';
@@ -189,7 +189,7 @@ class _PlacementScreenState extends State<PlacementScreen> {
                     title: '词库里还没有词',
                     message: '先在「内容管理 → 单词卡」里添加一些词，才能出题测级。',
                     icon: Icons.abc_rounded,
-                    action: FilledButton(onPressed: _load, child: const Text('重新检查')),
+                    action: FilledButton(onPressed: _load, child: Text('重新检查')),
                   ),
                 )
               else ...[
@@ -200,8 +200,8 @@ class _PlacementScreenState extends State<PlacementScreen> {
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.lightbulb_outline_rounded,
-                              size: 18, color: AppColors.moss),
+                          Icon(Icons.lightbulb_outline_rounded,
+                              size: 18, color: context.palette.success),
                           const SizedBox(width: 8),
                           Text('怎么答', style: theme.textTheme.titleSmall),
                         ],
@@ -369,22 +369,25 @@ class _OptionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return TvFocus(
       borderRadius: 99,
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         decoration: BoxDecoration(
-          color: selected ? AppColors.forest : Colors.white,
+          color: selected ? p.brandPrimary : p.surfacePrimary,
           borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: selected ? AppColors.forest : AppColors.line),
+          border: Border.all(
+            color: selected ? p.brandPrimary : p.borderDefault,
+          ),
         ),
         child: Text(
           label,
           style: TextStyle(
             fontSize: 13,
             fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-            color: selected ? Colors.white : AppColors.inkSoft,
+            color: selected ? p.onBrandPrimary : p.textSecondary,
           ),
         ),
       ),

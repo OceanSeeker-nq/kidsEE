@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
 import '../local/local_mode.dart';
@@ -253,9 +253,9 @@ class _FilterLabel extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: active ? AppColors.selectedTint : Colors.white,
+        color: active ? context.palette.brandSubtle : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: active ? AppColors.moss.withValues(alpha: 0.45) : AppColors.line),
+        border: Border.all(color: active ? context.palette.success.withValues(alpha: 0.45) : context.palette.borderDefault),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -265,10 +265,10 @@ class _FilterLabel extends StatelessWidget {
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-              color: active ? AppColors.forest : AppColors.inkSoft,
+              color: active ? context.palette.brandPrimary : context.palette.textSecondary,
             ),
           ),
-          const Icon(Icons.arrow_drop_down_rounded, size: 18, color: AppColors.inkSoft),
+          Icon(Icons.arrow_drop_down_rounded, size: 18, color: context.palette.textSecondary),
         ],
       ),
     );
@@ -294,13 +294,13 @@ class _AdminWordTile extends StatelessWidget {
             height: 40,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: word.isSentence ? AppColors.peach : AppColors.cream,
+              color: word.isSentence ? AppColors.peach : context.palette.surfaceSecondary,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(
               word.isSentence ? Icons.format_quote_rounded : Icons.abc_rounded,
               size: 20,
-              color: AppColors.inkSoft,
+              color: context.palette.textSecondary,
             ),
           ),
           const SizedBox(width: 12),
@@ -315,14 +315,14 @@ class _AdminWordTile extends StatelessWidget {
                       style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
                     ),
                     if (word.phonetic.isNotEmpty) ...[
-                      const SizedBox(width: 6),
+                      SizedBox(width: 6),
                       Text(word.phonetic, style: theme.textTheme.labelSmall),
                     ],
-                    const SizedBox(width: 8),
+                    SizedBox(width: 8),
                     Pill(label: 'P${word.levelId}', compact: true),
                     if (word.category.isNotEmpty) ...[
-                      const SizedBox(width: 5),
-                      Pill(label: word.category, color: AppColors.lilac, compact: true),
+                      SizedBox(width: 5),
+                      Pill(label: word.category, color: context.palette.categoryPurple, compact: true),
                     ],
                   ],
                 ),
@@ -339,12 +339,12 @@ class _AdminWordTile extends StatelessWidget {
           IconButton(
             tooltip: '编辑',
             onPressed: onEdit,
-            icon: const Icon(Icons.edit_outlined, size: 19),
+            icon: Icon(Icons.edit_outlined, size: 19),
           ),
           IconButton(
             tooltip: '归档',
             onPressed: onArchive,
-            icon: const Icon(Icons.archive_outlined, size: 19, color: AppColors.inkSoft),
+            icon: Icon(Icons.archive_outlined, size: 19, color: context.palette.textSecondary),
           ),
         ],
       ),
@@ -522,10 +522,10 @@ class _WordEditDialogState extends State<WordEditDialog> {
               ],
             ),
             if (_error != null) ...[
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               Text(
                 _error!,
-                style: theme.textTheme.bodySmall?.copyWith(color: AppColors.coral),
+                style: theme.textTheme.bodySmall?.copyWith(color: context.palette.error),
               ),
             ],
           ],

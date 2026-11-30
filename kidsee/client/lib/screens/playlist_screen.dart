@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../errors.dart';
 import '../local/local_app.dart';
@@ -117,7 +117,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
         child: SafeArea(
           child: RefreshIndicator(
             onRefresh: _load,
-            color: AppColors.moss,
+            color: context.palette.success,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: EdgeInsets.fromLTRB(pad, 10, pad, 30),
@@ -155,10 +155,10 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                   SoftCard(
                     child: Column(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.lock_outline_rounded,
                           size: 40,
-                          color: AppColors.forest,
+                          color: context.palette.brandPrimary,
                         ),
                         const SizedBox(height: 10),
                         Text('这个播单需要家长解锁', style: theme.textTheme.titleLarge),
@@ -262,17 +262,19 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                                     SizedBox(
                                       width: 30,
                                       child: _items[i].completed
-                                          ? const Icon(
+                                          ? Icon(
                                               Icons.check_circle_rounded,
                                               size: 19,
-                                              color: AppColors.moss,
+                                              color: context.palette.success,
                                             )
                                           : Text(
                                               '${i + 1}',
                                               textAlign: TextAlign.center,
                                               style: theme.textTheme.labelMedium
                                                   ?.copyWith(
-                                                    color: AppColors.inkSoft,
+                                                    color: context
+                                                        .palette
+                                                        .textSecondary,
                                                   ),
                                             ),
                                     ),
@@ -310,9 +312,10 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                                                                     .durationSec)
                                                             .clamp(0.0, 1.0),
                                                   minHeight: 3,
+                                                  // 叠在封面图上的进度条：底色跟随图片，保持白/黄高对比。
                                                   backgroundColor:
                                                       Colors.black26,
-                                                  color: AppColors.sun,
+                                                  color: context.palette.accent,
                                                 ),
                                               ),
                                             ),
@@ -346,7 +349,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                                       _items[i].mediaType == 'audio'
                                           ? Icons.headphones_rounded
                                           : Icons.play_circle_outline_rounded,
-                                      color: AppColors.forest,
+                                      color: context.palette.brandPrimary,
                                       size: 22,
                                     ),
                                   ],

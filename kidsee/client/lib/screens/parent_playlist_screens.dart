@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../local/local_mode.dart';
 import '../models.dart';
@@ -188,18 +188,18 @@ class _ParentPlaylistScreenState extends State<ParentPlaylistScreen> {
           else
             for (final playlist in _playlists) ...[
               _playlistCard(playlist),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
             ],
-          const SizedBox(height: 4),
+          SizedBox(height: 4),
           SoftCard(
-            color: AppColors.mintSurface,
-            border: Border.all(color: AppColors.mintBorder),
+            color: context.palette.brandSubtle,
+            border: Border.all(color: context.palette.success.withValues(alpha: 0.35)),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
+                Icon(
                   Icons.lock_outline_rounded,
-                  color: AppColors.forest,
+                  color: context.palette.brandPrimary,
                   size: 22,
                 ),
                 const SizedBox(width: 10),
@@ -256,7 +256,7 @@ class _ParentPlaylistScreenState extends State<ParentPlaylistScreen> {
                           ),
                         ),
                         if (playlist.locked)
-                          const Pill(label: '家长锁定', color: AppColors.coral),
+                          Pill(label: '家长锁定', color: context.palette.error),
                       ],
                     ),
                     if (playlist.description.isNotEmpty) ...[
@@ -268,7 +268,7 @@ class _ParentPlaylistScreenState extends State<ParentPlaylistScreen> {
                         style: theme.textTheme.bodySmall,
                       ),
                     ],
-                    const SizedBox(height: 8),
+                    SizedBox(height: 8),
                     Text(
                       '${playlist.itemCount} 集 · ${durationLabel(playlist.totalDurationSec)}'
                       '${playlist.updatedAt.isEmpty ? '' : ' · 更新于 ${shortDate(playlist.updatedAt.split('T').first)}'}',
@@ -277,8 +277,8 @@ class _ParentPlaylistScreenState extends State<ParentPlaylistScreen> {
                   ],
                 ),
               ),
-              const SizedBox(width: 6),
-              const Icon(Icons.chevron_right_rounded, color: AppColors.inkSoft),
+              SizedBox(width: 6),
+              Icon(Icons.chevron_right_rounded, color: context.palette.textSecondary),
             ],
           ),
         ),
@@ -603,9 +603,9 @@ class _PlaylistEditScreenState extends State<PlaylistEditScreen> {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        SizedBox(width: 8),
                         if (_summary.locked)
-                          const Pill(label: '家长锁定', color: AppColors.coral),
+                          Pill(label: '家长锁定', color: context.palette.error),
                       ],
                     ),
                     if (_summary.description.isNotEmpty) ...[
@@ -653,7 +653,7 @@ class _PlaylistEditScreenState extends State<PlaylistEditScreen> {
               OutlinedButton.icon(
                 onPressed: _deleting ? null : _delete,
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.coral,
+                  foregroundColor: context.palette.error,
                 ),
                 icon: const Icon(Icons.delete_outline_rounded, size: 18),
                 label: Text(_deleting ? '删除中…' : '删除播单'),
@@ -693,7 +693,7 @@ class _PlaylistEditScreenState extends State<PlaylistEditScreen> {
                 child: Container(
                   padding: const EdgeInsets.fromLTRB(8, 7, 2, 7),
                   decoration: BoxDecoration(
-                    color: AppColors.cream,
+                    color: context.palette.surfaceSecondary,
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Row(
@@ -704,7 +704,7 @@ class _PlaylistEditScreenState extends State<PlaylistEditScreen> {
                           '${i + 1}',
                           textAlign: TextAlign.center,
                           style: theme.textTheme.labelMedium?.copyWith(
-                            color: AppColors.inkSoft,
+                            color: context.palette.textSecondary,
                           ),
                         ),
                       ),
@@ -761,10 +761,10 @@ class _PlaylistEditScreenState extends State<PlaylistEditScreen> {
                         tooltip: '移出播单',
                         visualDensity: VisualDensity.compact,
                         onPressed: () => _removeItem(_items[i]),
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.close_rounded,
                           size: 19,
-                          color: AppColors.coral,
+                          color: context.palette.error,
                         ),
                       ),
                     ],
@@ -897,7 +897,7 @@ class _EpisodePickerSheetState extends State<_EpisodePickerSheet> {
                     },
                     secondary: Icon(
                       mediaIcon(widget.mediaType),
-                      color: AppColors.forest,
+                      color: context.palette.brandPrimary,
                     ),
                     title: Text(
                       '${asInt(episode['episodeNo'])}. ${asString(episode['title'])}',
@@ -1048,9 +1048,9 @@ class _PlaylistMetaDialogState extends State<_PlaylistMetaDialog> {
               onChanged: (value) => setState(() => _locked = value),
               title: const Text('家长锁定'),
               subtitle: const Text('锁定后孩子端不显示，需要家长验证才能打开。'),
-              secondary: const Icon(
+              secondary: Icon(
                 Icons.lock_outline_rounded,
-                color: AppColors.forest,
+                color: context.palette.brandPrimary,
               ),
             ),
             if (_error != null)
@@ -1058,7 +1058,7 @@ class _PlaylistMetaDialogState extends State<_PlaylistMetaDialog> {
                 _error!,
                 style: Theme.of(
                   context,
-                ).textTheme.bodySmall?.copyWith(color: AppColors.coral),
+                ).textTheme.bodySmall?.copyWith(color: context.palette.error),
               ),
           ],
         ),

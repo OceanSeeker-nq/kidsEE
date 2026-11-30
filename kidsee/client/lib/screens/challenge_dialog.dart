@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../models.dart';
 import '../theme.dart';
@@ -13,8 +13,9 @@ class AlertDialogQ extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final p = context.palette;
     return Dialog(
-      backgroundColor: AppColors.paper,
+      backgroundColor: p.surfaceRaised,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 460),
@@ -31,12 +32,12 @@ class AlertDialogQ extends StatelessWidget {
                     height: 52,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: AppColors.sun.withValues(alpha: 0.28),
+                      color: p.accent.withValues(alpha: p.isDark ? 0.18 : 0.28),
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.emoji_events_rounded,
-                      color: AppColors.inkGoldDeep,
+                      color: p.dataGoldStrong,
                       size: 28,
                     ),
                   ),
@@ -50,7 +51,7 @@ class AlertDialogQ extends StatelessWidget {
                         Text(
                           '${challenge.fromLevelCode ?? '当前级别'} → ${challenge.toLevelCode ?? '下一级'}',
                           style: theme.textTheme.labelMedium?.copyWith(
-                            color: AppColors.forest,
+                            color: p.brandPrimary,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -65,7 +66,7 @@ class AlertDialogQ extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: AppColors.cream,
+                  color: p.surfaceSecondary,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Text(

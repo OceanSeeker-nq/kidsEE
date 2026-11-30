@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:flutter/material.dart';
 
@@ -180,7 +180,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final result = await showModalBottomSheet<String?>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.paper,
+      backgroundColor: context.palette.surfaceRaised,
       builder: (sheetContext) {
         var draft = _query;
         return Padding(
@@ -318,7 +318,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       padded: false,
       child: RefreshIndicator(
         onRefresh: () => _load(silent: true),
-        color: AppColors.moss,
+        color: context.palette.success,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
@@ -347,7 +347,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         Pill(
                           label: '${state.activeProfile?.levelCode ?? ''} ${state.home?.level.name ?? ''}'.trim(),
                           icon: Icons.stairs_rounded,
-                          color: AppColors.forest,
+                          color: context.palette.brandPrimary,
                         ),
                       ],
                     ),
@@ -370,7 +370,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: theme.textTheme.bodyMedium?.copyWith(
-                                          color: _query.isEmpty ? AppColors.inkSoft : AppColors.ink,
+                                          color: _query.isEmpty
+                                              ? context.palette.textSecondary
+                                              : context.palette.textPrimary,
                                           fontWeight: _query.isEmpty ? FontWeight.w400 : FontWeight.w800,
                                         ),
                                       ),
@@ -429,10 +431,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
                             const Divider(height: 14),
                             Row(
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.history_rounded,
                                   size: 15,
-                                  color: AppColors.inkSoft,
+                                  color: context.palette.textSecondary,
                                 ),
                                 const SizedBox(width: 6),
                                 Expanded(
@@ -466,15 +468,17 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                                     vertical: 5,
                                                   ),
                                                   decoration: BoxDecoration(
-                                                    color: AppColors.cream,
+                                                    color: context.palette.surfaceSecondary,
                                                     borderRadius: BorderRadius.circular(99),
-                                                    border: Border.all(color: AppColors.line),
+                                                    border: Border.all(
+                                                      color: context.palette.borderDefault,
+                                                    ),
                                                   ),
                                                   child: Text(
                                                     h,
-                                                    style: const TextStyle(
+                                                    style: TextStyle(
                                                       fontSize: 12,
-                                                      color: AppColors.inkSoft,
+                                                      color: context.palette.textSecondary,
                                                     ),
                                                   ),
                                                 ),
@@ -501,12 +505,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                     showAppSnack(context, '搜索历史已清空');
                                   },
                                   radius: 16,
-                                  child: const Padding(
-                                    padding: EdgeInsets.all(4),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(4),
                                     child: Icon(
                                       Icons.delete_sweep_outlined,
                                       size: 16,
-                                      color: AppColors.inkSoft,
+                                      color: context.palette.textSecondary,
                                     ),
                                   ),
                                 ),
@@ -762,6 +766,7 @@ class _FilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return TvFocus(
       borderRadius: 99,
       onTap: onTap,
@@ -769,15 +774,19 @@ class _FilterChip extends StatelessWidget {
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? AppColors.selectedTint : Colors.white,
+          color: selected ? p.brandSubtle : p.surfacePrimary,
           borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: selected ? AppColors.moss.withValues(alpha: 0.45) : AppColors.line),
+          border: Border.all(
+            color: selected
+                ? p.success.withValues(alpha: 0.45)
+                : p.borderDefault,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 15, color: selected ? AppColors.forest : AppColors.inkSoft),
+              Icon(icon, size: 15, color: selected ? p.brandPrimary : p.textSecondary),
               const SizedBox(width: 5),
             ],
             Text(
@@ -785,7 +794,7 @@ class _FilterChip extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: selected ? AppColors.forest : AppColors.inkSoft,
+                color: selected ? p.brandPrimary : p.textSecondary,
               ),
             ),
           ],
@@ -810,6 +819,7 @@ class _LevelFilter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     var label = selectedId == null ? '全部级别' : 'P$selectedId';
     if (selectedId != null) {
       for (final level in levels) {
@@ -833,7 +843,7 @@ class _LevelFilter extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(child: Text(level.name)),
                 if (level.id == currentId)
-                  const Pill(label: '当前', color: AppColors.moss, compact: true),
+                  Pill(label: '当前', color: context.palette.success, compact: true),
               ],
             ),
           ),
@@ -841,24 +851,32 @@ class _LevelFilter extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
         decoration: BoxDecoration(
-          color: selectedId != null ? AppColors.selectedTint : Colors.white,
+          color: selectedId != null ? p.brandSubtle : p.surfacePrimary,
           borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: selectedId != null ? AppColors.moss.withValues(alpha: 0.45) : AppColors.line),
+          border: Border.all(
+            color: selectedId != null
+                ? p.success.withValues(alpha: 0.45)
+                : p.borderDefault,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.stairs_rounded, size: 15, color: selectedId != null ? AppColors.forest : AppColors.inkSoft),
+            Icon(
+              Icons.stairs_rounded,
+              size: 15,
+              color: selectedId != null ? p.brandPrimary : p.textSecondary,
+            ),
             const SizedBox(width: 5),
             Text(
               label,
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: selectedId != null ? FontWeight.w800 : FontWeight.w600,
-                color: selectedId != null ? AppColors.forest : AppColors.inkSoft,
+                color: selectedId != null ? p.brandPrimary : p.textSecondary,
               ),
             ),
-            const Icon(Icons.arrow_drop_down_rounded, size: 18, color: AppColors.inkSoft),
+            Icon(Icons.arrow_drop_down_rounded, size: 18, color: p.textSecondary),
           ],
         ),
       ),
@@ -874,6 +892,7 @@ class _CategoryFilter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final unique = <String>[];
     for (final row in categories) {
       final value = row['category']?.toString() ?? '';
@@ -889,24 +908,32 @@ class _CategoryFilter extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
         decoration: BoxDecoration(
-          color: selected != null ? AppColors.selectedTint : Colors.white,
+          color: selected != null ? p.brandSubtle : p.surfacePrimary,
           borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: selected != null ? AppColors.moss.withValues(alpha: 0.45) : AppColors.line),
+          border: Border.all(
+            color: selected != null
+                ? p.success.withValues(alpha: 0.45)
+                : p.borderDefault,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.sell_outlined, size: 15, color: selected != null ? AppColors.forest : AppColors.inkSoft),
+            Icon(
+              Icons.sell_outlined,
+              size: 15,
+              color: selected != null ? p.brandPrimary : p.textSecondary,
+            ),
             const SizedBox(width: 5),
             Text(
               selected ?? '全部主题',
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: selected != null ? FontWeight.w800 : FontWeight.w600,
-                color: selected != null ? AppColors.forest : AppColors.inkSoft,
+                color: selected != null ? p.brandPrimary : p.textSecondary,
               ),
             ),
-            const Icon(Icons.arrow_drop_down_rounded, size: 18, color: AppColors.inkSoft),
+            Icon(Icons.arrow_drop_down_rounded, size: 18, color: p.textSecondary),
           ],
         ),
       ),
@@ -922,17 +949,22 @@ class ContentGridCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final p = context.palette;
     return TvFocus(
       borderRadius: 20,
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
-          color: AppColors.paper,
+          color: p.surfacePrimary,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.line.withValues(alpha: 0.85)),
+          border: Border.all(
+            color: p.borderDefault.withValues(alpha: p.isDark ? 1 : 0.85),
+          ),
           boxShadow: [
             BoxShadow(
-              color: AppColors.ink.withValues(alpha: 0.04),
+              color: p.isDark
+                  ? const Color(0x33000000)
+                  : context.palette.textPrimary.withValues(alpha: 0.04),
               blurRadius: 18,
               offset: const Offset(0, 8),
             ),
@@ -952,8 +984,9 @@ class ContentGridCard extends StatelessWidget {
                     top: 9,
                     child: Pill(
                       label: item.levelCode,
-                      color: AppColors.forest,
-                      background: Colors.white.withValues(alpha: 0.9),
+                      color: p.brandPrimary,
+                      // 封面上的浮标：底必须是「不透明表面色」，否则深色下白底。
+                      background: p.surfaceRaised.withValues(alpha: 0.9),
                       compact: true,
                     ),
                   ),
@@ -969,7 +1002,9 @@ class ContentGridCard extends StatelessWidget {
                       child: Icon(
                         item.favorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                         size: 14,
-                        color: item.favorite ? AppColors.coral : Colors.white,
+                        // 这里是叠在封面图上的「深色遮罩小圆」上的图标，
+                        // 底色永远是半透黑（图片内容，不跟主题），所以保持白色。
+                        color: item.favorite ? p.error : Colors.white,
                       ),
                     ),
                   ),
@@ -1020,8 +1055,13 @@ class ContentGridCard extends StatelessWidget {
                     children: [
                       Pill(
                         label: item.isCore ? '核心' : '拓展',
-                        color: item.isCore ? AppColors.forest : AppColors.lilac,
-                        background: (item.isCore ? AppColors.lime : AppColors.lilac).withValues(alpha: 0.14),
+                        color: item.isCore
+                            ? p.brandPrimary
+                            : p.categoryPurple,
+                        background: (item.isCore
+                                ? (p.isDark ? p.success : AppColors.lime)
+                                : p.categoryPurple)
+                            .withValues(alpha: 0.14),
                         compact: true,
                       ),
                       const Spacer(),

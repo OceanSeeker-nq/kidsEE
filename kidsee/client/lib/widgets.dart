@@ -28,30 +28,48 @@ class PageFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      // 深色下不能沿用浅色渐变（会变成「浅底深字」）。
+      // 深色用一套同色相的「深墨绿」渐变，只有 3~4 个亮度步进，
+      // 保证和 palette.backgroundPrimary(#16201B) 属于同一个视觉家族。
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFFDF8EC), Color(0xFFF7F1E3), Color(0xFFF2F6E9)],
+          colors: dark
+              ? const [Color(0xFF141C18), Color(0xFF18211C), Color(0xFF161F1A)]
+              : const [Color(0xFFFDF8EC), Color(0xFFF7F1E3), Color(0xFFF2F6E9)],
         ),
       ),
       child: Stack(
         children: [
-          const Positioned(
+          // 光斑在深色下：
+          // 1) 最低一档只保留 alpha 0.12 —— 否则浅奶油色块贴在深底上会像脏点；
+          // 2) 色相换成低饱和的墨绿/苔绿，而不是阳光黄/薄荷青。
+          Positioned(
             top: -160,
             right: -100,
-            child: _Blob(size: 420, color: Color(0x33F7C357)),
+            child: _Blob(
+              size: 420,
+              color: dark ? const Color(0x334A6B57) : const Color(0x33F7C357),
+            ),
           ),
-          const Positioned(
+          Positioned(
             bottom: -180,
             left: -130,
-            child: _Blob(size: 460, color: Color(0x2E93C47D)),
+            child: _Blob(
+              size: 460,
+              color: dark ? const Color(0x2E3E5B49) : const Color(0x2E93C47D),
+            ),
           ),
-          const Positioned(
+          Positioned(
             top: 220,
             left: -160,
-            child: _Blob(size: 300, color: Color(0x22A8D6D6)),
+            child: _Blob(
+              size: 300,
+              color: dark ? const Color(0x222F4A40) : const Color(0x22A8D6D6),
+            ),
           ),
           SafeArea(
             child: LayoutBuilder(
@@ -118,7 +136,8 @@ class BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textColor = light ? Colors.white : AppColors.ink;
+    final p = context.palette;
+    final textColor = light ? Colors.white : p.textPrimary;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -127,9 +146,12 @@ class BrandMark extends StatelessWidget {
           height: size,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(size * 0.28),
+            // 深色下阴影不可见，改用 0 阴影（logo 本身自带底色）。
             boxShadow: [
               BoxShadow(
-                color: AppColors.ink.withValues(alpha: 0.10),
+                color: p.isDark
+                    ? Colors.black.withValues(alpha: 0.45)
+                    : AppColors.ink.withValues(alpha: 0.10),
                 blurRadius: 18,
                 offset: const Offset(0, 8),
               ),
@@ -202,17 +224,23 @@ class SoftCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 默认色必须在 build 里解析：`const` 默认参数拿不到 [BuildContext]，
+    // 写死 `AppColors.paper` 会让深色主题下的卡片依旧是白底。
+    final p = context.palette;
     final content = AnimatedContainer(
       duration: const Duration(milliseconds: 180),
       padding: padding,
       decoration: BoxDecoration(
-        color: color ?? AppColors.paper,
+        color: color ?? p.surfacePrimary,
         borderRadius: BorderRadius.circular(radius),
-        border: border ?? Border.all(color: AppColors.line.withValues(alpha: 0.8)),
+        border: border ?? Border.all(color: p.borderDefault.withValues(alpha: p.isDark ? 1 : 0.8)),
+        // 深色下阴影几乎不可见，改用一层极淡的黑色抬升，避免卡片陷入背景。
         boxShadow: shadow
             ? [
                 BoxShadow(
-                  color: AppColors.ink.withValues(alpha: 0.045),
+                  color: p.isDark
+                      ? const Color(0x33000000)
+                      : AppColors.ink.withValues(alpha: 0.045),
                   blurRadius: 28,
                   offset: const Offset(0, 12),
                 ),
@@ -240,7 +268,7 @@ class TvFocus extends StatefulWidget {
     this.onLongPress,
     this.borderRadius = 20,
     this.autofocus = false,
-    this.focusColor = AppColors.sun,
+    this.focusColor,
     this.scale = 1.012,
     this.semanticLabel,
     this.semanticHint,
@@ -256,7 +284,12 @@ class TvFocus extends StatefulWidget {
   final VoidCallback? onLongPress;
   final double borderRadius;
   final bool autofocus;
-  final Color focusColor;
+
+  /// 焦点环颜色。
+  ///
+  /// 传 null（默认）时读 `context.palette.focusRing` —— 深色下会自动换成
+  /// 更亮的阳光黄，保证深底上依然有 3:1 的可见度。
+  final Color? focusColor;
   final double scale;
 
   /// 读屏标签。用于「只有图标、没有文字」的可点击元素，如底部导航图标。
@@ -333,6 +366,7 @@ class _TvFocusState extends State<TvFocus> {
   }
 
   Widget _buildInteractive(BuildContext context, BorderRadius radius, bool interactive) {
+    final focusColor = widget.focusColor ?? context.palette.focusRing;
     return FocusableActionDetector(
       autofocus: widget.autofocus,
       enabled: interactive,
@@ -364,20 +398,20 @@ class _TvFocusState extends State<TvFocus> {
               if (_pressed != value) setState(() => _pressed = value);
             },
             borderRadius: radius,
-            splashColor: widget.focusColor.withValues(alpha: 0.12),
-            highlightColor: widget.focusColor.withValues(alpha: 0.06),
+            splashColor: focusColor.withValues(alpha: 0.12),
+            highlightColor: focusColor.withValues(alpha: 0.06),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 140),
               foregroundDecoration: BoxDecoration(
                 borderRadius: radius,
                 border: Border.all(
-                  color: _focused ? widget.focusColor : Colors.transparent,
+                  color: _focused ? focusColor : Colors.transparent,
                   width: _focused ? 3 : 3,
                 ),
                 boxShadow: _focused
                     ? [
                         BoxShadow(
-                          color: widget.focusColor.withValues(alpha: 0.45),
+                          color: focusColor.withValues(alpha: 0.45),
                           blurRadius: 22,
                           spreadRadius: 2,
                         ),
@@ -385,7 +419,8 @@ class _TvFocusState extends State<TvFocus> {
                     : _hovered
                         ? [
                             BoxShadow(
-                              color: AppColors.ink.withValues(alpha: 0.10),
+                              color: context.palette.textPrimary
+                                  .withValues(alpha: 0.10),
                               blurRadius: 20,
                               offset: const Offset(0, 8),
                             ),
@@ -476,18 +511,25 @@ class NetworkCover extends StatelessWidget {
   }
 
   Widget _placeholder(BuildContext context) {
+    final p = context.palette;
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      // 古铜 → 薄荷的浅色渐变在深色下太亮，换成一个由 surfaceSecondary
+      // 过渡到 brandSubtle 的深色渐变，保持「占位图比卡片略暗」的层级。
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFE9DCC1), Color(0xFFCFE3CC)],
+          colors: p.isDark
+              ? [p.surfaceSecondary, p.brandSubtle]
+              : const [Color(0xFFE9DCC1), Color(0xFFCFE3CC)],
         ),
       ),
       child: Center(
         child: Icon(
           icon ?? Icons.image_rounded,
-          color: Colors.white.withValues(alpha: 0.75),
+          color: p.isDark
+              ? p.textSecondary.withValues(alpha: 0.75)
+              : Colors.white.withValues(alpha: 0.75),
           size: (width ?? height ?? 56) * 0.32,
         ),
       ),
@@ -514,6 +556,7 @@ class SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final p = context.palette;
     return Padding(
       padding: padding,
       child: Row(
@@ -524,10 +567,17 @@ class SectionHeader extends StatelessWidget {
               width: 34,
               height: 34,
               decoration: BoxDecoration(
-                color: AppColors.forest,
+                color: p.brandPrimary,
                 borderRadius: BorderRadius.circular(11),
               ),
-              child: Icon(icon, color: AppColors.sun, size: 19),
+              // 深色下 brandPrimary 是浅绿，图标必须用 onBrandPrimary（深色）
+              // 才看得见；浅色下 onBrandPrimary 是白色，但历史上这里用的是
+              // 阳光黄，所以仍按 isDark 分流，保证浅色零视觉差异。
+              child: Icon(
+                icon,
+                color: p.isDark ? p.onBrandPrimary : p.accent,
+                size: 19,
+              ),
             ),
             const SizedBox(width: 12),
           ],
@@ -554,7 +604,7 @@ class Pill extends StatelessWidget {
   const Pill({
     super.key,
     required this.label,
-    this.color = AppColors.forest,
+    this.color,
     this.background,
     this.icon,
     this.compact = false,
@@ -563,7 +613,9 @@ class Pill extends StatelessWidget {
   });
 
   final String label;
-  final Color color;
+
+  /// 文字色。传 null（默认）时读 `context.palette.brandPrimary`。
+  final Color? color;
   final Color? background;
   final IconData? icon;
   final bool compact;
@@ -582,11 +634,12 @@ class Pill extends StatelessWidget {
     //  Flutter 会报 “overflowed by 99xxx pixels”。
     //  正确写法：Row 用 max（铺满给定宽度），外层用 IntrinsicWidth 包一层
     //  让 Pill 整体收缩到内容宽度，同时保留 ellipsis 能力。
+    final resolved = color ?? context.palette.brandPrimary;
     final content = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (icon != null) ...[
-          Icon(icon, size: compact ? 13 : 15, color: color),
+          Icon(icon, size: compact ? 13 : 15, color: resolved),
           const SizedBox(width: 5),
         ],
         Flexible(
@@ -596,7 +649,7 @@ class Pill extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             softWrap: false,
             style: TextStyle(
-              color: color,
+              color: resolved,
               fontSize: compact ? 11 : 12.5,
               height: 1.25,
               fontWeight: FontWeight.w800,
@@ -610,7 +663,7 @@ class Pill extends StatelessWidget {
       constraints: BoxConstraints(maxWidth: compact ? 180 : 220),
       padding: EdgeInsets.symmetric(horizontal: compact ? 9 : 12, vertical: compact ? 4 : 6),
       decoration: BoxDecoration(
-        color: background ?? color.withValues(alpha: 0.10),
+        color: background ?? resolved.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(99),
         border: border,
       ),
@@ -629,16 +682,20 @@ class AppProgressBar extends StatelessWidget {
   const AppProgressBar({
     super.key,
     required this.value,
-    this.color = AppColors.moss,
-    this.background = AppColors.line,
+    this.color,
+    this.background,
     this.height = 8,
     this.radius = 99,
     this.semanticLabel,
   });
 
   final double value;
-  final Color color;
-  final Color background;
+
+  /// 进度色。传 null（默认）时读 `context.palette.success`。
+  final Color? color;
+
+  /// 轨道色。传 null（默认）时读 `context.palette.borderDefault`。
+  final Color? background;
   final double height;
   final double radius;
 
@@ -650,6 +707,9 @@ class AppProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+    final fillColor = color ?? p.success;
+    final trackColor = background ?? p.borderDefault;
     final bar = ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: SizedBox(
@@ -657,14 +717,14 @@ class AppProgressBar extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Container(color: background),
+            Container(color: trackColor),
             FractionallySizedBox(
               alignment: Alignment.centerLeft,
               widthFactor: value.clamp(0.0, 1.0),
               child: Container(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [color.withValues(alpha: 0.82), color],
+                    colors: [fillColor.withValues(alpha: 0.82), fillColor],
                   ),
                 ),
               ),
@@ -692,8 +752,8 @@ class ProgressRing extends StatelessWidget {
     required this.child,
     this.size = 96,
     this.stroke = 9,
-    this.color = AppColors.moss,
-    this.track = AppColors.line,
+    this.color,
+    this.track,
     this.semanticLabel,
   });
 
@@ -701,8 +761,12 @@ class ProgressRing extends StatelessWidget {
   final Widget child;
   final double size;
   final double stroke;
-  final Color color;
-  final Color track;
+
+  /// 进度色。传 null（默认）时读 `context.palette.success`。
+  final Color? color;
+
+  /// 环形轨道色。传 null（默认）时读 `context.palette.borderDefault`。
+  final Color? track;
 
   /// 环形进度名称，如「本周完成度」。
   ///
@@ -711,6 +775,7 @@ class ProgressRing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final ring = SizedBox(
       width: size,
       height: size,
@@ -724,8 +789,8 @@ class ProgressRing extends StatelessWidget {
               value: value.clamp(0.0, 1.0),
               strokeWidth: stroke,
               strokeCap: StrokeCap.round,
-              backgroundColor: track,
-              valueColor: AlwaysStoppedAnimation(color),
+              backgroundColor: track ?? p.borderDefault,
+              valueColor: AlwaysStoppedAnimation(color ?? p.success),
             ),
           ),
           child,
@@ -750,7 +815,7 @@ class StatTile extends StatelessWidget {
     required this.value,
     required this.label,
     this.icon,
-    this.color = AppColors.forest,
+    this.color,
     this.compact = false,
     this.semanticLabel,
   });
@@ -758,7 +823,9 @@ class StatTile extends StatelessWidget {
   final String value;
   final String label;
   final IconData? icon;
-  final Color color;
+
+  /// 强调色。传 null（默认）时读 `context.palette.brandPrimary`。
+  final Color? color;
   final bool compact;
 
   /// 自定义读屏顺序/句式。
@@ -770,10 +837,11 @@ class StatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final resolved = color ?? context.palette.brandPrimary;
     return Container(
       padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 16, vertical: compact ? 10 : 14),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.075),
+        color: resolved.withValues(alpha: 0.075),
         borderRadius: BorderRadius.circular(16),
       ),
       // 数字 + 标签合并为一个读屏焦点，孩子听到的是
@@ -782,12 +850,12 @@ class StatTile extends StatelessWidget {
         container: true,
         label: semanticLabel ?? '$label $value',
         excludeSemantics: true,
-        child: _buildRow(context),
+        child: _buildRow(context, resolved),
       ),
     );
   }
 
-  Widget _buildRow(BuildContext context) {
+  Widget _buildRow(BuildContext context, Color color) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -908,10 +976,15 @@ class EmptyState extends StatelessWidget {
               width: 76,
               height: 76,
               decoration: BoxDecoration(
-                color: AppColors.lime.withValues(alpha: 0.18),
+                // brandSubtle 就是「品牌浅底」，正是空态图标底的语义。
+                color: context.palette.brandSubtle,
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, color: AppColors.moss, size: 34),
+              child: Icon(
+                icon,
+                color: context.palette.success,
+                size: 34,
+              ),
             ),
           ),
           const SizedBox(height: 18),
@@ -1042,7 +1115,11 @@ class _AsyncActionButtonState extends State<AsyncActionButton> {
             height: 17,
             child: CircularProgressIndicator(
               strokeWidth: 2,
-              color: widget.filled ? Colors.white : AppColors.forest,
+              // filled 时按钮底是 brandPrimary，必须用 onBrandPrimary；
+              // outlined 时没有底色，直接用 brandPrimary。
+              color: widget.filled
+                  ? context.palette.onBrandPrimary
+                  : context.palette.brandPrimary,
             ),
           ),
           const SizedBox(width: 9),
@@ -1226,6 +1303,10 @@ void showAppSnack(BuildContext context, String message, {bool error = false, boo
   }
   final messenger = ScaffoldMessenger.maybeOf(context);
   if (messenger == null) return;
+  // SnackBar 的底色由 snackBarTheme 控制（深色下是 surfaceRaised）。
+  // 图标色必须跟着底色走：浅色底上继续用珊瑚/青柠，深色底上改用
+  // 语义 error / success，否则珊瑚色在深底上的对比度不够。
+  final p = context.palette;
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
@@ -1234,7 +1315,9 @@ void showAppSnack(BuildContext context, String message, {bool error = false, boo
           children: [
             Icon(
               error ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded,
-              color: error ? AppColors.coral : AppColors.lime,
+              color: error
+                  ? (p.isDark ? p.error : AppColors.coral)
+                  : (p.isDark ? p.success : AppColors.lime),
               size: 20,
             ),
             const SizedBox(width: 10),
@@ -1270,7 +1353,9 @@ Future<bool> showConfirmDialog(
             dangerous ? HapticFeedback.heavyImpact() : HapticFeedback.selectionClick();
             Navigator.pop(context, true);
           },
-          style: dangerous ? FilledButton.styleFrom(backgroundColor: AppColors.coral) : null,
+          style: dangerous
+              ? FilledButton.styleFrom(backgroundColor: context.palette.error)
+              : null,
           child: Text(confirmLabel),
         ),
       ],
@@ -1290,8 +1375,10 @@ String friendlyError(Object error) {
 }
 
 class WaveDivider extends StatelessWidget {
-  const WaveDivider({super.key, this.color = AppColors.line, this.height = 12});
-  final Color color;
+  const WaveDivider({super.key, this.color, this.height = 12});
+
+  /// 波浪色。传 null（默认）时读 `context.palette.borderDefault`。
+  final Color? color;
   final double height;
 
   @override
@@ -1300,7 +1387,7 @@ class WaveDivider extends StatelessWidget {
     return ExcludeSemantics(
       child: CustomPaint(
         size: Size(double.infinity, height),
-        painter: _WavePainter(color),
+        painter: _WavePainter(color ?? context.palette.borderDefault),
       ),
     );
   }
@@ -1335,8 +1422,10 @@ class _WavePainter extends CustomPainter {
 }
 
 class SparkleBackground extends StatelessWidget {
-  const SparkleBackground({super.key, this.color = AppColors.sun, this.count = 7});
-  final Color color;
+  const SparkleBackground({super.key, this.color, this.count = 7});
+
+  /// 星光色。传 null（默认）时读 `context.palette.accent`。
+  final Color? color;
   final int count;
 
   @override
@@ -1344,7 +1433,9 @@ class SparkleBackground extends StatelessWidget {
     // 背景星光纯装饰，命中测试与语义都屏蔽。
     return ExcludeSemantics(
       child: IgnorePointer(
-        child: CustomPaint(painter: _SparklePainter(color, count)),
+        child: CustomPaint(
+          painter: _SparklePainter(color ?? context.palette.accent, count),
+        ),
       ),
     );
   }

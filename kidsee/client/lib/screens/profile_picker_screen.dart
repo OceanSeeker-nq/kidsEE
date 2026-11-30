@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
 import '../models.dart';
@@ -89,13 +89,17 @@ class _ProfilePickerScreenState extends State<ProfilePickerScreen> {
               const SizedBox(height: 8),
               Text(
                 state.family?['name']?.toString() ?? '我的家庭',
-                style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.inkSoft),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: context.palette.textSecondary,
+                ),
               ),
               if (_error != null) ...[
                 const SizedBox(height: 14),
                 Text(
                   _error!,
-                  style: theme.textTheme.bodySmall?.copyWith(color: AppColors.coral),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: context.palette.error,
+                  ),
                 ),
               ],
               const SizedBox(height: 28),
@@ -171,6 +175,7 @@ class _ProfileCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final p = context.palette;
     final color = profile.color;
     return Opacity(
       opacity: disabled ? 0.55 : 1,
@@ -184,16 +189,20 @@ class _ProfileCard extends StatelessWidget {
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                color.withValues(alpha: 0.18),
-                AppColors.paper,
-                color.withValues(alpha: 0.07),
+                color.withValues(alpha: p.isDark ? 0.22 : 0.18),
+                p.surfacePrimary,
+                color.withValues(alpha: p.isDark ? 0.10 : 0.07),
               ],
             ),
             borderRadius: BorderRadius.circular(28),
-            border: Border.all(color: color.withValues(alpha: 0.25)),
+            border: Border.all(
+              color: color.withValues(alpha: p.isDark ? 0.40 : 0.25),
+            ),
             boxShadow: [
               BoxShadow(
-                color: AppColors.ink.withValues(alpha: 0.06),
+                color: p.isDark
+                    ? const Color(0x33000000)
+                    : context.palette.textPrimary.withValues(alpha: 0.06),
                 blurRadius: 28,
                 offset: const Offset(0, 14),
               ),
@@ -206,7 +215,14 @@ class _ProfileCard extends StatelessWidget {
                 top: -18,
                 child: Text(
                   profile.avatar,
-                  style: TextStyle(fontSize: 104, color: Colors.white.withValues(alpha: 0.65)),
+                  // 装饰性大表情：深色下改成一个「更亮一点的水印」，
+                  // 纯白会变成一块刺眼的亮斑。
+                  style: TextStyle(
+                    fontSize: 104,
+                    color: p.isDark
+                        ? Colors.white.withValues(alpha: 0.10)
+                        : Colors.white.withValues(alpha: 0.65),
+                  ),
                 ),
               ),
               Column(
@@ -214,7 +230,7 @@ class _ProfileCard extends StatelessWidget {
                 children: [
                   CircleAvatar(
                     radius: 32,
-                    backgroundColor: Colors.white,
+                    backgroundColor: p.surfaceSecondary,
                     child: Text(profile.avatar, style: const TextStyle(fontSize: 34)),
                   ),
                   const Spacer(),
@@ -226,14 +242,14 @@ class _ProfileCard extends StatelessWidget {
                     children: [
                       Pill(
                         label: '${profile.levelCode} ${profile.level?.name ?? ''}'.trim(),
-                        color: AppColors.forest,
-                        background: Colors.white.withValues(alpha: 0.85),
+                        color: p.brandPrimary,
+                        background: p.surfacePrimary.withValues(alpha: 0.85),
                         compact: true,
                       ),
                       Pill(
                         label: '⭐ ${profile.stars}',
-                        color: AppColors.inkGold,
-                        background: Colors.white.withValues(alpha: 0.85),
+                        color: p.dataGold,
+                        background: p.surfacePrimary.withValues(alpha: 0.85),
                         compact: true,
                       ),
                     ],

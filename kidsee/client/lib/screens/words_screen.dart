@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:flutter/material.dart';
 
@@ -307,6 +307,7 @@ class _WordsScreenState extends State<WordsScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final p = context.palette;
     // 页面边距改由统一自适应体系给出，不再用 `width >= 900 ? 34 : 18` 的魔法数字。
     final pad = Responsive.of(context).pagePadding;
 
@@ -332,21 +333,21 @@ class _WordsScreenState extends State<WordsScreen> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                     decoration: BoxDecoration(
-                      color: AppColors.sun.withValues(alpha: 0.22),
+                      color: p.accent.withValues(alpha: p.isDark ? 0.16 : 0.22),
                       borderRadius: BorderRadius.circular(99),
-                      border: Border.all(color: AppColors.sun.withValues(alpha: 0.7)),
+                      border: Border.all(color: p.accent.withValues(alpha: 0.7)),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.sports_esports_rounded, size: 16, color: AppColors.ink),
-                        SizedBox(width: 6),
+                        Icon(Icons.sports_esports_rounded, size: 16, color: p.onAccent),
+                        const SizedBox(width: 6),
                         Text(
                           '玩一局',
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.ink,
+                            color: p.onAccent,
                           ),
                         ),
                       ],
@@ -360,21 +361,21 @@ class _WordsScreenState extends State<WordsScreen> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: p.surfacePrimary,
                       borderRadius: BorderRadius.circular(99),
-                      border: Border.all(color: AppColors.line),
+                      border: Border.all(color: p.borderDefault),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.mic_rounded, size: 16, color: AppColors.forest),
-                        SizedBox(width: 6),
+                        Icon(Icons.mic_rounded, size: 16, color: p.brandPrimary),
+                        const SizedBox(width: 6),
                         Text(
                           '我的录音',
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.forest,
+                            color: p.brandPrimary,
                           ),
                         ),
                       ],
@@ -501,25 +502,25 @@ class _StatsRow extends StatelessWidget {
           value: '${stats.mastered}',
           label: '已掌握',
           icon: Icons.verified_rounded,
-          color: AppColors.forest,
+          // 不传 color，StatTile 默认读 palette.brandPrimary
         ),
         StatTile(
           value: '${stats.learning}',
           label: '学习中',
           icon: Icons.auto_stories_rounded,
-          color: AppColors.lilac,
+          color: context.palette.categoryPurple,
         ),
         StatTile(
           value: '${stats.due}',
           label: '待复习',
           icon: Icons.alarm_rounded,
-          color: AppColors.coral,
+          color: context.palette.error,
         ),
         StatTile(
           value: '${stats.total}',
           label: '词库总数',
           icon: Icons.library_books_rounded,
-          color: AppColors.inkSoft,
+          color: context.palette.textSecondary,
         ),
       ],
     );
@@ -541,15 +542,20 @@ class _TabChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return TvFocus(
       borderRadius: 99,
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? AppColors.selectedTint : Colors.white,
+          color: selected ? p.brandSubtle : p.surfacePrimary,
           borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: selected ? AppColors.moss.withValues(alpha: 0.45) : AppColors.line),
+          border: Border.all(
+            color: selected
+                ? p.success.withValues(alpha: 0.45)
+                : p.borderDefault,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -559,7 +565,7 @@ class _TabChip extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: selected ? AppColors.forest : AppColors.inkSoft,
+                color: selected ? p.brandPrimary : p.textSecondary,
               ),
             ),
             if (badge > 0) ...[
@@ -567,7 +573,7 @@ class _TabChip extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                 decoration: BoxDecoration(
-                  color: AppColors.coral,
+                  color: p.error,
                   borderRadius: BorderRadius.circular(99),
                 ),
                 child: Text(
@@ -591,15 +597,18 @@ class _WordTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final p = context.palette;
     return TvFocus(
       borderRadius: 18,
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
         decoration: BoxDecoration(
-          color: AppColors.paper,
+          color: p.surfacePrimary,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.line.withValues(alpha: 0.85)),
+          border: Border.all(
+            color: p.borderDefault.withValues(alpha: p.isDark ? 1 : 0.85),
+          ),
         ),
         child: Row(
           children: [
@@ -608,12 +617,13 @@ class _WordTile extends StatelessWidget {
               height: 44,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: (word.mastered ? AppColors.lime : AppColors.cream),
+                // 已掌握用 brandSubtle，未掌握用 surfaceSecondary。
+                color: word.mastered ? p.brandSubtle : p.surfaceSecondary,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Icon(
                 word.isSentence ? Icons.format_quote_rounded : Icons.abc_rounded,
-                color: word.mastered ? AppColors.forest : AppColors.inkSoft,
+                color: word.mastered ? p.brandPrimary : p.textSecondary,
               ),
             ),
             const SizedBox(width: 14),
@@ -651,18 +661,27 @@ class _WordTile extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             if (word.mastered)
-              const Pill(label: '已掌握', color: AppColors.forest, compact: true)
+              // 不传 color，Pill 默认读 palette.brandPrimary。
+              const Pill(label: '已掌握', compact: true)
             else if (word.isNew)
-              const Pill(label: '新词', color: AppColors.coral, compact: true)
+              Pill(
+                label: '新词',
+                color: p.error,
+                compact: true,
+              )
             else
               Pill(
                 label: '第 ${word.reviewStage + 1} 阶',
-                color: AppColors.lilac,
+                color: p.categoryPurple,
                 compact: true,
               ),
             if (word.favorite) ...[
               const SizedBox(width: 6),
-              const Icon(Icons.favorite_rounded, size: 16, color: AppColors.coral),
+              Icon(
+                Icons.favorite_rounded,
+                size: 16,
+                color: p.error,
+              ),
             ],
           ],
         ),
@@ -690,25 +709,26 @@ class _TaskProgressBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final p = context.palette;
     if (done) {
       return Container(
         margin: const EdgeInsets.only(top: 12),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          color: AppColors.lime.withValues(alpha: 0.35),
+          color: p.brandSubtle,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.moss.withValues(alpha: 0.45)),
+          border: Border.all(color: p.success.withValues(alpha: 0.45)),
         ),
         child: Row(
           children: [
-            const Icon(Icons.check_circle_rounded, color: AppColors.forest, size: 20),
+            Icon(Icons.check_circle_rounded, color: p.brandPrimary, size: 20),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 '今天的这一项完成啦',
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w800,
-                  color: AppColors.forest,
+                  color: p.brandPrimary,
                 ),
               ),
             ),
@@ -726,9 +746,9 @@ class _TaskProgressBanner extends StatelessWidget {
       margin: const EdgeInsets.only(top: 12),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: AppColors.cream.withValues(alpha: 0.7),
+        color: p.surfaceSecondary.withValues(alpha: p.isDark ? 1 : 0.7),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.line),
+        border: Border.all(color: p.borderDefault),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -737,7 +757,7 @@ class _TaskProgressBanner extends StatelessWidget {
             children: [
               Icon(
                 speak ? Icons.record_voice_over_rounded : Icons.auto_stories_rounded,
-                color: AppColors.coral,
+                color: p.error,
                 size: 19,
               ),
               const SizedBox(width: 9),
@@ -757,7 +777,7 @@ class _TaskProgressBanner extends StatelessWidget {
           ),
           if (!speak) ...[
             const SizedBox(height: 9),
-            AppProgressBar(value: progress, height: 5, color: AppColors.forest),
+            AppProgressBar(value: progress, height: 5, color: p.brandPrimary),
           ],
         ],
       ),

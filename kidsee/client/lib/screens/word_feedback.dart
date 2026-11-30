@@ -1,4 +1,4 @@
-import 'dart:math' as math;
+﻿import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -122,11 +122,14 @@ class _CorrectFeedback extends StatelessWidget {
     final popT = Curves.elasticOut.transform((t / 0.35).clamp(0.0, 1.0));
     final scale = 0.5 + 0.7 * popT;
     final fontSize = combo >= 5 ? 32.0 : (combo >= 3 ? 28.0 : 25.0);
+    final p = context.palette;
 
     return Stack(
       children: [
         Positioned.fill(
           child: CustomPaint(
+            // 星星是**庆祝动画**（内容语义例外），保持固定的阳光黄/青柠，
+            // 深浅主题共用，不做语义映射。
             painter: _StarPainter(progress: t, center: center, fade: fade),
           ),
         ),
@@ -145,11 +148,11 @@ class _CorrectFeedback extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
                       decoration: BoxDecoration(
-                        color: AppColors.forest,
+                        color: p.brandPrimary,
                         borderRadius: BorderRadius.circular(99),
                         boxShadow: [
                           BoxShadow(
-                            color: AppColors.forest.withValues(alpha: 0.4),
+                            color: p.brandPrimary.withValues(alpha: 0.4),
                             blurRadius: 24,
                             spreadRadius: 2,
                           ),
@@ -160,18 +163,19 @@ class _CorrectFeedback extends StatelessWidget {
                         style: TextStyle(
                           fontSize: fontSize,
                           fontWeight: FontWeight.w900,
-                          color: Colors.white,
+                          color: p.onBrandPrimary,
                         ),
                       ),
                     ),
                     if (combo >= 5) ...[
                       const SizedBox(height: 8),
-                      const Text(
+                      Text(
                         '🔥 状态正好',
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w800,
-                          color: AppColors.coral,
+                          // 深色下珊瑚色对比度不足，改用语义 error 的亮色调。
+                          color: p.error,
                         ),
                       ),
                     ],
@@ -249,7 +253,7 @@ class _RetryFeedback extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
             decoration: BoxDecoration(
-              color: AppColors.coral.withValues(alpha: 0.92),
+              color: context.palette.error.withValues(alpha: 0.92),
               borderRadius: BorderRadius.circular(99),
             ),
             child: const Text(

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
 import '../local/local_app.dart';
@@ -265,7 +265,7 @@ class _GrowthScreenState extends State<GrowthScreen> {
       padded: false,
       child: RefreshIndicator(
         onRefresh: _load,
-        color: AppColors.moss,
+        color: context.palette.success,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(wide ? 32 : 18, 26, wide ? 32 : 18, 36),
@@ -372,7 +372,11 @@ class _CoreThreeCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.repeat_rounded, size: 18, color: AppColors.moss),
+              Icon(
+                Icons.repeat_rounded,
+                size: 18,
+                color: context.palette.success,
+              ),
               const SizedBox(width: 8),
               Text('核心三遍', style: theme.textTheme.titleMedium),
               const Spacer(),
@@ -427,7 +431,9 @@ class _CoreRow extends StatelessWidget {
                 height: 9,
                 margin: const EdgeInsets.only(left: 3),
                 decoration: BoxDecoration(
-                  color: i < item.cappedCount ? AppColors.moss : AppColors.line,
+                  color: i < item.cappedCount
+                      ? context.palette.success
+                      : context.palette.borderDefault,
                   shape: BoxShape.circle,
                 ),
               ),
@@ -436,7 +442,9 @@ class _CoreRow extends StatelessWidget {
             Text(
               item.done ? '完成' : '${item.cappedCount}/${item.target}',
               style: theme.textTheme.labelSmall?.copyWith(
-                color: item.done ? AppColors.forest : AppColors.inkSoft,
+                color: item.done
+                    ? context.palette.brandPrimary
+                    : context.palette.textSecondary,
                 fontWeight: item.done ? FontWeight.w800 : FontWeight.w600,
               ),
             ),
@@ -613,6 +621,8 @@ class _StageBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final p = context.palette;
+    // 阶段色 = 内容语义色（CVD 验证过的分类色），深浅主题共用。
     final color = stageColor(stage);
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
@@ -646,7 +656,12 @@ class _StageBlock extends StatelessWidget {
               ),
               const Spacer(),
               if (levels.any((l) => l.id == currentLevelId))
-                Pill(label: '正在这里', color: color, background: Colors.white.withValues(alpha: 0.8), compact: true),
+                Pill(
+                  label: '正在这里',
+                  color: color,
+                  background: p.surfacePrimary.withValues(alpha: 0.8),
+                  compact: true,
+                ),
             ],
           ),
           const SizedBox(height: 10),
@@ -662,7 +677,9 @@ class _StageBlock extends StatelessWidget {
                   width: 132,
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
                   decoration: BoxDecoration(
-                    color: current ? color : Colors.white.withValues(alpha: 0.82),
+                    color: current
+                        ? color
+                        : p.surfacePrimary.withValues(alpha: 0.82),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: current ? color : color.withValues(alpha: 0.22),
@@ -687,7 +704,7 @@ class _StageBlock extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
-                            color: current ? Colors.white : AppColors.ink,
+                            color: current ? Colors.white : p.textPrimary,
                           ),
                         ),
                       ),
@@ -696,7 +713,7 @@ class _StageBlock extends StatelessWidget {
                           '${level.contentCount}',
                           style: TextStyle(
                             fontSize: 10,
-                            color: current ? Colors.white70 : AppColors.inkSoft,
+                            color: current ? Colors.white70 : p.textSecondary,
                           ),
                         ),
                     ],
@@ -741,7 +758,7 @@ class _TotalsCard extends StatelessWidget {
                   value: minutesLabel(asDouble(totals['audioMin'])),
                   label: '熏听时间',
                   icon: Icons.headphones_rounded,
-                  color: AppColors.lilac,
+                  color: context.palette.categoryPurple,
                   compact: true,
                 ),
               ),
@@ -755,7 +772,6 @@ class _TotalsCard extends StatelessWidget {
                   value: '${asInt(totals['contentViews'])}',
                   label: '内容学习次数',
                   icon: Icons.auto_stories_rounded,
-                  color: AppColors.forest,
                   compact: true,
                 ),
               ),
@@ -765,7 +781,7 @@ class _TotalsCard extends StatelessWidget {
                   value: '${asInt(totals['episodesFinished'])}',
                   label: '完成集数',
                   icon: Icons.task_alt_rounded,
-                  color: AppColors.inkMoss,
+                  color: context.palette.success,
                   compact: true,
                 ),
               ),
@@ -809,17 +825,23 @@ class _BadgesCard extends StatelessWidget {
                   width: 88,
                   padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
                   decoration: BoxDecoration(
-                    color: isEarned ? AppColors.sun.withValues(alpha: 0.17) : AppColors.cream,
+                    color: isEarned
+                        ? context.palette.accent.withValues(alpha: 0.17)
+                        : context.palette.surfaceSecondary,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: isEarned ? AppColors.sun.withValues(alpha: 0.55) : AppColors.line,
+                      color: isEarned
+                          ? context.palette.accent.withValues(alpha: 0.55)
+                          : context.palette.borderDefault,
                     ),
                   ),
                   child: Column(
                     children: [
                       Icon(
                         isEarned ? Icons.workspace_premium_rounded : Icons.lock_outline_rounded,
-                        color: isEarned ? AppColors.inkGold : AppColors.inkSoft.withValues(alpha: 0.4),
+                        color: isEarned
+                            ? context.palette.dataGold
+                            : context.palette.textSecondary.withValues(alpha: 0.4),
                         size: 25,
                       ),
                       const SizedBox(height: 5),
@@ -829,7 +851,9 @@ class _BadgesCard extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelSmall?.copyWith(
-                          color: isEarned ? AppColors.ink : AppColors.inkSoft,
+                          color: isEarned
+                              ? context.palette.textPrimary
+                              : context.palette.textSecondary,
                           fontWeight: isEarned ? FontWeight.w800 : FontWeight.w600,
                         ),
                       ),
@@ -864,7 +888,7 @@ class _WeekMiniCard extends StatelessWidget {
               const Spacer(),
               Pill(
                 label: '完成率 ${weekly.completionPct}%',
-                color: AppColors.moss,
+                color: context.palette.success,
                 compact: true,
               ),
             ],
@@ -893,7 +917,9 @@ class _WeekMiniCard extends StatelessWidget {
                           duration: const Duration(milliseconds: 400),
                           height: 10 + factor * 50,
                           decoration: BoxDecoration(
-                            color: isToday ? AppColors.forest : AppColors.moss.withValues(alpha: 0.45),
+                            color: isToday
+                                ? context.palette.brandPrimary
+                                : context.palette.success.withValues(alpha: 0.45),
                             borderRadius: BorderRadius.circular(5),
                           ),
                         ),
@@ -902,7 +928,9 @@ class _WeekMiniCard extends StatelessWidget {
                           weekdayLabel(day.date).replaceAll('周', ''),
                           style: theme.textTheme.labelSmall?.copyWith(
                             fontSize: 9.5,
-                            color: isToday ? AppColors.forest : AppColors.inkSoft,
+                            color: isToday
+                                ? context.palette.brandPrimary
+                                : context.palette.textSecondary,
                           ),
                         ),
                       ],
@@ -958,7 +986,9 @@ class _HistoryCard extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.all(9),
                         decoration: BoxDecoration(
-                          color: AppColors.cream.withValues(alpha: 0.65),
+                          color: context.palette.surfaceSecondary.withValues(
+                            alpha: context.palette.isDark ? 1 : 0.65,
+                          ),
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: Row(
@@ -998,7 +1028,11 @@ class _HistoryCard extends StatelessWidget {
                               style: theme.textTheme.labelSmall,
                             ),
                             const SizedBox(width: 5),
-                            const Icon(Icons.play_circle_fill_rounded, color: AppColors.forest, size: 25),
+                            Icon(
+                              Icons.play_circle_fill_rounded,
+                              color: context.palette.brandPrimary,
+                              size: 25,
+                            ),
                           ],
                         ),
                       ),
@@ -1066,7 +1100,7 @@ class _LevelSheetState extends State<_LevelSheet> {
         margin: const EdgeInsets.all(14),
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
         decoration: BoxDecoration(
-          color: AppColors.paper,
+          color: context.palette.surfaceRaised,
           borderRadius: BorderRadius.circular(26),
         ),
         child: Column(
@@ -1077,7 +1111,10 @@ class _LevelSheetState extends State<_LevelSheet> {
               child: Container(
                 width: 42,
                 height: 5,
-                decoration: BoxDecoration(color: AppColors.line, borderRadius: BorderRadius.circular(99)),
+                decoration: BoxDecoration(
+                  color: context.palette.borderStrong,
+                  borderRadius: BorderRadius.circular(99),
+                ),
               ),
             ),
             const SizedBox(height: 14),
@@ -1108,7 +1145,7 @@ class _LevelSheetState extends State<_LevelSheet> {
                   ),
                 ),
                 if (widget.level.id == widget.currentLevelId)
-                  const Pill(label: '当前级别', color: AppColors.moss),
+                  Pill(label: '当前级别', color: context.palette.success),
               ],
             ),
             const SizedBox(height: 12),
@@ -1118,10 +1155,28 @@ class _LevelSheetState extends State<_LevelSheet> {
               spacing: 7,
               runSpacing: 7,
               children: [
-                Pill(label: '动画参考 ${widget.level.targetVideoMin} 分钟/天', color: AppColors.inkGold, compact: true),
-                Pill(label: '音频参考 ${widget.level.targetAudioMin} 分钟/天', color: AppColors.lilac, compact: true),
-                Pill(label: '词量 ${widget.level.wordTarget}', color: AppColors.forest, compact: true),
-                Pill(label: '累计 ${widget.level.hoursTarget} 小时', color: AppColors.inkMoss, compact: true),
+                Pill(
+                  label: '动画参考 ${widget.level.targetVideoMin} 分钟/天',
+                  color: context.palette.dataGold,
+                  compact: true,
+                ),
+                Pill(
+                  label: '音频参考 ${widget.level.targetAudioMin} 分钟/天',
+                  color: context.palette.categoryPurple,
+                  compact: true,
+                ),
+                Pill(
+                  label: '词量 ${widget.level.wordTarget}',
+                  color: context.palette.brandPrimary,
+                  compact: true,
+                ),
+                Pill(
+                  label: '累计 ${widget.level.hoursTarget} 小时',
+                  color: context.palette.isDark
+                      ? context.palette.textSecondary
+                      : AppColors.inkMoss,
+                  compact: true,
+                ),
               ],
             ),
             const SizedBox(height: 16),
@@ -1169,7 +1224,7 @@ class _LevelSheetState extends State<_LevelSheet> {
                       child: Container(
                         padding: const EdgeInsets.all(9),
                         decoration: BoxDecoration(
-                          color: AppColors.cream,
+                          color: context.palette.surfaceSecondary,
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: Row(
@@ -1196,7 +1251,10 @@ class _LevelSheetState extends State<_LevelSheet> {
                                 ],
                               ),
                             ),
-                            const Icon(Icons.chevron_right_rounded, color: AppColors.inkSoft),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              color: context.palette.textSecondary,
+                            ),
                           ],
                         ),
                       ),

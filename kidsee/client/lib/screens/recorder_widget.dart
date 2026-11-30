@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -236,10 +236,10 @@ class _RecorderWidgetState extends State<RecorderWidget> {
           Row(
             children: [
               const _PulsingDot(),
-              const SizedBox(width: 10),
+              SizedBox(width: 10),
               Text(
                 '正在录音 ${_elapsed.inSeconds}s / 20s',
-                style: theme.textTheme.titleSmall?.copyWith(color: AppColors.coral),
+                style: theme.textTheme.titleSmall?.copyWith(color: context.palette.error),
               ),
             ],
           ),
@@ -253,12 +253,12 @@ class _RecorderWidgetState extends State<RecorderWidget> {
               recorder: _recorder,
             ),
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: 10),
           FilledButton.icon(
             onPressed: _stop,
-            icon: const Icon(Icons.stop_rounded),
-            label: const Text('说完了'),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.coral),
+            icon: Icon(Icons.stop_rounded),
+            label: Text('说完了'),
+            style: FilledButton.styleFrom(backgroundColor: context.palette.error),
           ),
         ],
       );
@@ -281,14 +281,16 @@ class _RecorderWidgetState extends State<RecorderWidget> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: _score! >= 60 ? AppColors.selectedTint : AppColors.cream,
+              color: _score! >= 60
+                  ? context.palette.brandSubtle
+                  : context.palette.surfaceSecondary,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Row(
               children: [
                 // 阶段 1.5：把干巴巴的分数换成逐颗亮起的星级
                 StarRating(score: _score!),
-                const SizedBox(width: 12),
+                SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -297,7 +299,9 @@ class _RecorderWidgetState extends State<RecorderWidget> {
                         _scoreLabel,
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w800,
-                          color: _score! >= 60 ? AppColors.forest : AppColors.ink,
+                          color: _score! >= 60
+                              ? context.palette.brandPrimary
+                              : context.palette.textPrimary,
                         ),
                       ),
                       // 明确叫「开口分」，不叫「发音分」——
@@ -312,18 +316,18 @@ class _RecorderWidgetState extends State<RecorderWidget> {
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
         ],
         if (_error != null) ...[
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: AppColors.coral.withValues(alpha: 0.1),
+              color: context.palette.error.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Row(
               children: [
-                const Icon(Icons.info_outline_rounded, size: 18, color: AppColors.coral),
+                Icon(Icons.info_outline_rounded, size: 18, color: context.palette.error),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(_error!, style: theme.textTheme.bodySmall),
@@ -375,7 +379,7 @@ class _PulsingDotState extends State<_PulsingDot> with SingleTickerProviderState
       child: Container(
         width: 12,
         height: 12,
-        decoration: const BoxDecoration(color: AppColors.coral, shape: BoxShape.circle),
+        decoration: BoxDecoration(color: context.palette.error, shape: BoxShape.circle),
       ),
     );
   }

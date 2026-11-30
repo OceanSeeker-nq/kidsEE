@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -174,7 +174,7 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
                   _auditSection(
                     theme,
                     icon: Icons.check_circle_rounded,
-                    color: AppColors.forest,
+                    color: context.palette.brandPrimary,
                     title: '将导入',
                     lines: [
                       for (final c in audit.contents)
@@ -186,7 +186,7 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
                     _auditSection(
                       theme,
                       icon: Icons.remove_circle_rounded,
-                      color: AppColors.coral,
+                      color: context.palette.error,
                       title: '将跳过 ${audit.rejected.length} 项',
                       lines: [
                         for (final r in audit.rejected.take(12)) r.toString(),
@@ -200,7 +200,7 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
                     _auditSection(
                       theme,
                       icon: Icons.info_outline_rounded,
-                      color: AppColors.inkGold,
+                      color: context.palette.warning,
                       title: '缺 ${audit.missingFiles.length} 个文件（不影响导入）',
                       lines: [
                         for (final f in audit.missingFiles.take(8)) f,
@@ -214,7 +214,7 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
                     _auditSection(
                       theme,
                       icon: Icons.warning_amber_rounded,
-                      color: AppColors.inkGold,
+                      color: context.palette.warning,
                       title: '提醒',
                       lines: [
                         ...extract.warnings,
@@ -295,7 +295,7 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
             padding: const EdgeInsets.only(left: 22, bottom: 2),
             child: Text(l,
                 style: theme.textTheme.bodySmall
-                    ?.copyWith(color: AppColors.inkSoft)),
+                    ?.copyWith(color: context.palette.textSecondary)),
           ),
       ],
     );
@@ -444,7 +444,7 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
                     const SizedBox(height: 10),
                     Text(
                       '素材地址：${preview.baseUrl}',
-                      style: const TextStyle(fontSize: 11.5, color: AppColors.inkSoft),
+                      style: TextStyle(fontSize: 11.5, color: context.palette.textSecondary),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -452,11 +452,11 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
                 ],
                 if (preview.errors.isNotEmpty) ...[
                   const SizedBox(height: 10),
-                  const Text('错误：',
+                  Text('错误：',
                       style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w800,
-                          color: AppColors.coral)),
+                          color: context.palette.error)),
                   for (final e in preview.errors.take(8))
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
@@ -471,7 +471,7 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Text('· $w',
-                          style: const TextStyle(fontSize: 12, color: AppColors.inkSoft)),
+                          style: TextStyle(fontSize: 12, color: context.palette.textSecondary)),
                     ),
                 ],
               ],
@@ -558,7 +558,7 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.coral),
+            style: FilledButton.styleFrom(backgroundColor: context.palette.error),
             child: const Text('连内容一起删'),
           ),
         ],
@@ -619,7 +619,7 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
             const SizedBox(height: 6),
             Text(
               '软件本身不带内容。导入你自己的素材（视频、字幕、词卡），放 NAS、网盘或本机都行。',
-              style: theme.textTheme.bodySmall?.copyWith(color: AppColors.inkSoft),
+              style: theme.textTheme.bodySmall?.copyWith(color: context.palette.textSecondary),
             ),
             const SizedBox(height: 18),
 
@@ -662,24 +662,24 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.folder_open_rounded, color: AppColors.forest),
+              Icon(Icons.folder_open_rounded, color: context.palette.brandPrimary),
               const SizedBox(width: 8),
               Text('当前资源',
                   style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
               const Spacer(),
               if (empty)
-                const Pill(label: '空库', color: AppColors.coral, compact: true),
+                Pill(label: '空库', color: context.palette.error, compact: true),
             ],
           ),
           const SizedBox(height: 14),
           StatGrid(
             minTileWidth: 90,
             children: [
-              StatTile(value: '$contents', label: '内容', icon: Icons.video_library_rounded, color: AppColors.forest),
-              StatTile(value: '$episodes', label: '剧集', icon: Icons.movie_rounded, color: AppColors.lilac),
-              StatTile(value: '$words', label: '词卡', icon: Icons.abc_rounded, color: AppColors.coral),
-              StatTile(value: '$withMedia', label: '有媒体', icon: Icons.play_circle_rounded, color: AppColors.dataGold),
-              StatTile(value: '$withSub', label: '有字幕', icon: Icons.subtitles_rounded, color: AppColors.inkMoss),
+              StatTile(value: '$contents', label: '内容', icon: Icons.video_library_rounded, color: context.palette.brandPrimary),
+              StatTile(value: '$episodes', label: '剧集', icon: Icons.movie_rounded, color: context.palette.textSecondary),
+              StatTile(value: '$words', label: '词卡', icon: Icons.abc_rounded, color: context.palette.error),
+              StatTile(value: '$withMedia', label: '有媒体', icon: Icons.play_circle_rounded, color: AppColors.chartVideo),
+              StatTile(value: '$withSub', label: '有字幕', icon: Icons.subtitles_rounded, color: context.palette.success),
             ],
           ),
           if (empty) ...[
@@ -687,14 +687,14 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: AppColors.cream,
+                color: context.palette.surfaceSecondary,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.line),
+                border: Border.all(color: context.palette.borderDefault),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.lightbulb_outline_rounded,
-                      size: 18, color: AppColors.inkSoft),
+                  Icon(Icons.lightbulb_outline_rounded,
+                      size: 18, color: context.palette.textSecondary),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -721,7 +721,7 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
               style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
           Text('离线包放本机整套使用；清单 + 网址适合素材在 NAS / 网盘。',
-              style: theme.textTheme.bodySmall?.copyWith(color: AppColors.inkSoft)),
+              style: theme.textTheme.bodySmall?.copyWith(color: context.palette.textSecondary)),
           const SizedBox(height: 14),
           // 离线资源包（.kidsee）：这种方式素材随包带来，完全不需要网络。
           TvFocus(
@@ -731,14 +731,14 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
               decoration: BoxDecoration(
-                color: AppColors.sun.withValues(alpha: 0.16),
+                color: context.palette.accent.withValues(alpha: 0.16),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.sun.withValues(alpha: 0.55)),
+                border: Border.all(color: context.palette.accent.withValues(alpha: 0.55)),
               ),
               child: Column(
                 children: [
-                  const Icon(Icons.inventory_2_rounded,
-                      color: AppColors.inkGold, size: 26),
+                  Icon(Icons.inventory_2_rounded,
+                      color: context.palette.warning, size: 26),
                   const SizedBox(height: 6),
                   Text('导入离线资源包',
                       style: theme.textTheme.titleSmall
@@ -746,7 +746,7 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
                   const SizedBox(height: 2),
                   Text('选 .kidsee / .zip 压缩包，整套素材存本机',
                       style: theme.textTheme.labelSmall
-                          ?.copyWith(color: AppColors.inkSoft)),
+                          ?.copyWith(color: context.palette.textSecondary)),
                 ],
               ),
             ),
@@ -761,14 +761,14 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
                     decoration: BoxDecoration(
-                      color: AppColors.forest.withValues(alpha: 0.08),
+                      color: context.palette.brandPrimary.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.forest.withValues(alpha: 0.35)),
+                      border: Border.all(color: context.palette.brandPrimary.withValues(alpha: 0.35)),
                     ),
                     child: Column(
                       children: [
-                        const Icon(Icons.upload_file_rounded,
-                            color: AppColors.forest, size: 26),
+                        Icon(Icons.upload_file_rounded,
+                            color: context.palette.brandPrimary, size: 26),
                         const SizedBox(height: 6),
                         Text('上传清单文件',
                             style: theme.textTheme.titleSmall
@@ -776,7 +776,7 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
                         const SizedBox(height: 2),
                         Text('选一个 .json',
                             style: theme.textTheme.labelSmall
-                                ?.copyWith(color: AppColors.inkSoft)),
+                                ?.copyWith(color: context.palette.textSecondary)),
                       ],
                     ),
                   ),
@@ -790,14 +790,14 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
                     decoration: BoxDecoration(
-                      color: AppColors.lilac.withValues(alpha: 0.08),
+                      color: context.palette.brandSubtle.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.lilac.withValues(alpha: 0.35)),
+                      border: Border.all(color: context.palette.brandSubtle.withValues(alpha: 0.35)),
                     ),
                     child: Column(
                       children: [
-                        const Icon(Icons.cloud_download_rounded,
-                            color: AppColors.lilac, size: 26),
+                        Icon(Icons.cloud_download_rounded,
+                            color: context.palette.brandPrimary, size: 26),
                         const SizedBox(height: 6),
                         Text('从网址导入',
                             style: theme.textTheme.titleSmall
@@ -805,7 +805,7 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
                         const SizedBox(height: 2),
                         Text('填 manifest 地址',
                             style: theme.textTheme.labelSmall
-                                ?.copyWith(color: AppColors.inkSoft)),
+                                ?.copyWith(color: context.palette.textSecondary)),
                       ],
                     ),
                   ),
@@ -830,18 +830,18 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
                   style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(width: 8),
               Text('${_sources.length}',
-                  style: theme.textTheme.labelSmall?.copyWith(color: AppColors.inkSoft)),
+                  style: theme.textTheme.labelSmall?.copyWith(color: context.palette.textSecondary)),
             ],
           ),
           const SizedBox(height: 4),
           Text('从网址导入过的清单会记在这里，可以随时重新同步。',
-              style: theme.textTheme.bodySmall?.copyWith(color: AppColors.inkSoft)),
+              style: theme.textTheme.bodySmall?.copyWith(color: context.palette.textSecondary)),
           const SizedBox(height: 12),
           if (_sources.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
               child: Text('还没有资源源',
-                  style: theme.textTheme.bodySmall?.copyWith(color: AppColors.inkSoft)),
+                  style: theme.textTheme.bodySmall?.copyWith(color: context.palette.textSecondary)),
             )
           else
             for (final s in _sources) _sourceRow(theme, s),
@@ -864,9 +864,9 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: AppColors.paper,
+          color: context.palette.surfacePrimary,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.line),
+          border: Border.all(color: context.palette.borderDefault),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -878,7 +878,7 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
                       ? Icons.upload_file_rounded
                       : Icons.cloud_rounded,
                   size: 18,
-                  color: AppColors.forest,
+                  color: context.palette.brandPrimary,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -907,13 +907,13 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(subtitle.toString(),
-                      style: theme.textTheme.labelSmall?.copyWith(color: AppColors.inkSoft)),
+                      style: theme.textTheme.labelSmall?.copyWith(color: context.palette.textSecondary)),
                   if ((s['url'] ?? '').toString().isNotEmpty)
                     Text(
                       '${s['url']}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(color: AppColors.inkSoft),
+                      style: theme.textTheme.labelSmall?.copyWith(color: context.palette.textSecondary),
                     ),
                   if (lastError.isNotEmpty)
                     Padding(
@@ -922,7 +922,7 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
                         '上次失败：$lastError',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(color: AppColors.coral),
+                        style: theme.textTheme.labelSmall?.copyWith(color: context.palette.error),
                       ),
                     ),
                 ],
@@ -953,7 +953,7 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.info_outline_rounded, size: 18, color: AppColors.inkSoft),
+              Icon(Icons.info_outline_rounded, size: 18, color: context.palette.textSecondary),
               const SizedBox(width: 8),
               Text('清单格式',
                   style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
@@ -962,7 +962,7 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
           const SizedBox(height: 10),
           Text(
             '一份 JSON 描述「有哪些内容、文件在哪」。路径可以是相对（拼 baseUrl）或完整 URL。',
-            style: theme.textTheme.bodySmall?.copyWith(color: AppColors.inkSoft),
+            style: theme.textTheme.bodySmall?.copyWith(color: context.palette.textSecondary),
           ),
           const SizedBox(height: 10),
           Container(
@@ -971,7 +971,7 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
             decoration: BoxDecoration(
               color: const Color(0xFFF7F7F5),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.line),
+              border: Border.all(color: context.palette.borderDefault),
             ),
             child: SelectableText(
               _manifestSample,

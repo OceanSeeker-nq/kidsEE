@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../pinyin.dart';
 import '../theme.dart';
@@ -82,12 +82,13 @@ class TvSearchKeyboardState extends State<TvSearchKeyboard> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final p = context.palette;
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.paper,
+        color: p.surfaceRaised,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.line),
+        border: Border.all(color: p.borderDefault),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -99,13 +100,13 @@ class TvSearchKeyboardState extends State<TvSearchKeyboard> {
             constraints: const BoxConstraints(minHeight: 56),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              color: AppColors.cream,
+              color: p.surfaceSecondary,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.line),
+              border: Border.all(color: p.borderDefault),
             ),
             child: Row(
               children: [
-                const Icon(Icons.search_rounded, size: 20, color: AppColors.inkSoft),
+                Icon(Icons.search_rounded, size: 20, color: p.textSecondary),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -113,7 +114,7 @@ class TvSearchKeyboardState extends State<TvSearchKeyboard> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: _query.isEmpty
-                        ? theme.textTheme.bodyMedium?.copyWith(color: AppColors.inkSoft)
+                        ? theme.textTheme.bodyMedium?.copyWith(color: p.textSecondary)
                         : theme.textTheme.headlineSmall?.copyWith(
                             fontWeight: FontWeight.w900,
                             letterSpacing: 4,
@@ -201,6 +202,7 @@ class _LetterKey extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final p = context.palette;
     return TvFocus(
       borderRadius: 14,
       autofocus: autofocus,
@@ -209,20 +211,20 @@ class _LetterKey extends StatelessWidget {
         height: 54,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: p.surfacePrimary,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.line),
+          border: Border.all(color: p.borderDefault),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
               letters.toUpperCase(),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w900,
                 letterSpacing: 3,
-                color: AppColors.ink,
+                color: p.textPrimary,
               ),
             ),
             Text(
@@ -251,7 +253,8 @@ class _ActionKey extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = danger ? AppColors.coral : AppColors.inkSoft;
+    final p = context.palette;
+    final color = danger ? p.error : p.textSecondary;
     return TvFocus(
       borderRadius: 14,
       onTap: onTap,
@@ -259,9 +262,9 @@ class _ActionKey extends StatelessWidget {
         height: 48,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: p.surfacePrimary,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.line),
+          border: Border.all(color: p.borderDefault),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,

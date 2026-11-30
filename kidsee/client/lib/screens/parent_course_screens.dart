@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../local/local_app.dart';
 import '../models.dart';
@@ -368,10 +368,10 @@ class _CourseCard extends StatelessWidget {
                   height: 42,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: AppColors.lilac.withValues(alpha: 0.16),
+                    color: const Color(0xFF7870B0).withValues(alpha: 0.16),
                     borderRadius: BorderRadius.circular(13),
                   ),
-                  child: const Icon(Icons.school_rounded, color: AppColors.lilac, size: 22),
+                  child: Icon(Icons.school_rounded, color: context.palette.categoryPurple, size: 22),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -388,10 +388,10 @@ class _CourseCard extends StatelessWidget {
                               style: theme.textTheme.titleMedium,
                             ),
                           ),
-                          const SizedBox(width: 8),
+                          SizedBox(width: 8),
                           Pill(
                             label: archived ? '已归档' : '进行中',
-                            color: archived ? AppColors.inkSoft : AppColors.forest,
+                            color: archived ? context.palette.textSecondary : context.palette.brandPrimary,
                             compact: true,
                           ),
                         ],
@@ -419,23 +419,23 @@ class _CourseCard extends StatelessWidget {
                     if (value == 'archive' && !archived) onArchive();
                   },
                   itemBuilder: (context) => [
-                    const PopupMenuItem(value: 'edit', child: Text('编辑课包')),
+                    PopupMenuItem(value: 'edit', child: Text('编辑课包')),
                     if (!archived)
-                      const PopupMenuItem(value: 'archive', child: Text('归档课包')),
+                      PopupMenuItem(value: 'archive', child: Text('归档课包')),
                   ],
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             if (steps.isEmpty)
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(vertical: 18),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: AppColors.cream,
+                  color: context.palette.surfaceSecondary,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.line),
+                  border: Border.all(color: context.palette.borderDefault),
                 ),
                 child: Text('还没有步骤', style: theme.textTheme.labelSmall),
               )
@@ -486,9 +486,9 @@ class _StepRow extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: AppColors.cream,
+          color: context.palette.surfaceSecondary,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.line),
+          border: Border.all(color: context.palette.borderDefault),
         ),
         child: Row(
           children: [
@@ -499,11 +499,11 @@ class _StepRow extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(9),
-                border: Border.all(color: AppColors.line),
+                border: Border.all(color: context.palette.borderDefault),
               ),
               child: Text(
                 '${asInt(step['stepNo'])}',
-                style: theme.textTheme.labelLarge?.copyWith(color: AppColors.ink),
+                style: theme.textTheme.labelLarge?.copyWith(color: context.palette.textPrimary),
               ),
             ),
             const SizedBox(width: 10),

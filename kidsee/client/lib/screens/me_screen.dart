@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
 import '../local/local_app.dart';
@@ -207,7 +207,7 @@ class _MeScreenState extends State<MeScreen> {
       padded: false,
       child: RefreshIndicator(
         onRefresh: _load,
-        color: AppColors.moss,
+        color: context.palette.success,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(wide ? 32 : 18, 26, wide ? 32 : 18, 36),
@@ -226,7 +226,7 @@ class _MeScreenState extends State<MeScreen> {
                       icon: Icons.park_rounded,
                       title: '成长小屋',
                       subtitle: '看看小树长大了没',
-                      color: AppColors.forest,
+                      color: context.palette.brandPrimary,
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(builder: (_) => const HouseScreen()),
                       ),
@@ -238,7 +238,7 @@ class _MeScreenState extends State<MeScreen> {
                       icon: Icons.insights_rounded,
                       title: '启蒙报告',
                       subtitle: '词汇、开口、互动',
-                      color: AppColors.lilac,
+                      color: context.palette.categoryPurple,
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(builder: (_) => const LearningReportScreen()),
                       ),
@@ -252,7 +252,7 @@ class _MeScreenState extends State<MeScreen> {
                 icon: Icons.download_rounded,
                 title: '我的下载',
                 subtitle: '断网也能看，出门不卡',
-                color: AppColors.moss,
+                color: context.palette.success,
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const DownloadsScreen()),
                 ),
@@ -338,7 +338,9 @@ class _MeScreenState extends State<MeScreen> {
                   if (_history.isNotEmpty)
                     TextButton.icon(
                       onPressed: _clearHistory,
-                      style: TextButton.styleFrom(foregroundColor: AppColors.inkSoft),
+                      style: TextButton.styleFrom(
+                        foregroundColor: context.palette.textSecondary,
+                      ),
                       icon: const Icon(Icons.delete_sweep_outlined, size: 18),
                       label: const Text('清空'),
                     ),
@@ -403,7 +405,11 @@ class _MeScreenState extends State<MeScreen> {
                                     style: theme.textTheme.labelSmall,
                                   ),
                                   const SizedBox(width: 7),
-                                  const Icon(Icons.play_circle_fill_rounded, color: AppColors.forest, size: 26),
+                                  Icon(
+                                    Icons.play_circle_fill_rounded,
+                                    color: context.palette.brandPrimary,
+                                    size: 26,
+                                  ),
                                 ],
                               ),
                             ),
@@ -415,7 +421,9 @@ class _MeScreenState extends State<MeScreen> {
               Center(
                 child: TextButton.icon(
                   onPressed: _switchProfile,
-                  style: TextButton.styleFrom(foregroundColor: AppColors.inkSoft),
+                  style: TextButton.styleFrom(
+                    foregroundColor: context.palette.textSecondary,
+                  ),
                   icon: const Icon(Icons.logout_rounded, size: 17),
                   label: const Text('切换孩子'),
                 ),
@@ -424,7 +432,9 @@ class _MeScreenState extends State<MeScreen> {
               Center(
                 child: Text(
                   '小芽成长家庭版 1.0.0 · 私有部署',
-                  style: theme.textTheme.labelSmall?.copyWith(color: AppColors.inkSoft.withValues(alpha: 0.6)),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: context.palette.textSecondary.withValues(alpha: 0.6),
+                  ),
                 ),
               ),
             ],
@@ -447,7 +457,7 @@ class _ProfilePanel extends StatelessWidget {
     final color = profile.color;
     return SoftCard(
       padding: const EdgeInsets.all(22),
-      color: AppColors.paper,
+      color: context.palette.surfacePrimary,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -472,7 +482,10 @@ class _ProfilePanel extends StatelessWidget {
                   ],
                 ),
               ),
-              Pill(label: '⭐ ${profile.stars}', color: AppColors.inkGold),
+              Pill(
+                label: '⭐ ${profile.stars}',
+                color: context.palette.dataGold,
+              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -527,12 +540,18 @@ class _SettingsPanel extends StatelessWidget {
             onChanged: onTvMode,
             title: const Text('电视大屏模式'),
             subtitle: const Text('放大文字和按钮，更适合遥控器操作。'),
-            secondary: const Icon(Icons.tv_rounded, color: AppColors.forest),
+            secondary: Icon(
+              Icons.tv_rounded,
+              color: context.palette.brandPrimary,
+            ),
           ),
           const Divider(),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.cleaning_services_outlined, color: AppColors.forest),
+            leading: Icon(
+              Icons.cleaning_services_outlined,
+              color: context.palette.brandPrimary,
+            ),
             title: const Text('数据说明'),
             subtitle: const Text('所有学习记录只保存在这台设备本地，不上传到任何服务器。'),
           ),
@@ -557,9 +576,9 @@ class _FavoriteCard extends StatelessWidget {
       onLongPress: onLongPress,
       child: Container(
         decoration: BoxDecoration(
-          color: AppColors.paper,
+          color: context.palette.surfacePrimary,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.line),
+          border: Border.all(color: context.palette.borderDefault),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -575,8 +594,11 @@ class _FavoriteCard extends StatelessWidget {
                     top: 8,
                     child: Pill(
                       label: item.levelCode,
-                      color: AppColors.forest,
-                      background: Colors.white.withValues(alpha: 0.9),
+                      color: context.palette.brandPrimary,
+                      // 封面浮标：底色必须是不透明表面色。
+                      background: context.palette.surfaceRaised.withValues(
+                        alpha: 0.9,
+                      ),
                       compact: true,
                     ),
                   ),

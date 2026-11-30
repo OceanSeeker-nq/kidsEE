@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
 import '../local/local_app.dart';
@@ -321,7 +321,7 @@ class _HomeScreenState extends State<HomeScreen> {
       padded: false,
       child: RefreshIndicator(
         onRefresh: _refresh,
-        color: AppColors.moss,
+        color: context.palette.success,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(
@@ -509,8 +509,9 @@ class _DailyReminderBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return SoftCard(
-      color: const Color(0xFFFFF4D8),
-      border: Border.all(color: const Color(0xFFF0D9A4)),
+      // 提醒卡底色/描边走色板：写死浅黄会在深色主题下变成刺眼的白卡。
+      color: context.palette.warningSurface,
+      border: Border.all(color: context.palette.warningBorder),
       padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
       child: Row(
         children: [
@@ -518,12 +519,12 @@ class _DailyReminderBanner extends StatelessWidget {
             width: 38,
             height: 38,
             decoration: BoxDecoration(
-              color: AppColors.sun.withValues(alpha: 0.35),
+              color: context.palette.accent.withValues(alpha: 0.20),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.notifications_active_rounded,
-              color: AppColors.forest,
+              color: context.palette.brandPrimary,
               size: 21,
             ),
           ),
@@ -546,10 +547,10 @@ class _DailyReminderBanner extends StatelessWidget {
           IconButton(
             tooltip: '今天先不提醒',
             onPressed: onDismiss,
-            icon: const Icon(
+            icon: Icon(
               Icons.close_rounded,
               size: 19,
-              color: AppColors.inkSoft,
+              color: context.palette.textSecondary,
             ),
           ),
         ],
@@ -585,12 +586,12 @@ class _PlaylistSection extends StatelessWidget {
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: AppColors.forest,
+                  color: context.palette.brandPrimary,
                   borderRadius: BorderRadius.circular(11),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.queue_music_rounded,
-                  color: AppColors.sun,
+                  color: context.palette.accent,
                   size: 19,
                 ),
               ),
@@ -643,7 +644,7 @@ class _PlaylistSection extends StatelessWidget {
                           Text(
                             '今天的固定播单',
                             style: theme.textTheme.labelSmall?.copyWith(
-                              color: AppColors.sun,
+                              color: context.palette.accent,
                               fontWeight: FontWeight.w900,
                             ),
                           ),
@@ -666,9 +667,9 @@ class _PlaylistSection extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    const Icon(
+                    Icon(
                       Icons.play_circle_fill_rounded,
-                      color: AppColors.sun,
+                      color: context.palette.accent,
                       size: 34,
                     ),
                   ],
@@ -696,9 +697,9 @@ class _PlaylistSection extends StatelessWidget {
                           child: Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: AppColors.cream,
+                              color: context.palette.surfaceSecondary,
                               borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: AppColors.line),
+                              border: Border.all(color: context.palette.borderDefault),
                             ),
                             child: Row(
                               children: [
@@ -730,9 +731,9 @@ class _PlaylistSection extends StatelessWidget {
                                     ],
                                   ),
                                 ),
-                                const Icon(
+                                Icon(
                                   Icons.chevron_right_rounded,
-                                  color: AppColors.inkSoft,
+                                  color: context.palette.textSecondary,
                                 ),
                               ],
                             ),
@@ -805,7 +806,7 @@ class _HomeHeader extends StatelessWidget {
                   if (showDatePill)
                     Pill(
                       label: dateLabel(home.plan.date),
-                      color: AppColors.inkSoft,
+                      color: context.palette.textSecondary,
                       icon: Icons.today_rounded,
                       compact: true,
                     ),
@@ -847,9 +848,9 @@ class _StreakBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
+          Icon(
             Icons.local_fire_department_rounded,
-            color: AppColors.inkGoldDeep,
+            color: context.palette.dataGoldStrong,
             size: 17,
           ),
           const SizedBox(width: 3),
@@ -858,7 +859,7 @@ class _StreakBadge extends StatelessWidget {
             maxLines: 1,
             softWrap: false,
             style: theme.textTheme.labelMedium?.copyWith(
-              color: AppColors.inkGoldDeep,
+              color: context.palette.dataGoldStrong,
               fontWeight: FontWeight.w900,
             ),
           ),
@@ -896,14 +897,14 @@ class _ProfileMenuButton extends StatelessWidget {
             break;
         }
       },
-      itemBuilder: (context) => const [
+      itemBuilder: (context) => [
         PopupMenuItem<String>(
           value: 'words',
           child: ListTile(
             dense: true,
             contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.abc_rounded, color: AppColors.forest),
-            title: Text('词句库'),
+            leading: Icon(Icons.abc_rounded, color: context.palette.brandPrimary),
+            title: const Text('词句库'),
           ),
         ),
         PopupMenuItem<String>(
@@ -911,8 +912,8 @@ class _ProfileMenuButton extends StatelessWidget {
           child: ListTile(
             dense: true,
             contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.directions_run_rounded, color: AppColors.forest),
-            title: Text('成长'),
+            leading: Icon(Icons.directions_run_rounded, color: context.palette.brandPrimary),
+            title: const Text('成长'),
           ),
         ),
         PopupMenuItem<String>(
@@ -920,8 +921,8 @@ class _ProfileMenuButton extends StatelessWidget {
           child: ListTile(
             dense: true,
             contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.face_rounded, color: AppColors.forest),
-            title: Text('我的'),
+            leading: Icon(Icons.face_rounded, color: context.palette.brandPrimary),
+            title: const Text('我的'),
           ),
         ),
         PopupMenuDivider(),
@@ -930,8 +931,8 @@ class _ProfileMenuButton extends StatelessWidget {
           child: ListTile(
             dense: true,
             contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.switch_account_rounded, color: AppColors.inkSoft),
-            title: Text('切换孩子'),
+            leading: Icon(Icons.switch_account_rounded, color: context.palette.textSecondary),
+            title: const Text('切换孩子'),
           ),
         ),
       ],
@@ -982,16 +983,21 @@ class _TodayPlanCard extends StatelessWidget {
                 width: 46,
                 height: 46,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
+                  gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [AppColors.sun, Color(0xFFFFDB8A)],
+                    colors: [
+                      context.palette.accent,
+                      context.palette.isDark
+                          ? const Color(0xFFB8862A)
+                          : const Color(0xFFFFDB8A),
+                    ],
                   ),
                   borderRadius: BorderRadius.circular(15),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.wb_sunny_rounded,
-                  color: AppColors.inkGoldDeep,
+                  color: context.palette.dataGoldStrong,
                   size: 25,
                 ),
               ),
@@ -1018,7 +1024,7 @@ class _TodayPlanCard extends StatelessWidget {
                     : plan.requiredDone > 0
                     ? '进行中'
                     : '待开始',
-                color: plan.completed ? AppColors.moss : AppColors.inkSoft,
+                color: plan.completed ? context.palette.success : context.palette.textSecondary,
                 compact: true,
               ),
               const SizedBox(width: 10),
@@ -1044,7 +1050,7 @@ class _TodayPlanCard extends StatelessWidget {
               Text(
                 '${plan.requiredDone}/${plan.requiredCount}',
                 style: theme.textTheme.labelMedium?.copyWith(
-                  color: AppColors.forest,
+                  color: context.palette.brandPrimary,
                   fontWeight: FontWeight.w900,
                 ),
               ),
@@ -1084,10 +1090,10 @@ class _TodayPlanCard extends StatelessWidget {
             const SizedBox(height: 2),
             Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.info_outline_rounded,
                   size: 15,
-                  color: AppColors.inkSoft,
+                  color: context.palette.textSecondary,
                 ),
                 const SizedBox(width: 6),
                 Expanded(
@@ -1122,9 +1128,9 @@ class _TaskTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final color = task.isWordTask
-        ? AppColors.lilac
+        ? context.palette.categoryPurple
         : task.isSpeakTask
-            ? AppColors.coral
+            ? context.palette.error
             : mediaColor(task.mediaType);
     final done = task.done;
     final icon = task.isWordTask
@@ -1148,12 +1154,12 @@ class _TaskTile extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
       decoration: BoxDecoration(
         color: done
-            ? AppColors.lime.withValues(alpha: 0.10)
+            ? context.palette.brandSubtle
             : color.withValues(alpha: 0.065),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: done
-              ? AppColors.lime.withValues(alpha: 0.45)
+              ? context.palette.success.withValues(alpha: 0.45)
               : color.withValues(alpha: 0.16),
         ),
       ),
@@ -1210,7 +1216,7 @@ class _TaskTile extends StatelessWidget {
                   children: [
                     Pill(
                       label: roleLabel(task.role),
-                      color: task.required ? AppColors.forest : AppColors.lilac,
+                      color: task.required ? context.palette.brandPrimary : context.palette.categoryPurple,
                       compact: true,
                     ),
                     const SizedBox(width: 6),
@@ -1234,7 +1240,7 @@ class _TaskTile extends StatelessWidget {
                               ? Icons.timelapse_rounded
                               : icon,
                       size: 15,
-                      color: done ? AppColors.moss : AppColors.inkSoft,
+                      color: done ? context.palette.success : context.palette.textSecondary,
                     ),
                     const SizedBox(width: 5),
                     Flexible(
@@ -1273,12 +1279,12 @@ class _TaskTile extends StatelessWidget {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: done ? AppColors.forest : color,
+                color: done ? context.palette.brandPrimary : color,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Icon(
                 actionIcon,
-                color: done ? Colors.white : AppColors.ink,
+                color: done ? context.palette.onBrandPrimary : context.palette.textPrimary,
                 size: 25,
               ),
             ),
@@ -1313,7 +1319,7 @@ class _GrowthEntryCard extends StatelessWidget {
                 child: _EntryButton(
                   icon: Icons.park_rounded,
                   label: '成长小屋',
-                  color: AppColors.forest,
+                  color: context.palette.brandPrimary,
                   onTap: onOpenHouse,
                 ),
               ),
@@ -1322,7 +1328,7 @@ class _GrowthEntryCard extends StatelessWidget {
                 child: _EntryButton(
                   icon: Icons.insights_rounded,
                   label: '启蒙报告',
-                  color: AppColors.lilac,
+                  color: context.palette.categoryPurple,
                   onTap: onOpenReport,
                 ),
               ),
@@ -1411,21 +1417,21 @@ class _WordStatsCard extends StatelessWidget {
                 child: _MiniStat(
                   value: '${stats.learning}',
                   label: '学习中',
-                  color: AppColors.lilac,
+                  color: context.palette.categoryPurple,
                 ),
               ),
               Expanded(
                 child: _MiniStat(
                   value: '${stats.mastered}',
                   label: '已掌握',
-                  color: AppColors.forest,
+                  color: context.palette.brandPrimary,
                 ),
               ),
               Expanded(
                 child: _MiniStat(
                   value: '${stats.due}',
                   label: '待复习',
-                  color: AppColors.coral,
+                  color: context.palette.error,
                 ),
               ),
             ],
@@ -1486,9 +1492,9 @@ class _QuotaCard extends StatelessWidget {
             children: [
               Text('今天的时间额度', style: theme.textTheme.titleLarge),
               const Spacer(),
-              const Pill(
+              Pill(
                 label: '按有效观看计时',
-                color: AppColors.inkSoft,
+                color: context.palette.textSecondary,
                 compact: true,
               ),
             ],
@@ -1501,15 +1507,15 @@ class _QuotaCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(11),
             decoration: BoxDecoration(
-              color: AppColors.cream,
+              color: context.palette.surfaceSecondary,
               borderRadius: BorderRadius.circular(13),
             ),
             child: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.info_outline_rounded,
                   size: 16,
-                  color: AppColors.inkSoft,
+                  color: context.palette.textSecondary,
                 ),
                 const SizedBox(width: 7),
                 Expanded(
@@ -1553,7 +1559,7 @@ class _QuotaRow extends StatelessWidget {
               child: Icon(
                 mediaIcon(quota.mediaType),
                 size: 17,
-                color: AppColors.ink,
+                color: context.palette.textPrimary,
               ),
             ),
             const SizedBox(width: 9),
@@ -1565,8 +1571,8 @@ class _QuotaRow extends StatelessWidget {
                   : '还剩 ${quotaRemainingLabel(quota.remainingSec)}',
               style: theme.textTheme.labelMedium?.copyWith(
                 color: unlimited || quota.remainingSec > 0
-                    ? AppColors.forest
-                    : AppColors.coral,
+                    ? context.palette.brandPrimary
+                    : context.palette.error,
                 fontWeight: FontWeight.w900,
               ),
             ),
@@ -1689,7 +1695,7 @@ class _LevelProgressCard extends StatelessWidget {
                 Text(
                   '${progress.percent >= 100 ? '已达标' : '还差 ${progress.targetViews - progress.views} 次'}',
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: AppColors.moss,
+                    color: context.palette.success,
                   ),
                 ),
               ],
@@ -1723,7 +1729,7 @@ class _RhythmCard extends StatelessWidget {
                   value: '${level.targetVideoMin}′',
                   label: '每日动画参考',
                   icon: Icons.ondemand_video_rounded,
-                  color: AppColors.dataGold,
+                  color: AppColors.chartVideo,
                   compact: true,
                 ),
               ),
@@ -1733,7 +1739,7 @@ class _RhythmCard extends StatelessWidget {
                   value: '${level.targetAudioMin}′',
                   label: '每日熏听参考',
                   icon: Icons.headphones_rounded,
-                  color: AppColors.lilac,
+                  color: context.palette.categoryPurple,
                   compact: true,
                 ),
               ),
@@ -1747,7 +1753,7 @@ class _RhythmCard extends StatelessWidget {
                   value: '${level.wordTarget}',
                   label: '阶段词量',
                   icon: Icons.abc_rounded,
-                  color: AppColors.forest,
+                  color: context.palette.brandPrimary,
                   compact: true,
                 ),
               ),
@@ -1757,7 +1763,7 @@ class _RhythmCard extends StatelessWidget {
                   value: '${level.hoursTarget}h',
                   label: '累计输入',
                   icon: Icons.schedule_rounded,
-                  color: AppColors.inkMoss,
+                  color: context.palette.success,
                   compact: true,
                 ),
               ),
@@ -1796,7 +1802,7 @@ class _ContinueCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(24),
           boxShadow: [
             BoxShadow(
-              color: AppColors.forest.withValues(alpha: 0.25),
+              color: context.palette.brandPrimary.withValues(alpha: 0.25),
               blurRadius: 24,
               offset: const Offset(0, 12),
             ),
@@ -1824,7 +1830,7 @@ class _ContinueCard extends StatelessWidget {
                   Text(
                     '接着上次继续',
                     style: theme.textTheme.labelSmall?.copyWith(
-                      color: AppColors.sun,
+                      color: context.palette.accent,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
@@ -1844,7 +1850,7 @@ class _ContinueCard extends StatelessWidget {
                         child: AppProgressBar(
                           value: item.progress,
                           height: 4,
-                          color: AppColors.sun,
+                          color: context.palette.accent,
                           background: Colors.white.withValues(alpha: 0.18),
                         ),
                       ),
@@ -1864,13 +1870,13 @@ class _ContinueCard extends StatelessWidget {
             Container(
               width: 46,
               height: 46,
-              decoration: const BoxDecoration(
-                color: AppColors.sun,
+              decoration: BoxDecoration(
+                color: context.palette.accent,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.play_arrow_rounded,
-                color: AppColors.ink,
+                color: context.palette.textPrimary,
                 size: 28,
               ),
             ),
@@ -1955,9 +1961,10 @@ class _MiniContentCard extends StatelessWidget {
                   child: Pill(
                     label: item.levelCode,
                     color: item.isVideo
-                        ? AppColors.inkGoldDeep
-                        : AppColors.lilac,
-                    background: Colors.white.withValues(alpha: 0.9),
+                        ? context.palette.dataGoldStrong
+                        : context.palette.categoryPurple,
+                    // 封面浮标：底色必须是不透明表面色。
+                    background: context.palette.surfaceRaised.withValues(alpha: 0.9),
                     compact: true,
                   ),
                 ),

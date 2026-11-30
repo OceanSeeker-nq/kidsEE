@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
 import '../local/local_mode.dart';
@@ -166,17 +166,24 @@ class _ParentCollectionsScreenState extends State<ParentCollectionsScreen> {
                       height: 44,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [AppColors.softLilac, AppColors.selectedTint],
+                        // 浅紫 → 品牌浅底的封面渐变：深色下换成深紫，
+                        // 深底上的浅粉紫块会完全脱离层级。
+                        gradient: LinearGradient(
+                          colors: [
+                            context.palette.isDark
+                                ? const Color(0xFF2E2A44)
+                                : AppColors.softLilac,
+                            context.palette.brandSubtle,
+                          ],
                         ),
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: c.icon.isNotEmpty
-                          ? Text(c.icon, style: const TextStyle(fontSize: 20))
-                          : const Icon(Icons.auto_stories_rounded,
-                              color: AppColors.lilac, size: 20),
+                          ? Text(c.icon, style: TextStyle(fontSize: 20))
+                          : Icon(Icons.auto_stories_rounded,
+                              color: context.palette.categoryPurple, size: 20),
                     ),
-                    const SizedBox(width: 12),
+                    SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -184,11 +191,11 @@ class _ParentCollectionsScreenState extends State<ParentCollectionsScreen> {
                           Row(
                             children: [
                               Text(c.title, style: theme.textTheme.titleSmall),
-                              const SizedBox(width: 8),
+                              SizedBox(width: 8),
                               Pill(label: '${c.itemCount} 个', compact: true),
                               if (c.status != 'active') ...[
-                                const SizedBox(width: 6),
-                                const Pill(label: '已归档', color: AppColors.inkSoft, compact: true),
+                                SizedBox(width: 6),
+                                Pill(label: '已归档', color: context.palette.textSecondary, compact: true),
                               ],
                             ],
                           ),
@@ -206,12 +213,12 @@ class _ParentCollectionsScreenState extends State<ParentCollectionsScreen> {
                     IconButton(
                       tooltip: '编辑',
                       onPressed: () => _edit(c),
-                      icon: const Icon(Icons.edit_outlined, size: 19),
+                      icon: Icon(Icons.edit_outlined, size: 19),
                     ),
                     IconButton(
                       tooltip: '归档',
                       onPressed: () => _archive(c),
-                      icon: const Icon(Icons.archive_outlined, size: 19, color: AppColors.inkSoft),
+                      icon: Icon(Icons.archive_outlined, size: 19, color: context.palette.textSecondary),
                     ),
                   ],
                 ),
@@ -307,7 +314,7 @@ class _CollectionItemsScreenState extends State<_CollectionItemsScreen> {
               final c = candidates[index];
               return ListTile(
                 dense: true,
-                leading: Icon(mediaIcon(c.type), color: AppColors.forest),
+                leading: Icon(mediaIcon(c.type), color: context.palette.brandPrimary),
                 title: Text(c.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: Text('${c.levelCode} · ${c.episodeCount} 集'),
                 onTap: () => Navigator.of(context).pop(c),
@@ -371,14 +378,14 @@ class _CollectionItemsScreenState extends State<_CollectionItemsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: AppColors.cream,
+      backgroundColor: context.palette.surfaceSecondary,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
           tooltip: '返回',
           onPressed: () => Navigator.of(context).pop(),
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.ink),
+          icon: Icon(Icons.arrow_back_rounded, color: context.palette.textPrimary),
         ),
         title: Text(widget.collection.title, style: theme.textTheme.headlineSmall),
         actions: [
@@ -464,13 +471,13 @@ class _CollectionItemsScreenState extends State<_CollectionItemsScreen> {
                                 onPressed: index == _detail!.items.length - 1
                                     ? null
                                     : () => _move(index, 1),
-                                icon: const Icon(Icons.arrow_downward_rounded, size: 18),
+                                icon: Icon(Icons.arrow_downward_rounded, size: 18),
                               ),
                               IconButton(
                                 tooltip: '移出',
                                 onPressed: () => _remove(item),
-                                icon: const Icon(Icons.close_rounded,
-                                    size: 18, color: AppColors.coral),
+                                icon: Icon(Icons.close_rounded,
+                                    size: 18, color: context.palette.error),
                               ),
                             ],
                           ),
@@ -584,7 +591,7 @@ class _CollectionEditDialogState extends State<_CollectionEditDialog> {
                 isDense: true,
               ),
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             TextField(
               controller: _icon,
               maxLength: 4,
@@ -597,7 +604,7 @@ class _CollectionEditDialogState extends State<_CollectionEditDialog> {
             if (_error != null)
               Text(
                 _error!,
-                style: theme.textTheme.bodySmall?.copyWith(color: AppColors.coral),
+                style: theme.textTheme.bodySmall?.copyWith(color: context.palette.error),
               ),
           ],
         ),

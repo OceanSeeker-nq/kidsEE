@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../theme.dart';
 import '../widgets.dart';
@@ -23,15 +23,18 @@ class MeEntryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final p = context.palette;
     return TvFocus(
       borderRadius: 18,
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: AppColors.paper,
+          color: p.surfacePrimary,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.line.withValues(alpha: 0.85)),
+          border: Border.all(
+            color: p.borderDefault.withValues(alpha: p.isDark ? 1 : 0.85),
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

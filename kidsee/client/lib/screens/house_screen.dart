@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -252,15 +252,16 @@ class _HouseScreenState extends State<HouseScreen> {
     final pad = Responsive.of(context).pagePadding;
     final house = _house;
 
+    final p = context.palette;
     return Scaffold(
-      backgroundColor: AppColors.cream,
+      backgroundColor: p.backgroundPrimary,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
           tooltip: '返回',
           onPressed: () => Navigator.of(context).pop(),
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.ink),
+          icon: Icon(Icons.arrow_back_rounded, color: p.textPrimary),
         ),
         title: Text('成长小屋', style: theme.textTheme.headlineSmall),
       ),
@@ -391,7 +392,7 @@ class _TreeCardState extends State<_TreeCard> with TickerProviderStateMixin {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: AppColors.sun.withValues(alpha: (1 - t) * 0.85),
+                        color: context.palette.accent.withValues(alpha: (1 - t) * 0.85),
                         width: 4 * (1 - t) + 1,
                       ),
                     ),
@@ -407,11 +408,11 @@ class _TreeCardState extends State<_TreeCard> with TickerProviderStateMixin {
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                             decoration: BoxDecoration(
-                              color: AppColors.sun,
+                              color: context.palette.accent,
                               borderRadius: BorderRadius.circular(99),
                               boxShadow: [
                                 BoxShadow(
-                                  color: AppColors.sun.withValues(alpha: 0.5),
+                                  color: context.palette.accent.withValues(alpha: 0.5),
                                   blurRadius: 16,
                                   spreadRadius: 2,
                                 ),
@@ -419,10 +420,11 @@ class _TreeCardState extends State<_TreeCard> with TickerProviderStateMixin {
                             ),
                             child: Text(
                               '升级！第 ${house.treeLevel} 级',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w900,
-                                color: Colors.white,
+                                // 徽标底是 accent，文字用 onAccent 保证对比度。
+                                color: context.palette.onAccent,
                               ),
                             ),
                           ),
@@ -451,10 +453,11 @@ class _TreeCardState extends State<_TreeCard> with TickerProviderStateMixin {
                   height: 110,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
+                    // 小树晕环：brandSubtle → success 的浅底色，深色下自动变暗。
                     gradient: LinearGradient(
                       colors: [
-                        AppColors.lime.withValues(alpha: 0.35),
-                        AppColors.moss.withValues(alpha: 0.18),
+                        context.palette.brandSubtle,
+                        context.palette.success.withValues(alpha: 0.18),
                       ],
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
@@ -521,19 +524,20 @@ class _StatsRow extends StatelessWidget {
           value: '${house.coins}',
           label: '成长币',
           icon: Icons.savings_rounded,
+          // 金色是「币」的内容语义色，图表金已 CVD 验证，深浅共用。
           color: AppColors.chartVideo,
         ),
         StatTile(
           value: '${house.treeExp}',
           label: '累计经验',
           icon: Icons.bolt_rounded,
-          color: AppColors.forest,
+          // 不传 color，StatTile 默认读 palette.brandPrimary
         ),
         StatTile(
           value: '${house.earnedBadges}',
           label: '获得徽章',
           icon: Icons.emoji_events_rounded,
-          color: AppColors.coral,
+          color: context.palette.error,
         ),
       ],
     );
@@ -590,10 +594,13 @@ class _GachaCard extends StatelessWidget {
           FilledButton(
             onPressed: (!canPull || pulling) ? null : onPull,
             child: pulling
-                ? const SizedBox(
+                ? SizedBox(
                     width: 16,
                     height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: context.palette.onBrandPrimary,
+                    ),
                   )
                 : const Text('抽一次'),
           ),
@@ -647,11 +654,12 @@ class _DecorationTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final p = context.palette;
     final owned = decoration.owned;
     final equipped = decoration.equipped;
     final color = equipped
-        ? AppColors.forest
-        : (owned ? AppColors.moss : AppColors.inkSoft);
+        ? p.brandPrimary
+        : (owned ? p.success : p.textSecondary);
 
     return TvFocus(
       borderRadius: 16,
@@ -661,10 +669,12 @@ class _DecorationTile extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: AppColors.paper,
+            color: p.surfacePrimary,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: equipped ? AppColors.moss.withValues(alpha: 0.6) : AppColors.line,
+              color: equipped
+                  ? p.success.withValues(alpha: 0.6)
+                  : p.borderDefault,
               width: equipped ? 2 : 1,
             ),
           ),
@@ -751,22 +761,23 @@ class _BadgeTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final p = context.palette;
     final earned = badge.earned;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: earned ? AppColors.paper : AppColors.cream,
+        color: earned ? p.surfacePrimary : p.surfaceSecondary,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: earned
-              ? (isNew ? AppColors.sun : AppColors.moss.withValues(alpha: 0.45))
-              : AppColors.line,
+              ? (isNew ? p.accent : p.success.withValues(alpha: 0.45))
+              : p.borderDefault,
           width: isNew ? 2.5 : 1,
         ),
         boxShadow: isNew
             ? [
                 BoxShadow(
-                  color: AppColors.sun.withValues(alpha: 0.45),
+                  color: p.accent.withValues(alpha: 0.45),
                   blurRadius: 18,
                   spreadRadius: 2,
                 ),
@@ -782,7 +793,7 @@ class _BadgeTile extends StatelessWidget {
             // 剪影：同形状但只剩深色轮廓
             ColorFiltered(
               colorFilter: ColorFilter.mode(
-                AppColors.ink.withValues(alpha: 0.16),
+                p.textPrimary.withValues(alpha: 0.16),
                 BlendMode.srcIn,
               ),
               child: Text(badge.icon, style: const TextStyle(fontSize: 28)),
@@ -794,7 +805,7 @@ class _BadgeTile extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.w800,
-              color: earned ? AppColors.ink : AppColors.inkSoft,
+              color: earned ? p.textPrimary : p.textSecondary,
             ),
           ),
           const SizedBox(height: 3),
@@ -805,7 +816,7 @@ class _BadgeTile extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: theme.textTheme.labelSmall?.copyWith(
-                color: earned ? null : AppColors.inkSoft.withValues(alpha: 0.7),
+                color: earned ? null : p.textSecondary.withValues(alpha: 0.7),
               ),
             ),
           ),

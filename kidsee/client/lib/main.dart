@@ -96,10 +96,29 @@ class _SproutAppState extends State<SproutApp> {
       child: AnimatedBuilder(
         animation: _state,
         builder: (context, _) {
+          // 形态维度：TV 优先，其次是窗口宽度决定的平板。
+          //
+          // 「TV」不能靠宽度判断 —— 一台接鼠标的大屏平板逻辑宽也可能过 960dp。
+          // 这里用 tvMode 开关（产品显式声明）+ 宽度双重判定：
+          // 开了 TV 模式就是 TV，否则按宽度区分手机/平板。
+          //
+          // 用 `windowSizeForWidth` 而不是 `Responsive.of(context)`：
+          // 后者内部依赖这个 context 的 MediaQuery，而 MaterialApp 上方的
+          // context 在窗口尺寸变化时不一定重建；显式取宽度更直白。
+          final window = windowSizeForWidth(MediaQuery.sizeOf(context).width);
+          final formFactor = _state.useTvLayout
+              ? FormFactor.tv
+              : window.index >= WindowSize.expanded.index
+                  ? FormFactor.tablet
+                  : FormFactor.mobile;
           return MaterialApp(
             title: '小芽成长',
             debugShowCheckedModeBanner: false,
-            theme: buildAppTheme(tv: _state.useTvLayout),
+            // 明暗双主题：跟随系统。
+            // design.md 缺口 #1（无深色主题）由此关闭。
+            theme: buildTheme(formFactor: formFactor),
+            darkTheme: buildTheme(formFactor: formFactor, brightness: Brightness.dark),
+            themeMode: ThemeMode.system,
             scrollBehavior: const _AppScrollBehavior(),
             builder: (context, child) {
               final media = MediaQuery.of(context);
@@ -108,7 +127,8 @@ class _SproutAppState extends State<SproutApp> {
                 isTv: _state.useTvLayout,
                 child: MediaQuery(
                   data: media.copyWith(
-                    textScaler: TextScaler.linear(_state.useTvLayout ? 1.08 : 1),
+                    // 字号缩放已由 buildTheme 里的 FormFactor.scale 处理，
+                    // 这里不再叠一层 TextScaler，否则 TV 会被放大两遍（1.08²）。
                     viewInsets: media.viewInsets,
                   ),
                   child: TvNavigationScope(child: child ?? const SizedBox.shrink()),
@@ -169,19 +189,37 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return Scaffold(
       body: DecoratedBox(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFFFDF8EC), Color(0xFFF3EEDD), Color(0xFFE8F1E4)],
+            colors: p.isDark
+                ? const [Color(0xFF141C18), Color(0xFF18211C), Color(0xFF161F1A)]
+                : const [Color(0xFFFDF8EC), Color(0xFFF3EEDD), Color(0xFFE8F1E4)],
           ),
         ),
         child: Stack(
           children: [
-            const Positioned(top: -120, right: -80, child: _Glow(size: 380, color: Color(0x44F7C357))),
-            const Positioned(bottom: -160, left: -100, child: _Glow(size: 420, color: Color(0x3A93C47D))),
+            // 启动页光斑：深色下降低透明度并换成墨绿，避免刺眼。
+            Positioned(
+              top: -120,
+              right: -80,
+              child: _Glow(
+                size: 380,
+                color: p.isDark ? const Color(0x1A4A6B57) : const Color(0x44F7C357),
+              ),
+            ),
+            Positioned(
+              bottom: -160,
+              left: -100,
+              child: _Glow(
+                size: 420,
+                color: p.isDark ? const Color(0x183E5B49) : const Color(0x3A93C47D),
+              ),
+            ),
             Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -199,6 +237,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                             blurRadius: 44,
                             offset: const Offset(0, 20),
                           ),
+                          // ↑ logo 投影是品牌固定值（图标自带浅色底），不随主题切。
                         ],
                       ),
                       clipBehavior: Clip.antiAlias,
@@ -216,7 +255,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                   Text(
                     '每天一点点，长成自己的样子',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: AppColors.inkSoft,
+                          color: p.textSecondary,
                           letterSpacing: 1.2,
                         ),
                   ),
@@ -270,7 +309,7 @@ class BootErrorScreen extends StatelessWidget {
                 children: [
                   const BrandMark(size: 48),
                   const SizedBox(height: 28),
-                  const Icon(Icons.cloud_off_rounded, size: 52, color: AppColors.coral),
+                  Icon(Icons.cloud_off_rounded, size: 52, color: context.palette.error),
                   const SizedBox(height: 16),
                   Text('暂时连不上服务器', style: Theme.of(context).textTheme.headlineSmall, textAlign: TextAlign.center),
                   const SizedBox(height: 10),
@@ -436,11 +475,12 @@ class _ChildRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
+    final p = context.palette;
     return Container(
       width: tv ? 236 : 214,
       decoration: BoxDecoration(
-        color: AppColors.paper,
-        border: const Border(right: BorderSide(color: AppColors.line)),
+        color: p.surfacePrimary,
+        border: Border(right: BorderSide(color: p.borderDefault)),
       ),
       child: SafeArea(
         child: Padding(
@@ -476,7 +516,7 @@ class _ChildRail extends StatelessWidget {
                 name: profileName,
                 levelName: levelName,
                 avatar: state.activeProfile?.avatar ?? '🌱',
-                color: state.activeProfile?.color ?? AppColors.sun,
+                color: state.activeProfile?.color ?? context.palette.accent,
                 onTap: onParent,
               ),
               const SizedBox(height: 8),
@@ -512,6 +552,8 @@ class _RailItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+    final fg = selected ? p.brandPrimary : p.textSecondary;
     return TvFocus(
       borderRadius: 16,
       onTap: onTap,
@@ -524,13 +566,13 @@ class _RailItem extends StatelessWidget {
         duration: const Duration(milliseconds: 160),
         padding: EdgeInsets.symmetric(horizontal: 16, vertical: tv ? 17 : 14),
         decoration: BoxDecoration(
-          color: selected ? AppColors.selectedTint : Colors.transparent,
+          color: selected ? p.brandSubtle : Colors.transparent,
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
           children: [
             ExcludeSemantics(
-              child: Icon(selected ? selectedIcon : icon, size: tv ? 25 : 22, color: selected ? AppColors.forest : AppColors.inkSoft),
+              child: Icon(selected ? selectedIcon : icon, size: tv ? 25 : 22, color: fg),
             ),
             const SizedBox(width: 13),
             Text(
@@ -538,7 +580,7 @@ class _RailItem extends StatelessWidget {
               style: TextStyle(
                 fontSize: tv ? 16 : 15,
                 fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: selected ? AppColors.forest : AppColors.inkSoft,
+                color: fg,
               ),
             ),
             const Spacer(),
@@ -546,7 +588,7 @@ class _RailItem extends StatelessWidget {
               Container(
                 width: 6,
                 height: 6,
-                decoration: const BoxDecoration(color: AppColors.sun, shape: BoxShape.circle),
+                decoration: BoxDecoration(color: p.accent, shape: BoxShape.circle),
               ),
           ],
         ),
@@ -575,6 +617,7 @@ class _ProfileChip extends StatelessWidget {
     // 读成「当前孩子 朵朵，级别 L2。可切换孩子」——把右上角的箭头
     // 从「一个图标」变成一句可理解的动作。
     final label = levelName.isEmpty ? '当前孩子 $name' : '当前孩子 $name，$levelName';
+    final p = context.palette;
     return TvFocus(
       borderRadius: 16,
       onTap: onTap,
@@ -590,7 +633,8 @@ class _ProfileChip extends StatelessWidget {
           children: [
             CircleAvatar(
               radius: 19,
-              backgroundColor: Colors.white,
+              // 头像圆底：深色下不能是纯白（会变成一块亮斑）。
+              backgroundColor: p.surfaceSecondary,
               child: Text(avatar, style: const TextStyle(fontSize: 20)),
             ),
             const SizedBox(width: 10),
@@ -609,8 +653,8 @@ class _ProfileChip extends StatelessWidget {
                 ],
               ),
             ),
-            const ExcludeSemantics(
-              child: Icon(Icons.swap_horiz_rounded, size: 18, color: AppColors.inkSoft),
+            ExcludeSemantics(
+              child: Icon(Icons.swap_horiz_rounded, size: 18, color: p.textSecondary),
             ),
           ],
         ),
@@ -634,10 +678,11 @@ class _ChildBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.paper,
-        border: Border(top: BorderSide(color: AppColors.line)),
+      decoration: BoxDecoration(
+        color: p.surfacePrimary,
+        border: Border(top: BorderSide(color: p.borderDefault)),
       ),
       child: SafeArea(
         top: false,
@@ -660,7 +705,7 @@ class _ChildBottomNav extends StatelessWidget {
                           child: Icon(
                             selected == i ? _childNavItems[i].selectedIcon : _childNavItems[i].icon,
                             size: tv ? 27 : 23,
-                            color: selected == i ? AppColors.forest : AppColors.inkSoft,
+                            color: selected == i ? p.brandPrimary : p.textSecondary,
                           ),
                         ),
                         const SizedBox(height: 3),
@@ -669,7 +714,7 @@ class _ChildBottomNav extends StatelessWidget {
                           style: TextStyle(
                             fontSize: tv ? 13 : 11,
                             fontWeight: selected == i ? FontWeight.w800 : FontWeight.w600,
-                            color: selected == i ? AppColors.forest : AppColors.inkSoft,
+                            color: selected == i ? p.brandPrimary : p.textSecondary,
                           ),
                         ),
                       ],
@@ -689,7 +734,7 @@ class _ChildBottomNav extends StatelessWidget {
                         child: Icon(
                           Icons.lock_outline_rounded,
                           size: tv ? 25 : 21,
-                          color: AppColors.inkSoft,
+                          color: p.textSecondary,
                         ),
                       ),
                       const SizedBox(height: 3),
@@ -698,7 +743,7 @@ class _ChildBottomNav extends StatelessWidget {
                         style: TextStyle(
                           fontSize: tv ? 13 : 11,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.inkSoft,
+                          color: p.textSecondary,
                         ),
                       ),
                     ],

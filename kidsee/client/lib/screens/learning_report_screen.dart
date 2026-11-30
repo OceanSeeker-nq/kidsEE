@@ -1,4 +1,4 @@
-import 'package:file_picker/file_picker.dart';
+﻿import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
@@ -84,11 +84,11 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
       final card = RepaintBoundary(
         key: _shareKey,
         child: MediaQuery(
-          data: const MediaQueryData(textScaler: TextScaler.noScaling),
+          data: MediaQueryData(textScaler: TextScaler.noScaling),
           child: DefaultTextStyle(
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Microsoft YaHei',
-              color: AppColors.ink,
+              color: context.palette.textPrimary,
             ),
             child: ReportShareCard(
               childName: state.displayName,
@@ -145,14 +145,14 @@ class _LearningReportScreenState extends State<LearningReportScreen> {
     final s = _summary;
 
     return Scaffold(
-      backgroundColor: AppColors.cream,
+      backgroundColor: context.palette.backgroundPrimary,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
           tooltip: '返回',
           onPressed: () => Navigator.of(context).pop(),
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.ink),
+          icon: Icon(Icons.arrow_back_rounded, color: context.palette.textPrimary),
         ),
         title: Text('启蒙报告', style: theme.textTheme.headlineSmall),
         actions: [
@@ -232,19 +232,19 @@ class _WeekTotals extends StatelessWidget {
           value: '${totals.wordsLearned}',
           label: '学习词汇',
           icon: Icons.auto_stories_rounded,
-          color: AppColors.lilac,
+          color: context.palette.categoryPurple,
         ),
         StatTile(
           value: '${totals.recordings}',
           label: '跟读次数',
           icon: Icons.mic_rounded,
-          color: AppColors.coral,
+          color: context.palette.error,
         ),
         StatTile(
           value: '${totals.interaction}',
           label: '互动次数',
           icon: Icons.touch_app_rounded,
-          color: AppColors.forest,
+          color: context.palette.brandPrimary,
         ),
         StatTile(
           value: '${totals.avgScore}',
@@ -276,21 +276,21 @@ class _WordsCard extends StatelessWidget {
                 child: _MiniStat(
                   label: '已掌握',
                   value: summary.wordsMastered,
-                  color: AppColors.forest,
+                  color: context.palette.brandPrimary,
                 ),
               ),
               Expanded(
                 child: _MiniStat(
                   label: '学习中',
                   value: summary.wordsLearning,
-                  color: AppColors.lilac,
+                  color: context.palette.categoryPurple,
                 ),
               ),
               Expanded(
                 child: _MiniStat(
                   label: '待复习',
                   value: summary.today.wordsDue,
-                  color: AppColors.coral,
+                  color: context.palette.error,
                 ),
               ),
             ],
@@ -324,15 +324,15 @@ class _SpeakingCard extends StatelessWidget {
             height: 56,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: AppColors.coral.withValues(alpha: 0.14),
+              color: context.palette.error.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(16),
             ),
             child: Text(
               '${summary.speakingAvg}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w900,
-                color: AppColors.coral,
+                color: context.palette.error,
               ),
             ),
           ),
@@ -419,11 +419,11 @@ class _TrendChart extends StatelessWidget {
                         '${d.interaction}',
                         style: theme.textTheme.labelSmall,
                       ),
-                      const SizedBox(height: 3),
+                      SizedBox(height: 3),
                       Container(
                         height: (d.interaction / maxVal) * 72 + 4,
                         decoration: BoxDecoration(
-                          color: d.interaction > 0 ? AppColors.moss : AppColors.line,
+                          color: d.interaction > 0 ? context.palette.success : context.palette.borderDefault,
                           borderRadius: BorderRadius.circular(6),
                         ),
                       ),

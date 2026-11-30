@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../local/local_mode.dart';
 import '../models.dart';
@@ -85,7 +85,7 @@ class _FamilyHomeScreenState extends State<FamilyHomeScreen> {
     return PageFrame(
       child: RefreshIndicator(
         onRefresh: _load,
-        color: AppColors.moss,
+        color: context.palette.success,
         child: ListView(
           padding: EdgeInsets.fromLTRB(pad, 20, pad, 36),
           children: [
@@ -127,19 +127,19 @@ class _FamilyHomeScreenState extends State<FamilyHomeScreen> {
                   value: '${week['videoMin'] ?? 0}',
                   label: '看视频（分钟）',
                   icon: Icons.ondemand_video_rounded,
-                  color: AppColors.lilac,
+                  color: context.palette.categoryPurple,
                 ),
                 StatTile(
                   value: '${week['audioMin'] ?? 0}',
                   label: '听音频（分钟）',
                   icon: Icons.headphones_rounded,
-                  color: AppColors.coral,
+                  color: context.palette.error,
                 ),
                 StatTile(
                   value: '${week['completedDays'] ?? 0}',
                   label: '完成天数',
                   icon: Icons.check_circle_rounded,
-                  color: AppColors.forest,
+                  color: context.palette.brandPrimary,
                 ),
                 StatTile(
                   value: '${d?['childCount'] ?? 0}',
@@ -220,7 +220,7 @@ class _AlertRow extends StatelessWidget {
           Icon(
             warn ? Icons.warning_amber_rounded : Icons.info_outline_rounded,
             size: 20,
-            color: warn ? AppColors.coral : AppColors.inkSoft,
+            color: warn ? context.palette.error : context.palette.textSecondary,
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -244,6 +244,7 @@ class _ChildOverviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final p = context.palette;
     final profile = Map<String, dynamic>.from(child['profile'] as Map? ?? {});
     final name = asString(profile['name'], '孩子');
     final avatar = asString(profile['avatar'], '🌱');
@@ -270,7 +271,7 @@ class _ChildOverviewCard extends StatelessWidget {
                   height: 42,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: AppColors.lime.withValues(alpha: 0.22),
+                    color: p.brandSubtle,
                     borderRadius: BorderRadius.circular(13),
                   ),
                   child: Text(avatar, style: const TextStyle(fontSize: 20)),
@@ -292,7 +293,7 @@ class _ChildOverviewCard extends StatelessWidget {
                           ),
                           if (levelCode.isNotEmpty) ...[
                             const SizedBox(width: 8),
-                            Pill(label: levelCode, color: AppColors.forest, compact: true),
+                            Pill(label: levelCode, color: p.brandPrimary, compact: true),
                           ],
                         ],
                       ),
@@ -307,9 +308,13 @@ class _ChildOverviewCard extends StatelessWidget {
                   ),
                 ),
                 if (exhausted)
-                  const Pill(label: '时长用完', color: AppColors.coral, compact: true)
+                  Pill(
+                    label: '时长用完',
+                    color: p.error,
+                    compact: true,
+                  )
                 else if (remainingVideo >= 0)
-                  Pill(label: '剩 $remainingVideo 分', color: AppColors.moss, compact: true),
+                  Pill(label: '剩 $remainingVideo 分', color: p.success, compact: true),
               ],
             ),
             const SizedBox(height: 12),
@@ -345,7 +350,9 @@ class _ChildOverviewCard extends StatelessWidget {
             const SizedBox(height: 10),
             Row(
               children: [
-                Icon(Icons.park_rounded, size: 15, color: AppColors.moss),
+                // 三个小指标是**数据图标**：绿色=成长、金色=币、珊瑚=分数。
+                // 金色与珊瑚在深底上偏暗，深色下换成更亮的 accent/error。
+                Icon(Icons.park_rounded, size: 15, color: p.success),
                 const SizedBox(width: 4),
                 Text('树 ${child['treeLevel'] ?? 0} 级', style: theme.textTheme.labelSmall),
                 const SizedBox(width: 14),
@@ -354,7 +361,11 @@ class _ChildOverviewCard extends StatelessWidget {
                 Text('${child['coins'] ?? 0} 币', style: theme.textTheme.labelSmall),
                 if (asInt(child['speakingAvg']) > 0) ...[
                   const SizedBox(width: 14),
-                  Icon(Icons.grade_rounded, size: 15, color: AppColors.coral),
+                  Icon(
+                    Icons.grade_rounded,
+                    size: 15,
+                    color: p.error,
+                  ),
                   const SizedBox(width: 4),
                   Text('开口 ${child['speakingAvg']} 分', style: theme.textTheme.labelSmall),
                 ],
@@ -382,7 +393,7 @@ class _MiniStat extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, size: 13, color: AppColors.inkSoft),
+              Icon(icon, size: 13, color: context.palette.textSecondary),
               const SizedBox(width: 3),
               Flexible(
                 child: Text(

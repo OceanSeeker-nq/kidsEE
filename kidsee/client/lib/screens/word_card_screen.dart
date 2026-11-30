@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../local/local_app.dart';
 import '../models.dart';
@@ -132,15 +132,16 @@ class _WordCardScreenState extends State<WordCardScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final p = context.palette;
     final word = _word;
     return Scaffold(
-      backgroundColor: AppColors.cream,
+      backgroundColor: p.backgroundPrimary,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
           onPressed: () => Navigator.of(context).pop(),
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.ink),
+          icon: Icon(Icons.arrow_back_rounded, color: p.textPrimary),
         ),
         actions: [
           IconButton(
@@ -148,7 +149,7 @@ class _WordCardScreenState extends State<WordCardScreen> {
             onPressed: _toggleFavorite,
             icon: Icon(
               word?.favorite == true ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-              color: word?.favorite == true ? AppColors.coral : AppColors.inkSoft,
+              color: word?.favorite == true ? p.error : p.textSecondary,
             ),
           ),
         ],
@@ -181,11 +182,11 @@ class _WordCardScreenState extends State<WordCardScreen> {
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     if (word.isSentence)
-                                      const Padding(
-                                        padding: EdgeInsets.only(right: 6),
+                                      Padding(
+                                        padding: const EdgeInsets.only(right: 6),
                                         child: Icon(
                                           Icons.format_quote_rounded,
-                                          color: AppColors.inkSoft,
+                                          color: p.textSecondary,
                                         ),
                                       ),
                                     Flexible(
@@ -207,7 +208,7 @@ class _WordCardScreenState extends State<WordCardScreen> {
                                   Text(
                                     word.phonetic,
                                     style: theme.textTheme.titleSmall?.copyWith(
-                                      color: AppColors.inkSoft,
+                                      color: p.textSecondary,
                                     ),
                                   ),
                                 ],
@@ -226,19 +227,16 @@ class _WordCardScreenState extends State<WordCardScreen> {
                                     if (word.category.isNotEmpty)
                                       Pill(
                                         label: word.category,
-                                        color: AppColors.lilac,
+                                        color: p.categoryPurple,
                                         compact: true,
                                       ),
                                     if (word.mastered)
-                                      const Pill(
-                                        label: '已掌握',
-                                        color: AppColors.forest,
-                                        compact: true,
-                                      )
+                                      // 不传 color，Pill 默认读 palette.brandPrimary。
+                                      const Pill(label: '已掌握', compact: true)
                                     else
                                       Pill(
                                         label: '复习第 ${word.reviewStage + 1} 阶',
-                                        color: AppColors.coral,
+                                        color: p.error,
                                         compact: true,
                                       ),
                                   ],
@@ -255,10 +253,10 @@ class _WordCardScreenState extends State<WordCardScreen> {
                                 children: [
                                   Row(
                                     children: [
-                                      const Icon(
+                                      Icon(
                                         Icons.format_quote_rounded,
                                         size: 18,
-                                        color: AppColors.forest,
+                                        color: p.brandPrimary,
                                       ),
                                       const SizedBox(width: 6),
                                       Text('例句', style: theme.textTheme.titleSmall),
@@ -286,10 +284,10 @@ class _WordCardScreenState extends State<WordCardScreen> {
                               children: [
                                 Row(
                                   children: [
-                                    const Icon(
+                                    Icon(
                                       Icons.mic_rounded,
                                       size: 18,
-                                      color: AppColors.forest,
+                                      color: p.brandPrimary,
                                     ),
                                     const SizedBox(width: 6),
                                     Text('跟我读', style: theme.textTheme.titleSmall),
@@ -297,7 +295,7 @@ class _WordCardScreenState extends State<WordCardScreen> {
                                     if (_lastScore != null)
                                       Pill(
                                         label: '上次 $_lastScore 分',
-                                        color: AppColors.forest,
+                                        color: p.brandPrimary,
                                         compact: true,
                                       ),
                                   ],
@@ -324,10 +322,10 @@ class _WordCardScreenState extends State<WordCardScreen> {
                               children: [
                                 Row(
                                   children: [
-                                    const Icon(
+                                    Icon(
                                       Icons.school_rounded,
                                       size: 18,
-                                      color: AppColors.forest,
+                                      color: p.brandPrimary,
                                     ),
                                     const SizedBox(width: 6),
                                     Text('复习一下', style: theme.textTheme.titleSmall),
@@ -340,7 +338,7 @@ class _WordCardScreenState extends State<WordCardScreen> {
                                           vertical: 3,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: AppColors.coral.withValues(alpha: 0.14),
+                                          color: p.error.withValues(alpha: 0.14),
                                           borderRadius: BorderRadius.circular(99),
                                         ),
                                         child: Row(
@@ -350,10 +348,10 @@ class _WordCardScreenState extends State<WordCardScreen> {
                                             const SizedBox(width: 3),
                                             Text(
                                               '连续 $_combo',
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                 fontSize: 11.5,
                                                 fontWeight: FontWeight.w800,
-                                                color: AppColors.coral,
+                                                color: p.error,
                                               ),
                                             ),
                                           ],
@@ -376,7 +374,7 @@ class _WordCardScreenState extends State<WordCardScreen> {
                                     width: double.infinity,
                                     padding: const EdgeInsets.all(14),
                                     decoration: BoxDecoration(
-                                      color: AppColors.cream,
+                                      color: p.surfaceSecondary,
                                       borderRadius: BorderRadius.circular(14),
                                     ),
                                     child: Column(

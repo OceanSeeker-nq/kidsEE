@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -242,14 +242,14 @@ class _DubbingScreenState extends State<DubbingScreen> {
     final clipLen = (_end - _start).clamp(0, 999);
 
     return Scaffold(
-      backgroundColor: AppColors.cream,
+      backgroundColor: context.palette.backgroundPrimary,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
           tooltip: '返回',
           onPressed: () => Navigator.of(context).pop(),
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.ink),
+          icon: Icon(Icons.arrow_back_rounded, color: context.palette.textPrimary),
         ),
         title: Text('剧情配音', style: theme.textTheme.headlineSmall),
       ),
@@ -285,7 +285,7 @@ class _DubbingScreenState extends State<DubbingScreen> {
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                                   decoration: BoxDecoration(
-                                    color: AppColors.coral,
+                                    color: context.palette.error,
                                     borderRadius: BorderRadius.circular(99),
                                   ),
                                   child: const Row(
@@ -338,7 +338,7 @@ class _DubbingScreenState extends State<DubbingScreen> {
                       ),
                     ),
                   ),
-                const SizedBox(height: 16),
+                SizedBox(height: 16),
 
                 // 区间选择
                 SoftCard(
@@ -348,7 +348,7 @@ class _DubbingScreenState extends State<DubbingScreen> {
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.content_cut_rounded, size: 18, color: AppColors.forest),
+                          Icon(Icons.content_cut_rounded, size: 18, color: context.palette.brandPrimary),
                           const SizedBox(width: 8),
                           Text('选择片段', style: theme.textTheme.titleSmall),
                           const Spacer(),
@@ -385,7 +385,7 @@ class _DubbingScreenState extends State<DubbingScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
+                SizedBox(height: 16),
 
                 // 录音按钮
                 Row(
@@ -394,7 +394,7 @@ class _DubbingScreenState extends State<DubbingScreen> {
                       child: FilledButton.icon(
                         onPressed: _recording || _uploading ? null : _toggleRecord,
                         style: FilledButton.styleFrom(
-                          backgroundColor: _recording ? AppColors.coral : AppColors.forest,
+                          backgroundColor: _recording ? context.palette.error : context.palette.brandPrimary,
                           padding: const EdgeInsets.symmetric(vertical: 16),
                         ),
                         icon: Icon(
@@ -719,10 +719,10 @@ class _WorkRowState extends State<_WorkRow> {
               height: 40,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: AppColors.lilac.withValues(alpha: 0.16),
+                color: const Color(0xFF7870B0).withValues(alpha: 0.16),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(Icons.graphic_eq_rounded, color: AppColors.lilac, size: 20),
+              child: Icon(Icons.graphic_eq_rounded, color: context.palette.categoryPurple, size: 20),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -756,7 +756,7 @@ class _WorkRowState extends State<_WorkRow> {
                   _playingMode == 'mine'
                       ? Icons.stop_circle_outlined
                       : Icons.play_circle_fill_rounded,
-                  color: AppColors.lilac,
+                  color: context.palette.categoryPurple,
                   size: 26,
                 ),
               ),
@@ -839,10 +839,10 @@ class _ModeChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
-          color: active ? AppColors.lilac.withValues(alpha: 0.18) : Colors.white,
+          color: active ? context.palette.categoryPurple.withValues(alpha: 0.18) : Colors.white,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: active ? AppColors.lilac : AppColors.line,
+            color: active ? context.palette.categoryPurple : context.palette.borderDefault,
             width: active ? 1.6 : 1,
           ),
         ),
@@ -850,14 +850,14 @@ class _ModeChip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 15, color: active ? AppColors.lilac : AppColors.inkSoft),
-            const SizedBox(width: 6),
+            Icon(icon, size: 15, color: active ? context.palette.categoryPurple : context.palette.textSecondary),
+            SizedBox(width: 6),
             Text(
               label,
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: active ? AppColors.lilac : AppColors.inkSoft,
+                color: active ? context.palette.categoryPurple : context.palette.textSecondary,
               ),
             ),
           ],

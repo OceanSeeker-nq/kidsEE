@@ -1,69 +1,71 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
+import 'app_theme.dart';
 import 'responsive.dart';
+import 'theme_tokens.dart';
 
+export 'app_theme.dart'
+    show FormFactor, AppPalette, buildTheme, AppPaletteContext, buildThemeSet, ThemeSet;
+export 'theme_tokens.dart' show PrimitiveColors, ThemePalette, lightPalette, darkPalette;
+
+/// **Primitive 层**：原始色值，不带用途。
+///
+/// ⚠️ 组件**不要直接读这里**。这些是「浅色主题专用值」，
+/// 深色主题下会显示成浅底深字，完全错误。
+///
+/// 正确写法是读 Semantic 层：[AppPalette]（`context.palette.xxx`）。
+///
+/// | 这里的写法（❌ 组件里不要用） | 应该改成（✅） |
+/// |---|---|
+/// | `AppColors.cream` | `context.palette.backgroundPrimary` |
+/// | `AppColors.paper` | `context.palette.surfacePrimary` |
+/// | `AppColors.ink` | `context.palette.textPrimary` |
+/// | `AppColors.inkSoft` | `context.palette.textSecondary` |
+/// | `AppColors.line` | `context.palette.borderDefault` |
+/// | `AppColors.forest` | `context.palette.brandPrimary` |
+/// | `AppColors.selectedTint` | `context.palette.brandSubtle` |
+/// | `AppColors.sun`（焦点环） | `context.palette.focusRing` |
+///
+/// 真实定义在 [PrimitiveColors]（`theme_tokens.dart`，零 Flutter 依赖）。
+/// 这里全部是指向它的别名，值完全一致 —— 所以迁移到语义层时
+/// **浅色主题零视觉差异**。
+///
+/// 合法的剩余用法只有四种：
+/// 1. `app_theme.dart` 里构建 [AppPalette] 的映射表
+/// 2. 图表色（[heatSteps] / [chartVideo] / [chartAudio] / [chartTrack]）
+/// 3. 内容语义色（[kStageColors]、抽卡稀有度、庆祝动画）
+/// 4. `static const` 里拿不到 `BuildContext` 的默认参数
 class AppColors {
-  static const cream = Color(0xFFFAF6EB);
-  static const paper = Color(0xFFFFFDF7);
-  static const ink = Color(0xFF233D30);
-  static const inkSoft = Color(0xFF5C6F63);
-  static const moss = Color(0xFF3F8B60);
-  static const forest = Color(0xFF245E44);
-  static const lime = Color(0xFF93C47D);
-  static const sun = Color(0xFFF7C357);
-  static const coral = Color(0xFFEE896C);
-  static const sky = Color(0xFFA8D6D6);
-  static const lilac = Color(0xFF7870B0);
-  static const peach = Color(0xFFF6D7B0);
-  static const line = Color(0xFFE7E0CF);
-  // 选中态浅绿（chip 选中 / 导航选中 / 高亮底）：原先散落为 0xFFDDEBDD，统一到此。
-  static const selectedTint = Color(0xFFDDEBDD);
-  // 卡片渐变里的浅紫端（主题合集 / 课包封面）：原先散落为 0xFFEDE9FA。
-  static const softLilac = Color(0xFFEDE9FA);
-  // Validated two-series chart palette (light surface #FFFDF7):
-  // CVD ΔE 27.4, normal-vision ΔE 28.2, both ≥3:1 contrast.
-  static const chartVideo = Color(0xFFB7791F);
-  static const chartAudio = Color(0xFF6B4EAF);
-  static const chartTrack = Color(0xFFEDE6D6);
-  // Sequential heat ramp, validated on #FFFDF7: monotone L, visible steps,
-  // light end 2.11:1. Empty days use chartTrack, not the first step.
-  static const heatSteps = [Color(0xFF93BC86), Color(0xFF6CA46D), Color(0xFF4E8F5D), Color(0xFF34754B), Color(0xFF245E44)];
+  static const cream = PrimitiveColors.cream;
+  static const paper = PrimitiveColors.paper;
+  static const ink = PrimitiveColors.ink;
+  static const inkSoft = PrimitiveColors.inkSoft;
+  static const moss = PrimitiveColors.moss;
+  static const forest = PrimitiveColors.forest;
+  static const lime = PrimitiveColors.lime;
+  static const sun = PrimitiveColors.sun;
+  static const coral = PrimitiveColors.coral;
+  static const sky = PrimitiveColors.sky;
+  static const lilac = PrimitiveColors.lilac;
+  static const peach = PrimitiveColors.peach;
+  static const line = PrimitiveColors.line;
+  static const selectedTint = PrimitiveColors.selectedTint;
+  static const softLilac = PrimitiveColors.softLilac;
+  static const chartVideo = PrimitiveColors.chartVideo;
+  static const chartAudio = PrimitiveColors.chartAudio;
+  static const chartTrack = PrimitiveColors.chartTrack;
+  static const heatSteps = PrimitiveColors.heatSteps;
 
-  /* ------------------------------------------------------------------ */
-  /* 补充 Token（design.md §12.2.1 A 类收回）                              */
-  /* ------------------------------------------------------------------ */
-  //
-  // 下面这组原先散落在各页面里，同为金/绿色系却各写各的值，
-  // 导致「同一个金色深浅不一」的观感问题。按 design.md 的要求收回 Token。
-
-  /// 深金色：用于「时长/硬币/奖励」类信息的正文。
-  /// 与 [chartVideo] 同值，图表里直接用 chartVideo 即可。
-  static const dataGold = Color(0xFFB7791F);
-
-  /// 金色文字（比 dataGold 深一档，保证在小字号下的对比度）。
-  static const inkGold = Color(0xFF9A6A12);
-
-  /// 金色文字的更深一档（用于强调数字、徽章）。
-  /// 原散落值 #8A5410 / #6B4710 / #7A4A0E 亮度差异极小，统一到此。
-  static const inkGoldDeep = Color(0xFF8A5410);
-
-  /// 墨绿色文字（比 inkSoft 更绿，用于次级强调）。
-  static const inkMoss = Color(0xFF4E7C6B);
-
-  /// 薄荷浅底：信息卡的柔和绿底。
-  static const mintSurface = Color(0xFFF2F7EA);
-
-  /// 薄荷描边：与 [mintSurface] 配套。
-  static const mintBorder = Color(0xFFCFE0C3);
-
-  /// 庆祝动画的一次性金色（徽章、抽卡）。
-  /// 属于「内容语义色」例外，不计入常规 UI 色，但为避免重复仍收在此处。
-  static const celebrateSoft = Color(0xFFFFE3A3);
-  static const celebrateStrong = Color(0xFFFFC85C);
-
-  /// 神话/稀有内容色（抽卡稀有度语义）。
-  static const rarityGold = Color(0xFFFFB300);
-  static const rarityPurple = Color(0xFF7C6BD6);
+  static const dataGold = PrimitiveColors.dataGold;
+  static const inkGold = PrimitiveColors.inkGold;
+  static const inkGoldDeep = PrimitiveColors.inkGoldDeep;
+  static const inkMoss = PrimitiveColors.inkMoss;
+  static const mintSurface = PrimitiveColors.mintSurface;
+  static const mintBorder = PrimitiveColors.mintBorder;
+  static const celebrateSoft = PrimitiveColors.celebrateSoft;
+  static const celebrateStrong = PrimitiveColors.celebrateStrong;
+  static const rarityGold = PrimitiveColors.rarityGold;
+  static const rarityPurple = PrimitiveColors.rarityPurple;
 }
 
 /// 统一的间距刻度（4 的倍数）。页面/卡片里一律用这些，别再随手写 18/22/26。
@@ -94,12 +96,8 @@ class AppRadius {
 /// 这个函数保留是为了兼容既有调用点。
 double pagePad(BuildContext context) => Responsive.of(context).pagePadding;
 
-const List<Color> kStageColors = [
-  Color(0xFFF4A261),
-  Color(0xFF5C8D89),
-  Color(0xFF7870B0),
-  Color(0xFFD28F49),
-];
+/// 阶段色：**内容语义色**，深浅主题共用（CVD 验证过的分类色，不随明暗切换）。
+const List<Color> kStageColors = PrimitiveColors.stageColors;
 
 const List<String> kStageNames = ['入门', '提高', '进阶', '熟练'];
 
@@ -123,173 +121,14 @@ String stageAsset(String? stage) {
   }
 }
 
-ThemeData buildAppTheme({bool tv = false}) {
-  final scheme = const ColorScheme(
-    brightness: Brightness.light,
-    primary: AppColors.forest,
-    onPrimary: Colors.white,
-    primaryContainer: Color(0xFFDDEBDD),
-    onPrimaryContainer: AppColors.forest,
-    secondary: AppColors.sun,
-    onSecondary: AppColors.ink,
-    secondaryContainer: Color(0xFFF9E7BB),
-    onSecondaryContainer: Color(0xFF6A4B13),
-    tertiary: AppColors.coral,
-    onTertiary: Colors.white,
-    tertiaryContainer: Color(0xFFF9DED4),
-    onTertiaryContainer: Color(0xFF7E3E2E),
-    error: Color(0xFFB4533F),
-    onError: Colors.white,
-    surface: AppColors.paper,
-    onSurface: AppColors.ink,
-    surfaceContainerHighest: Color(0xFFF1ECDF),
-    onSurfaceVariant: AppColors.inkSoft,
-    outline: AppColors.line,
-    outlineVariant: Color(0xFFEFE9DB),
-    shadow: Color(0x1A233D30),
-    scrim: Color(0x66233D30),
-    inverseSurface: AppColors.ink,
-    onInverseSurface: AppColors.cream,
-    inversePrimary: AppColors.lime,
-  );
-
-  final base = ThemeData(
-    useMaterial3: true,
-    colorScheme: scheme,
-    scaffoldBackgroundColor: AppColors.cream,
-    fontFamilyFallback: const [
-      'PingFang SC',
-      'Microsoft YaHei',
-      'Noto Sans SC',
-      'Source Han Sans SC',
-      'sans-serif',
-    ],
-    visualDensity: tv ? VisualDensity.comfortable : VisualDensity.standard,
-    splashFactory: InkSparkle.splashFactory,
-  );
-
-  final text = base.textTheme.copyWith(
-    displayLarge: const TextStyle(fontSize: 54, height: 1.06, fontWeight: FontWeight.w900, color: AppColors.ink, letterSpacing: -1.2),
-    displayMedium: const TextStyle(fontSize: 42, height: 1.08, fontWeight: FontWeight.w900, color: AppColors.ink, letterSpacing: -0.8),
-    displaySmall: const TextStyle(fontSize: 34, height: 1.1, fontWeight: FontWeight.w900, color: AppColors.ink, letterSpacing: -0.4),
-    headlineLarge: const TextStyle(fontSize: 26, height: 1.16, fontWeight: FontWeight.w800, color: AppColors.ink),
-    headlineMedium: const TextStyle(fontSize: 22, height: 1.18, fontWeight: FontWeight.w800, color: AppColors.ink),
-    headlineSmall: const TextStyle(fontSize: 19, height: 1.2, fontWeight: FontWeight.w800, color: AppColors.ink),
-    titleLarge: const TextStyle(fontSize: 17.5, height: 1.26, fontWeight: FontWeight.w800, color: AppColors.ink),
-    titleMedium: const TextStyle(fontSize: 15, height: 1.28, fontWeight: FontWeight.w700, color: AppColors.ink),
-    titleSmall: const TextStyle(fontSize: 13.5, height: 1.28, fontWeight: FontWeight.w700, color: AppColors.ink),
-    bodyLarge: const TextStyle(fontSize: 15, height: 1.5, color: AppColors.ink),
-    bodyMedium: const TextStyle(fontSize: 13.5, height: 1.45, color: AppColors.ink),
-    bodySmall: const TextStyle(fontSize: 12, height: 1.4, color: AppColors.inkSoft),
-    labelLarge: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.ink),
-    labelMedium: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.inkSoft),
-    labelSmall: const TextStyle(fontSize: 11, height: 1.25, fontWeight: FontWeight.w700, color: AppColors.inkSoft),
-  );
-
-  return base.copyWith(
-    textTheme: text,
-    dividerColor: AppColors.line,
-    cardTheme: CardThemeData(
-      elevation: 0,
-      color: AppColors.paper,
-      surfaceTintColor: Colors.transparent,
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-    ),
-    appBarTheme: AppBarTheme(
-      backgroundColor: AppColors.cream,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      centerTitle: false,
-      titleTextStyle: text.titleLarge,
-      iconTheme: const IconThemeData(color: AppColors.ink),
-    ),
-    filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        backgroundColor: AppColors.forest,
-        foregroundColor: Colors.white,
-        minimumSize: Size(tv ? 64 : 52, tv ? 58 : 52),
-        padding: EdgeInsets.symmetric(horizontal: tv ? 30 : 22, vertical: tv ? 17 : 14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        textStyle: TextStyle(fontSize: tv ? 17 : 15, fontWeight: FontWeight.w800),
-      ),
-    ),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.forest,
-        minimumSize: Size(tv ? 64 : 48, tv ? 56 : 48),
-        padding: EdgeInsets.symmetric(horizontal: tv ? 26 : 18, vertical: tv ? 15 : 12),
-        side: const BorderSide(color: AppColors.line, width: 1.2),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        textStyle: TextStyle(fontSize: tv ? 16 : 14, fontWeight: FontWeight.w700),
-      ),
-    ),
-    textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(
-        foregroundColor: AppColors.forest,
-        padding: EdgeInsets.symmetric(horizontal: tv ? 20 : 12, vertical: 10),
-        textStyle: TextStyle(fontSize: tv ? 16 : 14, fontWeight: FontWeight.w700),
-      ),
-    ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: Colors.white,
-      contentPadding: EdgeInsets.symmetric(horizontal: 18, vertical: tv ? 20 : 16),
-      hintStyle: text.bodyMedium?.copyWith(color: AppColors.inkSoft.withValues(alpha: 0.65)),
-      labelStyle: text.bodyMedium?.copyWith(color: AppColors.inkSoft),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: AppColors.line)),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: AppColors.line)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: AppColors.moss, width: 1.8)),
-      errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: AppColors.coral)),
-      focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: AppColors.coral, width: 1.8)),
-    ),
-    chipTheme: base.chipTheme.copyWith(
-      backgroundColor: Colors.white,
-      selectedColor: const Color(0xFFDDEBDD),
-      side: const BorderSide(color: AppColors.line),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(99)),
-      labelStyle: text.labelMedium?.copyWith(color: AppColors.inkSoft),
-      secondaryLabelStyle: text.labelMedium?.copyWith(color: AppColors.forest),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-    ),
-    navigationBarTheme: NavigationBarThemeData(
-      height: tv ? 86 : 72,
-      backgroundColor: AppColors.paper,
-      surfaceTintColor: Colors.transparent,
-      indicatorColor: const Color(0xFFDDEBDD),
-      labelTextStyle: WidgetStatePropertyAll(text.labelMedium?.copyWith(fontSize: tv ? 14 : 12.5)),
-      iconTheme: WidgetStateProperty.resolveWith((states) {
-        final selected = states.contains(WidgetState.selected);
-        return IconThemeData(size: tv ? 30 : 25, color: selected ? AppColors.forest : AppColors.inkSoft);
-      }),
-    ),
-    dialogTheme: DialogThemeData(
-      backgroundColor: AppColors.paper,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      titleTextStyle: text.headlineSmall,
-      contentTextStyle: text.bodyMedium,
-    ),
-    snackBarTheme: SnackBarThemeData(
-      backgroundColor: AppColors.ink,
-      contentTextStyle: text.bodyMedium?.copyWith(color: AppColors.cream),
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-    ),
-    sliderTheme: base.sliderTheme.copyWith(
-      activeTrackColor: AppColors.moss,
-      inactiveTrackColor: AppColors.line,
-      thumbColor: AppColors.forest,
-      overlayColor: AppColors.moss.withValues(alpha: 0.12),
-      trackHeight: 5,
-    ),
-    progressIndicatorTheme: const ProgressIndicatorThemeData(color: AppColors.moss, linearTrackColor: AppColors.line),
-    tooltipTheme: TooltipThemeData(
-      decoration: BoxDecoration(color: AppColors.ink, borderRadius: BorderRadius.circular(8)),
-      textStyle: text.bodySmall?.copyWith(color: AppColors.cream),
-    ),
-  );
-}
+/// 兼容入口。
+///
+/// 实际实现已迁到 [app_theme.dart] 的 `buildTheme(formFactor:, brightness:)`，
+/// 那里支持三形态 × 明暗双主题。这个函数只为既有调用点保留，
+/// 新代码直接用 `buildTheme`。
+ThemeData buildAppTheme({bool tv = false}) => buildTheme(
+      formFactor: tv ? FormFactor.tv : FormFactor.mobile,
+    );
 
 /* -------------------------------------------------------------------------- */
 /* Date & display helpers                                                     */

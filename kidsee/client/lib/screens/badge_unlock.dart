@@ -1,4 +1,4 @@
-import 'dart:math' as math;
+﻿import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -88,16 +88,16 @@ class _BadgeUnlockDialogState extends State<BadgeUnlockDialog>
           return Container(
             padding: const EdgeInsets.fromLTRB(24, 30, 24, 22),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [Color(0xFFFFF9E8), Color(0xFFF2F6E9)],
               ),
               borderRadius: BorderRadius.circular(28),
-              border: Border.all(color: AppColors.sun.withValues(alpha: 0.5), width: 2),
+              border: Border.all(color: context.palette.accent.withValues(alpha: 0.5), width: 2),
               boxShadow: [
                 BoxShadow(
-                  color: AppColors.sun.withValues(alpha: 0.3 * t),
+                  color: context.palette.accent.withValues(alpha: 0.3 * t),
                   blurRadius: 40,
                   spreadRadius: 6,
                 ),
@@ -113,10 +113,10 @@ class _BadgeUnlockDialogState extends State<BadgeUnlockDialog>
                     children: [
                       // 旋转的辐射光
                       CustomPaint(
-                        size: const Size(200, 200),
+                        size: Size(200, 200),
                         painter: _RayPainter(
                           progress: _rays.value,
-                          color: AppColors.sun,
+                          color: context.palette.accent,
                           opacity: 0.35 * t,
                         ),
                       ),
@@ -140,13 +140,13 @@ class _BadgeUnlockDialogState extends State<BadgeUnlockDialog>
                             decoration: BoxDecoration(
                               gradient: RadialGradient(
                                 colors: [
-                                  AppColors.sun.withValues(alpha: 0.35),
-                                  AppColors.lime.withValues(alpha: 0.15),
+                                  context.palette.accent.withValues(alpha: 0.35),
+                                  context.palette.brandSubtle.withValues(alpha: 0.15),
                                 ],
                               ),
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: AppColors.sun.withValues(alpha: 0.7),
+                                color: context.palette.accent.withValues(alpha: 0.7),
                                 width: 3,
                               ),
                             ),
@@ -160,43 +160,43 @@ class _BadgeUnlockDialogState extends State<BadgeUnlockDialog>
                     ],
                   ),
                 ),
-                const SizedBox(height: 4),
+                SizedBox(height: 4),
                 Opacity(
                   opacity: t.clamp(0.0, 1.0),
                   child: Column(
                     children: [
-                      const Text(
+                      Text(
                         '解锁新徽章',
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.moss,
+                          color: context.palette.success,
                           letterSpacing: 2,
                         ),
                       ),
-                      const SizedBox(height: 6),
+                      SizedBox(height: 6),
                       Text(
                         badge.title,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 25,
                           fontWeight: FontWeight.w900,
-                          color: AppColors.ink,
+                          color: context.palette.textPrimary,
                         ),
                       ),
-                      const SizedBox(height: 6),
+                      SizedBox(height: 6),
                       Text(
                         badge.description,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 13, color: AppColors.inkSoft),
+                        style: TextStyle(fontSize: 13, color: context.palette.textSecondary),
                       ),
                       if (widget.remaining > 0) ...[
-                        const SizedBox(height: 8),
+                        SizedBox(height: 8),
                         Text(
                           '还有 ${widget.remaining} 个徽章等着你',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: AppColors.inkSoft,
+                            color: context.palette.textSecondary,
                             fontWeight: FontWeight.w600,
                           ),
                         ),

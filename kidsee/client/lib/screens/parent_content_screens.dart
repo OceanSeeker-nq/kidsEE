@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -114,7 +114,7 @@ class _ParentContentScreenState extends State<ParentContentScreen> {
 
     final content = RefreshIndicator(
       onRefresh: _load,
-      color: AppColors.moss,
+      color: context.palette.success,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(
@@ -182,7 +182,7 @@ class _ParentContentScreenState extends State<ParentContentScreen> {
                 label: '媒体总时长',
                 icon: Icons.schedule_rounded,
                 compact: true,
-                color: AppColors.coral,
+                color: context.palette.error,
               ),
               StatTile(
                 value: asBool(storage['configured']) ? 'OSS' : '本机',
@@ -190,7 +190,7 @@ class _ParentContentScreenState extends State<ParentContentScreen> {
                 icon: Icons.cloud_rounded,
                 compact: true,
                 color: asBool(storage['configured'])
-                    ? AppColors.forest
+                    ? context.palette.brandPrimary
                     : AppColors.chartVideo,
               ),
             ],
@@ -318,10 +318,10 @@ class _AdminContentRow extends StatelessWidget {
     final type = asString(item['type'], 'video');
     final status = asString(item['status'], 'active');
     final statusColor = status == 'active'
-        ? AppColors.moss
+        ? context.palette.success
         : status == 'draft'
         ? AppColors.chartVideo
-        : AppColors.inkSoft;
+        : context.palette.textSecondary;
     return SoftCard(
       padding: const EdgeInsets.all(12),
       onTap: onTap,
@@ -347,11 +347,11 @@ class _AdminContentRow extends StatelessWidget {
                       label: asString(item['levelCode'], 'P1'),
                       compact: true,
                     ),
-                    const SizedBox(width: 6),
+                    SizedBox(width: 6),
                     Pill(
                       label: roleLabel(asString(item['contentRole'], 'core')),
                       compact: true,
-                      color: AppColors.lilac,
+                      color: context.palette.categoryPurple,
                     ),
                     const SizedBox(width: 6),
                     Pill(
@@ -386,7 +386,7 @@ class _AdminContentRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall,
                 ),
-                const SizedBox(height: 5),
+                SizedBox(height: 5),
                 Text(
                   '${type == 'audio' ? '音频' : '动画'} · ${asInt(item['episodeCount'])} 集 · ${durationLabel(asInt(item['totalDurationSec']))} · 看过 ${asInt(item['totalViews'])} 次',
                   style: theme.textTheme.labelSmall,
@@ -394,8 +394,8 @@ class _AdminContentRow extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 10),
-          const Icon(Icons.chevron_right_rounded, color: AppColors.inkSoft),
+          SizedBox(width: 10),
+          Icon(Icons.chevron_right_rounded, color: context.palette.textSecondary),
         ],
       ),
     );
@@ -682,7 +682,7 @@ class _ContentEditScreenState extends State<ContentEditScreen> {
     final changed = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.paper,
+      backgroundColor: context.palette.surfaceRaised,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
@@ -704,7 +704,7 @@ class _ContentEditScreenState extends State<ContentEditScreen> {
     final changed = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.paper,
+      backgroundColor: context.palette.surfaceRaised,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
@@ -976,16 +976,16 @@ class _ContentEditScreenState extends State<ContentEditScreen> {
               );
             },
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: 10),
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
             value: _featured,
             onChanged: (value) => setState(() => _featured = value),
             title: const Text('在首页推荐'),
             subtitle: const Text('推荐内容会优先出现在孩子的发现页。'),
-            secondary: const Icon(
+            secondary: Icon(
               Icons.star_outline_rounded,
-              color: AppColors.forest,
+              color: context.palette.brandPrimary,
             ),
           ),
           const SizedBox(height: 6),
@@ -1040,11 +1040,11 @@ class _ContentEditScreenState extends State<ContentEditScreen> {
                 ),
               ),
               if (!_isNew) ...[
-                const SizedBox(width: 10),
+                SizedBox(width: 10),
                 OutlinedButton.icon(
                   onPressed: _archiveContent,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.coral,
+                    foregroundColor: context.palette.error,
                   ),
                   icon: const Icon(Icons.archive_outlined, size: 18),
                   label: const Text('下架'),
@@ -1107,7 +1107,7 @@ class _ContentEditScreenState extends State<ContentEditScreen> {
                 child: Container(
                   padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
                   decoration: BoxDecoration(
-                    color: AppColors.cream,
+                    color: context.palette.surfaceSecondary,
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Row(
@@ -1123,7 +1123,7 @@ class _ContentEditScreenState extends State<ContentEditScreen> {
                           child: Text(
                             '${asInt(episode['episodeNo'])}',
                             style: theme.textTheme.labelLarge?.copyWith(
-                              color: AppColors.ink,
+                              color: context.palette.textPrimary,
                             ),
                           ),
                         ),
@@ -1417,9 +1417,9 @@ class _EpisodeUploadSheetState extends State<_EpisodeUploadSheet> {
             children: [
               Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.upload_file_rounded,
-                    color: AppColors.forest,
+                    color: context.palette.brandPrimary,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -1517,17 +1517,17 @@ class _EpisodeUploadSheetState extends State<_EpisodeUploadSheet> {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Text(
                 '留空时长时，服务端会尝试用 ffprobe 探测；片头/片尾用于播放器的一键跳过，填 0 或留空表示不处理。上传大文件请保持页面打开。',
                 style: theme.textTheme.labelSmall,
               ),
               if (_error != null) ...[
-                const SizedBox(height: 10),
+                SizedBox(height: 10),
                 Text(
                   _error!,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: AppColors.coral,
+                    color: context.palette.error,
                   ),
                 ),
               ],
@@ -1666,7 +1666,7 @@ class _ExternalEpisodeSheetState extends State<_ExternalEpisodeSheet> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.link_rounded, color: AppColors.forest),
+                  Icon(Icons.link_rounded, color: context.palette.brandPrimary),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text('添加外链节目', style: theme.textTheme.headlineSmall),
@@ -1751,11 +1751,11 @@ class _ExternalEpisodeSheetState extends State<_ExternalEpisodeSheet> {
                 ],
               ),
               if (_error != null) ...[
-                const SizedBox(height: 10),
+                SizedBox(height: 10),
                 Text(
                   _error!,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: AppColors.coral,
+                    color: context.palette.error,
                   ),
                 ),
               ],
@@ -1962,7 +1962,7 @@ class _SubtitleManagerDialogState extends State<_SubtitleManagerDialog> {
     return AlertDialog(
       title: Row(
         children: [
-          const Icon(Icons.subtitles_rounded, color: AppColors.forest),
+          Icon(Icons.subtitles_rounded, color: context.palette.brandPrimary),
           const SizedBox(width: 8),
           Expanded(child: Text('字幕 · ${asString(widget.episode['title'])}')),
         ],
@@ -1976,7 +1976,7 @@ class _SubtitleManagerDialogState extends State<_SubtitleManagerDialog> {
             children: [
               if (_busy) const LinearProgressIndicator(minHeight: 2),
               if (_tracks.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.symmetric(vertical: 18),
                   child: Text('还没有字幕。可以上传 VTT/SRT 文件，或填写字幕外链。'),
                 )
@@ -1985,9 +1985,9 @@ class _SubtitleManagerDialogState extends State<_SubtitleManagerDialog> {
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     dense: true,
-                    leading: const Icon(
+                    leading: Icon(
                       Icons.closed_caption_rounded,
-                      color: AppColors.forest,
+                      color: context.palette.brandPrimary,
                     ),
                     title: Text(
                       '${asString(track['label'], _langLabel(asString(track['lang'])))}'
@@ -2060,11 +2060,11 @@ class _SubtitleManagerDialogState extends State<_SubtitleManagerDialog> {
                 controlAffinity: ListTileControlAffinity.leading,
               ),
               if (_error != null) ...[
-                const SizedBox(height: 6),
+                SizedBox(height: 6),
                 Text(
                   _error!,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: AppColors.coral,
+                    color: context.palette.error,
                   ),
                 ),
               ],

@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -2198,7 +2198,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                       Icon(
                         _quota!.unlimited ? Icons.all_inclusive_rounded : Icons.timelapse_rounded,
                         size: 15,
-                        color: AppColors.sun,
+                        color: context.palette.accent,
                       ),
                       const SizedBox(width: 5),
                       Text(
@@ -2376,18 +2376,18 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 onPressed: () => _seekRelative(-10),
                 icon: const Icon(Icons.replay_10_rounded, color: Colors.white, size: 30),
               ),
-              const SizedBox(width: 4),
+              SizedBox(width: 4),
               TvFocus(
                 borderRadius: 99,
                 onTap: _playPause,
                 child: Container(
                   width: 62,
                   height: 62,
-                  decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle),
                   child: Icon(
                     _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
                     size: 36,
-                    color: AppColors.forest,
+                    color: context.palette.brandPrimary,
                   ),
                 ),
               ),
@@ -2480,7 +2480,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               if (_sleepRemainingSec > 0)
                 Text(
                   durationLabel(_sleepRemainingSec),
-                  style: const TextStyle(color: AppColors.sun, fontSize: 11.5, fontWeight: FontWeight.w700),
+                  style: TextStyle(color: context.palette.accent, fontSize: 11.5, fontWeight: FontWeight.w700),
                 ),
               // 画面填充/适应切换（仅视频）
               if (!_isAudio)
@@ -2522,14 +2522,14 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     final info = PlaybackError.from(_error ?? message);
     return _OverlayScrim(
       child: SoftCard(
-        color: const Color(0xFFFFFDF7),
+        color: context.palette.surfaceRaised,
         padding: const EdgeInsets.all(26),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 400),
+          constraints: BoxConstraints(maxWidth: 400),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(_errorIcon(info.kind), size: 44, color: AppColors.coral),
+              Icon(_errorIcon(info.kind), size: 44, color: context.palette.error),
               const SizedBox(height: 14),
               Text(
                 info.title,
@@ -2544,38 +2544,38 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               ),
               // 技术原文收起来，家长展开才看（排障时有用）
               if ((_error ?? message).isNotEmpty) ...[
-                const SizedBox(height: 10),
+                SizedBox(height: 10),
                 ExpansionTile(
                   tilePadding: EdgeInsets.zero,
                   childrenPadding: EdgeInsets.zero,
-                  title: const Text(
+                  title: Text(
                     '技术信息',
-                    style: TextStyle(fontSize: 11.5, color: AppColors.inkSoft),
+                    style: TextStyle(fontSize: 11.5, color: context.palette.textSecondary),
                   ),
                   children: [
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: AppColors.cream,
+                        color: context.palette.surfaceSecondary,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: SelectableText(
                         _error ?? message,
-                        style: const TextStyle(fontSize: 11, color: AppColors.inkSoft),
+                        style: TextStyle(fontSize: 11, color: context.palette.textSecondary),
                       ),
                     ),
                   ],
                 ),
               ],
               if (tasks is List && tasks.isNotEmpty) ...[
-                const SizedBox(height: 12),
+                SizedBox(height: 12),
                 ...tasks.take(4).map(
                   (t) => Padding(
                     padding: const EdgeInsets.only(bottom: 4),
                     child: Row(
                       children: [
-                        const Icon(Icons.radio_button_unchecked, size: 14, color: AppColors.inkSoft),
+                        Icon(Icons.radio_button_unchecked, size: 14, color: context.palette.textSecondary),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
@@ -2645,10 +2645,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     final tasks = _authErrorData?['openTasks'];
     return _OverlayScrim(
       child: SoftCard(
-        color: const Color(0xFFFFFDF7),
+        color: context.palette.surfaceRaised,
         padding: const EdgeInsets.all(26),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
+          constraints: BoxConstraints(maxWidth: 420),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -2656,7 +2656,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 width: 74,
                 height: 74,
                 decoration: BoxDecoration(
-                  color: AppColors.sun.withValues(alpha: 0.24),
+                  color: context.palette.accent.withValues(alpha: 0.24),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
@@ -2666,7 +2666,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                           ? Icons.nightlight_round
                           : Icons.hourglass_bottom_rounded,
                   size: 36,
-                  color: AppColors.forest,
+                  color: context.palette.brandPrimary,
                 ),
               ),
               const SizedBox(height: 16),
@@ -2679,16 +2679,16 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 style: Theme.of(context).textTheme.headlineSmall,
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Text(_error ?? message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
               if (tasks is List && tasks.isNotEmpty) ...[
-                const SizedBox(height: 12),
+                SizedBox(height: 12),
                 ...tasks.take(5).map(
                       (t) => Padding(
                         padding: const EdgeInsets.only(bottom: 5),
                         child: Row(
                           children: [
-                            const Icon(Icons.circle_outlined, size: 14, color: AppColors.inkSoft),
+                            Icon(Icons.circle_outlined, size: 14, color: context.palette.textSecondary),
                             const SizedBox(width: 7),
                             Expanded(
                               child: Text(
@@ -2750,10 +2750,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     return _OverlayScrim(
       allowBackdropTap: false,
       child: SoftCard(
-        color: const Color(0xFFFFFDF7),
+        color: context.palette.surfaceRaised,
         padding: const EdgeInsets.all(28),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
+          constraints: BoxConstraints(maxWidth: 420),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -2761,47 +2761,51 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 width: 80,
                 height: 80,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [AppColors.celebrateSoft, AppColors.sun]),
+                  // 完成庆祝徽章：金色渐变是**庆祝动画**语义色，深浅共用。
                   shape: BoxShape.circle,
                   boxShadow: [
-                    BoxShadow(color: AppColors.sun.withValues(alpha: 0.4), blurRadius: 26),
+                    BoxShadow(color: context.palette.accent.withValues(alpha: 0.4), blurRadius: 26),
                   ],
                 ),
-                child: const Icon(Icons.auto_awesome_rounded, size: 40, color: AppColors.inkGoldDeep),
+                child: Icon(
+                  Icons.auto_awesome_rounded,
+                  size: 40,
+                  color: context.palette.dataGoldStrong,
+                ),
               ),
               const SizedBox(height: 16),
               Text('这一集完成啦', style: Theme.of(context).textTheme.headlineSmall, textAlign: TextAlign.center),
-              const SizedBox(height: 6),
+              SizedBox(height: 6),
               Text(
                 _isAudio ? '耳朵又旅行了一小段。' : '眼睛和小脑袋都收获满满。',
                 style: Theme.of(context).textTheme.bodySmall,
                 textAlign: TextAlign.center,
               ),
               if (_autoNextRemaining > 0) ...[
-                const SizedBox(height: 10),
+                SizedBox(height: 10),
                 Text(
                   '$_autoNextRemaining 秒后自动播放下一集',
-                  style: const TextStyle(
-                    color: AppColors.forest,
+                  style: TextStyle(
+                    color: context.palette.brandPrimary,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ],
               if (_quota != null) ...[
-                const SizedBox(height: 12),
+                SizedBox(height: 12),
                 Wrap(
                   spacing: 7,
                   children: [
                     Pill(
                       label: '已用 ${minutesLabel(_quota!.usedSec / 60)}',
-                      color: AppColors.forest,
+                      color: context.palette.brandPrimary,
                       compact: true,
                     ),
                     if (!_quota!.unlimited)
                       Pill(
                         label: '剩余 ${quotaRemainingLabel(_quota!.remainingSec)}',
-                        color: AppColors.inkGold,
+                        color: context.palette.dataGold,
                         compact: true,
                       ),
                   ],
@@ -2833,13 +2837,13 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                               color: AppColors.lilac.withValues(alpha: 0.18),
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.headphones_rounded,
                               size: 18,
-                              color: AppColors.lilac,
+                              color: context.palette.categoryPurple,
                             ),
                           ),
-                          const SizedBox(width: 10),
+                          SizedBox(width: 10),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -2848,9 +2852,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                                   _relatedReason.isEmpty ? '接着听一遍' : _relatedReason,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11.5,
-                                    color: AppColors.inkSoft,
+                                    color: context.palette.textSecondary,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -2858,18 +2862,18 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                                   _relatedAudio!.title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w800,
-                                    color: AppColors.ink,
+                                    color: context.palette.textPrimary,
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                          const Icon(
+                          Icon(
                             Icons.chevron_right_rounded,
-                            color: AppColors.inkSoft,
+                            color: context.palette.textSecondary,
                             size: 20,
                           ),
                         ],
@@ -2919,7 +2923,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       child: IgnorePointer(
         child: TweenAnimationBuilder<double>(
           tween: Tween(begin: 0, end: 1),
-          duration: const Duration(milliseconds: 280),
+          duration: Duration(milliseconds: 280),
           builder: (context, value, child) => Opacity(
             opacity: value,
             child: Transform.translate(offset: Offset(0, (1 - value) * -12), child: child),
@@ -2927,18 +2931,22 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
-              color: AppColors.paper,
+              color: context.palette.surfaceRaised,
               borderRadius: BorderRadius.circular(14),
               boxShadow: [
-                BoxShadow(color: Colors.black.withValues(alpha: 0.16), blurRadius: 18, offset: const Offset(0, 8)),
+                BoxShadow(color: Colors.black.withValues(alpha: 0.16), blurRadius: 18, offset: Offset(0, 8)),
               ],
             ),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.check_circle_rounded, color: AppColors.moss, size: 20),
-                SizedBox(width: 7),
-                Text('今天的任务完成一项', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                Icon(
+                  Icons.check_circle_rounded,
+                  color: context.palette.success,
+                  size: 20,
+                ),
+                const SizedBox(width: 7),
+                const Text('今天的任务完成一项', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
               ],
             ),
           ),
@@ -3195,7 +3203,7 @@ class _AudioStageState extends State<_AudioStage> with SingleTickerProviderState
         Positioned(
           right: -100,
           top: -130,
-          child: _AudioGlow(size: 360, color: AppColors.sun.withValues(alpha: 0.12)),
+          child: _AudioGlow(size: 360, color: context.palette.accent.withValues(alpha: 0.12)),
         ),
         Center(
           child: Column(
@@ -3210,7 +3218,7 @@ class _AudioStageState extends State<_AudioStage> with SingleTickerProviderState
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: AppColors.sun.withValues(alpha: 0.18 + t * 0.18),
+                        color: context.palette.accent.withValues(alpha: 0.18 + t * 0.18),
                         width: 1.6,
                       ),
                     ),
@@ -3316,7 +3324,7 @@ class _AudioBarsState extends State<_AudioBars> with SingleTickerProviderStateMi
               height: height,
               margin: const EdgeInsets.symmetric(horizontal: 2.2),
               decoration: BoxDecoration(
-                color: AppColors.sun.withValues(alpha: 0.75),
+                color: context.palette.accent.withValues(alpha: 0.75),
                 borderRadius: BorderRadius.circular(99),
               ),
             );

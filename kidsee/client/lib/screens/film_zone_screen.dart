@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
 import '../local/local_app.dart';
@@ -123,7 +123,7 @@ class _FilmZoneScreenState extends State<FilmZoneScreen> {
     return PageFrame(
       child: RefreshIndicator(
         onRefresh: _load,
-        color: AppColors.moss,
+        color: context.palette.success,
         child: ListView(
           padding: EdgeInsets.fromLTRB(pad, 8, pad, 40),
           children: [
@@ -132,7 +132,7 @@ class _FilmZoneScreenState extends State<FilmZoneScreen> {
               children: [
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.arrow_back_rounded, color: AppColors.ink),
+                  icon: Icon(Icons.arrow_back_rounded, color: context.palette.textPrimary),
                   tooltip: '返回',
                 ),
                 const SizedBox(width: 4),
@@ -141,7 +141,7 @@ class _FilmZoneScreenState extends State<FilmZoneScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('电影专区', style: theme.textTheme.displaySmall),
-                      const SizedBox(height: 3),
+                      SizedBox(height: 3),
                       Text(
                         '一次看完的长片，适合周末一起看',
                         style: theme.textTheme.bodySmall,
@@ -152,7 +152,7 @@ class _FilmZoneScreenState extends State<FilmZoneScreen> {
                 Pill(
                   label: '${_films.length} 部',
                   icon: Icons.theaters_rounded,
-                  color: AppColors.lilac,
+                  color: context.palette.categoryPurple,
                 ),
               ],
             ),
@@ -254,9 +254,10 @@ class _FeaturedRow extends StatelessWidget {
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: items.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 14),
+        separatorBuilder: (_, __) => SizedBox(width: 14),
         itemBuilder: (context, index) {
           final item = items[index];
+          final p = context.palette;
           return TvFocus(
             borderRadius: 22,
             onTap: () => onTap(item),
@@ -265,10 +266,12 @@ class _FeaturedRow extends StatelessWidget {
               child: Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: AppColors.line),
+                  border: Border.all(color: p.borderDefault),
                   boxShadow: [
                     BoxShadow(
-                      color: AppColors.ink.withValues(alpha: 0.06),
+                      color: p.isDark
+                          ? Color(0x33000000)
+                          : context.palette.textPrimary.withValues(alpha: 0.06),
                       blurRadius: 20,
                       offset: const Offset(0, 10),
                     ),
@@ -329,8 +332,9 @@ class _FeaturedRow extends StatelessWidget {
                       top: 12,
                       child: Pill(
                         label: item.levelCode,
-                        color: AppColors.forest,
-                        background: Colors.white.withValues(alpha: 0.92),
+                        color: p.brandPrimary,
+                        // 封面浮标：底色必须是不透明表面色。
+                        background: p.surfaceRaised.withValues(alpha: 0.92),
                         compact: true,
                       ),
                     ),
@@ -373,7 +377,7 @@ class _FilmShelf extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.theaters_rounded, size: 20, color: AppColors.forest),
+              Icon(Icons.theaters_rounded, size: 20, color: context.palette.brandPrimary),
               const SizedBox(width: 9),
               Text(title, style: theme.textTheme.headlineSmall),
               const Spacer(),
@@ -445,6 +449,7 @@ class _LevelChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return TvFocus(
       borderRadius: 99,
       onTap: onTap,
@@ -452,16 +457,18 @@ class _LevelChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
           color: selected
-              ? AppColors.forest
-              : (highlight ? AppColors.lime.withValues(alpha: 0.28) : Colors.white),
+              ? p.brandPrimary
+              : (highlight ? p.brandSubtle : p.surfacePrimary),
           borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: selected ? AppColors.forest : AppColors.line),
+          border: Border.all(
+            color: selected ? p.brandPrimary : p.borderDefault,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (highlight && !selected) ...[
-              const Icon(Icons.star_rounded, size: 13, color: AppColors.moss),
+              Icon(Icons.star_rounded, size: 13, color: p.success),
               const SizedBox(width: 4),
             ],
             Text(
@@ -469,7 +476,7 @@ class _LevelChip extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: selected || highlight ? FontWeight.w800 : FontWeight.w600,
-                color: selected ? Colors.white : AppColors.inkSoft,
+                color: selected ? p.onBrandPrimary : p.textSecondary,
               ),
             ),
           ],
