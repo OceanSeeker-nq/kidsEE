@@ -4,6 +4,32 @@
 
 ## [未发布]
 
+### 修复
+- **网址导入的清单播不了视频**：清单里没写 `baseUrl`（很多在线资源站都是这样，
+  路径全写成相对自己的 `hls/x/index.m3u8`）时，相对路径被原样写进了 `episodes.media_url`，
+  播放器 `Uri.parse` 拿不到 scheme/host，`initialize()` 直接抛错，封面和字幕同样受影响。
+  - 解析器新增 `baseUrlFromManifestUrl()`：清单没写 `baseUrl` 时，用它自己的地址
+    反推素材根目录（`.../2021/P1/manifest.json` → `.../2021/P1`）
+  - `parseManifest()` / `preview()` / `import()` 新增 `manifestUrl` / `sourceUrl` 参数，
+    把来源地址一路透传下去
+  - 路径优先级：清单显式 `baseUrl` > 从清单地址推导 > 离线包 `file://` 拼接（不变）
+- **网址导入的源无法「同步」**：`import()` 没把地址写进 `resource_sources.url`，
+  点同步永远报「这个资源源没有地址」。现在有地址的源记为 `kind: 'remote'` 并保存 url
+- **清单中文标题变乱码**：拉清单时改用 `utf8.decode(bodyBytes)`，不再依赖 CDN
+  是否在 `Content-Type` 里声明 charset
+
+### 变更
+- **允许明文 HTTP**：新增 `network_security_config.xml`（`cleartextTrafficPermitted`），
+  manifest 同时声明 `usesCleartextTraffic`（API 23–27）与 `networkSecurityConfig`（API 28+）。
+  家长放在 NAS / 局域网服务器 / 老网盘上的素材基本都是 `http://`，此前会被系统直接拦掉。
+  HTTPS 证书校验未做任何放宽
+- **HLS 入库策略分流**：`LocalImporter` 新增 `resolveMedia()` —— 网络清单的 m3u8 拼成绝对地址，
+  离线资源包保留相对路径（分片跟随播放列表，相对引用才不会碎）
+
+### 升级提示
+- 本次修复不回写历史数据，**旧的导入记录里仍是坏地址**。请在「资源库」里移除该源
+  （勾选「同时删除内容」）后重新导入，之后可直接用「同步」更新
+
 ### 新增
 - **家庭数据导入**：家长中心 → 数据与备份 → 导入家庭数据（JSON），
   支持换手机 / 重装 / 换包名后恢复全部孩子档案、计划、进度、收藏、播单、

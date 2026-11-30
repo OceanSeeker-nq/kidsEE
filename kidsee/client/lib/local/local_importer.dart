@@ -69,6 +69,27 @@ class LocalImporter {
         ? packageFileUri(resourceRoot, path)
         : resolveUrl(baseUrl, path);
 
+    // 媒体地址的额外两道保险：
+    //
+    //   1. **HLS 分片跟着 m3u8 走**。m3u8 里写的是 `seg_00000.ts` 这种
+    //      相对分片名，播放器按「相对播放列表的地址」去拼。只要入库的
+    //      是相对路径，播放器就无从下手 —— 所以网络清单必须拼成绝对地址，
+    //      离线包则反过来要保留相对路径（否则 Android 上 file:// 的
+    //      相对解析同样不可靠），由 `.kidsee` 播放前的预处理处理。
+    //   2. **清单里漏了 `.m3u8` 时兜底**。有的资源站把 video 写成集目录
+    //      （`hls/x/index` 或 `hls/x`），按规范应该补成 `index.m3u8`，
+    //      否则播放器当成未知文件类型，直接报错。
+    String resolveMedia(String path) {
+      final resolved = resolve(path);
+      final isHls = looksLikeHlsPath(path);
+      if (isPackage && isHls) {
+        // 离线包：保留相对路径不拼 file://（同 `resource_package.dart`
+        // 的约定，m3u8 与分片在同一目录，相对引用才不会碎）。
+        return path.trim();
+      }
+      return resolved;
+    }
+
     final levelRows = await _db.query('levels', columns: ['id', 'code']);
     final levelByCode = {
       for (final r in levelRows) r['code'] as String: r['id'] as int,
@@ -115,7 +136,7 @@ class LocalImporter {
         var sort = 1;
         for (final e in c.episodes) {
           final epId = 'rs_ep_${sourceId}_${slugOf(e.title)}';
-          final videoUrl = resolve(e.video);
+          final videoUrl = resolveMedia(e.video);
           final subUrl = resolve(e.subtitle);
           final epCover = resolve(e.cover);
           final coverUrl = epCover.isEmpty ? resolve(c.cover) : epCover;

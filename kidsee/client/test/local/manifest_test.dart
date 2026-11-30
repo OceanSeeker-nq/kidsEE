@@ -274,6 +274,92 @@ void main() {
     });
   });
 
+  group('baseUrl 自动推导', () {
+    test('从 manifest 地址取目录', () {
+      expect(
+        baseUrlFromManifestUrl('https://oss.example.cn/2021/P1/manifest.json'),
+        'https://oss.example.cn/2021/P1',
+      );
+      expect(
+        baseUrlFromManifestUrl('https://host/a/b/c.json?v=1'),
+        'https://host/a/b',
+      );
+    });
+
+    test('根目录 / 非 http 地址返回空串', () {
+      expect(baseUrlFromManifestUrl('https://host/manifest.json'), '');
+      expect(baseUrlFromManifestUrl(''), '');
+      expect(baseUrlFromManifestUrl(null), '');
+      expect(baseUrlFromManifestUrl('file:///sdcard/manifest.json'), '');
+      expect(baseUrlFromManifestUrl('not a url'), '');
+    });
+
+    test('显式 baseUrl 优先于推导', () {
+      expect(
+        effectiveBaseUrl('https://cdn.example.cn/root/',
+            manifestUrl: 'https://oss.example.cn/2021/P1/manifest.json'),
+        'https://cdn.example.cn/root/',
+      );
+      expect(
+        effectiveBaseUrl('', manifestUrl: 'https://oss.example.cn/2021/P1/manifest.json'),
+        'https://oss.example.cn/2021/P1',
+      );
+      // 离线包的 `.` / 空串不能被网络地址覆盖（这个场景下也没传 url）。
+      expect(effectiveBaseUrl('.'), '');
+    });
+
+    test('清单不写 baseUrl 时用清单地址推导', () {
+      // 这份清单和线上 P1 资源的结构一致：没有 baseUrl，
+      // video / cover / subtitle 全是相对清单目录的路径。
+      final r = parseManifest('''
+        {
+          "version": 1,
+          "name": "P1 课程",
+          "contents": [{
+            "id": "sss-01",
+            "title": "Super Simple Songs",
+            "level": 1,
+            "cover": "cover/super-simple-songs/stage-01/10-little-bicycles.jpg",
+            "episodes": [{
+              "title": "10 Little Bicycles",
+              "video": "hls/super-simple-songs/stage-01/10-little-bicycles/index.m3u8",
+              "subtitle": "subtitle/super-simple-songs/stage-01/10-little-bicycles.srt",
+              "durationSec": 122
+            }]
+          }]
+        }
+        ''', manifestUrl: 'https://oss.example.cn/2021/P1/manifest.json');
+      expect(r.ok, isTrue, reason: r.errors.join('; '));
+      expect(r.manifest!.baseUrl, 'https://oss.example.cn/2021/P1');
+      // 关键：相对路径此时能拼出可直接播的绝对地址。
+      expect(
+        resolveUrl(r.manifest!.baseUrl, r.manifest!.contents.first.episodes.first.video),
+        'https://oss.example.cn/2021/P1/hls/super-simple-songs/stage-01/10-little-bicycles/index.m3u8',
+      );
+    });
+
+    test('不传 manifestUrl 时行为与以前一致（baseUrl 为空）', () {
+      final r = parseManifest('{"contents": [{"title": "A"}]}');
+      expect(r.ok, isTrue);
+      expect(r.manifest!.baseUrl, '');
+    });
+  });
+
+  group('looksLikeHlsPath', () {
+    test('识别 m3u8', () {
+      expect(looksLikeHlsPath('hls/a/index.m3u8'), isTrue);
+      expect(looksLikeHlsPath('https://x/y/index.m3u8?t=1'), isTrue);
+      expect(looksLikeHlsPath('hls/a/index'), isTrue);
+      expect(looksLikeHlsPath('hls/a/'), isTrue);
+    });
+
+    test('非 HLS 不误判', () {
+      expect(looksLikeHlsPath('videos/a.mp4'), isFalse);
+      expect(looksLikeHlsPath('audio/a.mp3'), isFalse);
+      expect(looksLikeHlsPath(''), isFalse);
+    });
+  });
+
   group('normalizeSubtitleLang', () {
     test('识别常见写法', () {
       expect(normalizeSubtitleLang('bilingual'), 'bilingual');

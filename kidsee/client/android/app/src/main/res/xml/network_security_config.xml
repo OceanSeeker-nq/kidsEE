@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  网络安全配置：允许明文 HTTP。
+
+  为什么需要：家长可能把素材放在 NAS / 局域网服务器 / 老网盘上，这些地址
+  基本都是 http://（没有证书，或者证书对不上局域网域名）。Android 9（API 28）
+  起系统默认禁止明文流量，这类地址会直接被拦掉，表现为「连不上服务器」，
+  排查起来很费劲。
+
+  取舍：这是儿童单机应用，不涉及账号密码与支付，走 HTTP 的只是家长自己填的
+  媒体链接，所以放开明文是可接受的。HTTPS 仍然优先，且这里**没有**放宽证书
+  校验（cleartextTrafficPermitted 只影响 http，https 的校验规则不变）。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

@@ -162,6 +162,73 @@ class ParsedManifest {
 /* 工具函数                                                           */
 /* ================================================================== */
 
+/// 从 manifest 的 URL 推出「素材根目录」。
+///
+/// 很多现成的资源站（比如 `https://oss.example.cn/2021/P1/manifest.json`）
+/// 的清单里**不写 baseUrl**，所有路径都是相对自己的：
+///
+/// ```json
+/// { "contents": [{ "episodes": [{ "video": "hls/a/index.m3u8" }] }] }
+/// ```
+///
+/// 不推导的话这些相对路径会被原样写进库，播放器拿去当网址解析必然失败。
+/// 规则：取 manifest 地址去掉最后一段路径，所以
+/// `https://host/2021/P1/manifest.json` → `https://host/2021/P1`。
+/// 不是 http(s) 地址时返回空串（离线包 / 本地文件不走这条逻辑）。
+String baseUrlFromManifestUrl(String? manifestUrl) {
+  final s = (manifestUrl ?? '').trim();
+  if (s.isEmpty) return '';
+  final uri = Uri.tryParse(s);
+  if (uri == null || !uri.hasAuthority) return '';
+  if (uri.scheme != 'http' && uri.scheme != 'https') return '';
+  final path = uri.path;
+  final cut = path.lastIndexOf('/');
+  // 没有目录部分（`https://host/manifest.json`）→ 根目录，空串即可
+  // （`resolveUrl('', p)` 会把 p 原样返回，调用方不会因此拼出错地址）。
+  if (cut <= 0) return '';
+  return '${uri.scheme}://${uri.authority}${path.substring(0, cut)}';
+}
+
+/// manifest 里是否指定了「素材根目录」。
+///
+/// 空串 / `.` / `file://` / `/` 都属于「没指定」——离线资源包和本机路径
+/// 都靠这条判断，网络清单则应该走 [baseUrlFromManifestUrl] 自动推导。
+bool isExplicitBaseUrl(String baseUrl) {
+  final s = baseUrl.trim();
+  if (s.isEmpty) return false;
+  if (s == '.') return false;
+  if (s.startsWith('file://')) return false;
+  if (s.startsWith('/')) return false;
+  return RegExp(r'^https?://', caseSensitive: false).hasMatch(s);
+}
+
+/// 计算一份 manifest 最终使用的素材根目录。
+///
+/// 优先级：**manifest 自己写的 baseUrl** > 从 manifest 地址推导。
+/// 两者都没有（离线包 / 纯本地）时返回空串，交给 file:// 拼接逻辑处理。
+String effectiveBaseUrl(String rawBaseUrl, {String? manifestUrl}) {
+  if (isExplicitBaseUrl(rawBaseUrl)) return rawBaseUrl.trim();
+  if (rawBaseUrl.trim().startsWith('file://')) return rawBaseUrl.trim();
+  return baseUrlFromManifestUrl(manifestUrl);
+}
+
+/// 媒体路径是不是 HLS 播放列表。
+///
+/// 判定顺序：
+///   1. 已经是 `.m3u8` → 是
+///   2. 目录里带 `hls/` 且最后一段没有扩展名（`hls/x/index`）→ 是
+///   3. 其他 → 不是（`.mp4` / `.mp3` 等交给播放器直读）
+bool looksLikeHlsPath(String path) {
+  final s = path.trim();
+  if (s.isEmpty) return false;
+  if (s.toLowerCase().split('?').first.endsWith('.m3u8')) return true;
+  final lower = s.toLowerCase().split('?').first;
+  final segs = lower.split('/');
+  if (!lower.contains('hls/') && !lower.contains('/hls')) return false;
+  final last = segs.isEmpty ? '' : segs.last;
+  return !last.contains('.');
+}
+
 /// 把相对路径拼到 baseUrl 上。
 ///
 /// 规则与后端 `resolveUrl()` 一致：
@@ -224,7 +291,11 @@ const int kMaxManifestBytes = 8 * 1024 * 1024;
 ///   - 不同 content 之间允许同名剧集
 ///   - word 必须有 text
 ///   - schedule 的 level/day 必须合法
-ManifestParseResult parseManifest(String text) {
+///
+/// [manifestUrl] 是这份 manifest 的来源地址（从网址导入 / 点同步时传）。
+/// 清单自己没写 baseUrl 时，用它推导素材根目录，否则里面的相对路径
+/// （`hls/x/index.m3u8`）会被当成相对路径写进库，播放器根本打不开。
+ManifestParseResult parseManifest(String text, {String? manifestUrl}) {
   final errors = <String>[];
   final warnings = <String>[];
 
@@ -271,14 +342,16 @@ ManifestParseResult parseManifest(String text) {
   // 离线资源包（.kidsee）里没有 baseUrl，或写成 `.` / `file://...`，
   // 这三种都合法：路径在导入时会被拼成 `file://<解压目录>/<相对路径>`。
   // 网络版则必须是 http(s)。
-  final baseUrl = (map['baseUrl'] ?? '').toString().trim();
-  final baseUrlIsLocal = baseUrl.isEmpty ||
-      baseUrl == '.' ||
-      baseUrl.startsWith('file://') ||
-      baseUrl.startsWith('/');
-  if (!baseUrlIsLocal && !RegExp(r'^https?://', caseSensitive: false).hasMatch(baseUrl)) {
-    errors.add('baseUrl 必须是 http(s) 地址（或留空表示离线资源包），当前是「$baseUrl」');
+  final rawBaseUrl = (map['baseUrl'] ?? '').toString().trim();
+  final baseUrlIsLocal = rawBaseUrl.isEmpty ||
+      rawBaseUrl == '.' ||
+      rawBaseUrl.startsWith('file://') ||
+      rawBaseUrl.startsWith('/');
+  if (!baseUrlIsLocal && !RegExp(r'^https?://', caseSensitive: false).hasMatch(rawBaseUrl)) {
+    errors.add('baseUrl 必须是 http(s) 地址（或留空表示离线资源包），当前是「$rawBaseUrl」');
   }
+  // 清单没写 baseUrl（很多资源站就是这样）时，用清单自己的地址反推根目录。
+  final baseUrl = effectiveBaseUrl(rawBaseUrl, manifestUrl: manifestUrl);
 
   final rawContents = map['contents'];
   final rawWords = map['words'];

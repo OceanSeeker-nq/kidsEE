@@ -27,11 +27,22 @@
     <uses-feature android:name="android.hardware.touchscreen.multitouch" android:required="false"/>
     <uses-feature android:name="android.hardware.touchscreen.multitouch.distinct" android:required="false"/>
 
+    <!--
+      usesCleartextTraffic + networkSecurityConfig：
+      家长可能把素材放在 NAS / 局域网服务器 / 老网盘上，这些地址通常是 http://。
+      Android 9（API 28）起默认拦截明文流量，不放开的话这类源会直接报「连不上
+      服务器」。两者各管一段，必须同时声明：
+        - usesCleartextTraffic：给 API 23–27 用（那时还没有 networkSecurityConfig）
+        - networkSecurityConfig：给 API 28+ 用，它会覆盖前者
+      我们自己的资源站是 HTTPS，不受影响；HTTPS 的证书校验一点没放宽。
+    -->
     <application
         android:label="儿童英语启蒙"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
-        android:banner="@drawable/tv_banner">
+        android:banner="@drawable/tv_banner"
+        android:usesCleartextTraffic="true"
+        android:networkSecurityConfig="@xml/network_security_config">
         <activity
             android:name=".MainActivity"
             android:exported="true"

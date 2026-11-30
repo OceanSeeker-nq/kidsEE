@@ -388,16 +388,23 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
   }
 
   /// 先预览，把问题摆给用户看，确认后再导入。
+  ///
+  /// [url] 是清单的来源地址。它不只是用来「拉一次文本」，后面还要
+  /// 传进解析器推导素材根目录 + 存进 `resource_sources.url`（同步要用），
+  /// 所以整条链路都得带着它，不能拉完就丢。
   Future<void> _previewThenImport({String? text, String? url, String? name}) async {
     // 单机版：先拿到 manifest 文本（上传的已有，URL 的拉一次）。
     String manifestText = text ?? '';
-    if (manifestText.isEmpty && url != null && url.isNotEmpty) {
+    final sourceUrl = (url ?? '').trim();
+    if (manifestText.isEmpty && sourceUrl.isNotEmpty) {
       try {
-        final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 20));
+        final res = await http.get(Uri.parse(sourceUrl)).timeout(const Duration(seconds: 20));
         if (res.statusCode != 200) {
           throw StateError('HTTP ${res.statusCode}');
         }
-        manifestText = res.body;
+        // 有的 CDN 不把 charset 写进 Content-Type，http 包默认按 latin1 解，
+        // 中文标题会变乱码。UTF-8 优先，失败再退回默认。
+        manifestText = utf8.decode(res.bodyBytes, allowMalformed: true);
       } catch (e) {
         if (mounted) showAppSnack(context, '拉取 manifest 失败：$e', error: true);
         return;
@@ -405,7 +412,7 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
     }
 
     final svc = await LocalResources.instance();
-    final preview = svc.preview(manifestText);
+    final preview = svc.preview(manifestText, sourceUrl: sourceUrl.isEmpty ? null : sourceUrl);
     if (!mounted) return;
 
     final ok = preview.ok;
@@ -484,7 +491,8 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
     try {
       final result = await svc.import(
         manifestText,
-        name: name ?? (url != null ? _nameFromUrl(url) : null),
+        name: name ?? (sourceUrl.isNotEmpty ? _nameFromUrl(sourceUrl) : null),
+        sourceUrl: sourceUrl.isEmpty ? null : sourceUrl,
       );
       if (!mounted) return;
       final st = result.stats;

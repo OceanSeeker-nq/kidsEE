@@ -98,8 +98,11 @@ class LocalResources {
   /* ---------------- 预览 ---------------- */
 
   /// 解析 manifest 文本，返回将导入什么、哪些问题。**不写库。**
-  ResourcePreview preview(String text) {
-    final r = parseManifest(text);
+  ///
+  /// [sourceUrl] 是这份清单的地址。清单里没写 `baseUrl` 时，用它推导
+  /// 素材根目录（见 [baseUrlFromManifestUrl]），否则相对路径会拼不出来。
+  ResourcePreview preview(String text, {String? sourceUrl}) {
+    final r = parseManifest(text, manifestUrl: sourceUrl);
     return ResourcePreview(
       ok: r.ok,
       errors: r.errors,
@@ -113,21 +116,30 @@ class LocalResources {
   /* ---------------- 导入 ---------------- */
 
   /// 导入 manifest。返回统计。[remember] 为 true 时登记为资源源。
+  ///
+  /// [sourceUrl] 是清单的地址（从网址导入时传）。两个作用：
+  ///   1. 清单没写 `baseUrl` 时用它推导素材根目录；
+  ///   2. 记进 `resource_sources.url`，之后点「同步」才拉得到最新清单。
+  /// 不记的话源没有地址，同步按钮永远是「这个资源源没有地址」。
   Future<({ImportStats stats, Map<String, Object?>? source})> import(
     String text, {
     String? name,
     bool remember = true,
+    String? sourceUrl,
   }) async {
-    final r = parseManifest(text);
+    final r = parseManifest(text, manifestUrl: sourceUrl);
     if (!r.ok || r.manifest == null) {
       throw FormatException('manifest 有误：${r.errors.join('；')}');
     }
 
     Map<String, Object?>? source;
     if (remember) {
+      final url = (sourceUrl ?? '').trim();
       source = await _importer.createSource(
         name: (name ?? r.manifest!.name).trim().isEmpty ? '导入的资源' : (name ?? r.manifest!.name).trim(),
-        kind: 'upload',
+        // 有地址才算「网络源」，否则是家长手动上传的单文件清单。
+        kind: url.isEmpty ? 'upload' : 'remote',
+        url: url,
         baseUrl: r.manifest!.baseUrl,
       );
     }
@@ -318,6 +330,9 @@ class LocalResources {
   Future<List<Map<String, Object?>>> listSources() => _importer.listSources();
 
   /// 同步某个源：重新从它的 URL 拉 manifest 并导入。
+  ///
+  /// **先把地址取出来再用**，因为下面 `_importer.import` 会 `replace`
+  /// 同 id 的行 —— 顺手清理资源的表里，这个源可能已经被删掉了。
   Future<ImportStats> syncSource(String sourceId) async {
     final rows = await _db.query(
       'resource_sources',
@@ -340,7 +355,8 @@ class LocalResources {
       rethrow;
     }
 
-    final r = parseManifest(text);
+    // 带上来源地址：清单可能改成了不写 baseUrl 的写法，靠它反推素材根目录。
+    final r = parseManifest(text, manifestUrl: url);
     if (!r.ok || r.manifest == null) {
       final msg = r.errors.join('；');
       await _importer.updateSourceSync(sourceId, error: msg);
