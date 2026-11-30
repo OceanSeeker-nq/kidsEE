@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'responsive.dart';
+
 class AppColors {
   static const cream = Color(0xFFFAF6EB);
   static const paper = Color(0xFFFFFDF7);
@@ -26,6 +28,42 @@ class AppColors {
   // Sequential heat ramp, validated on #FFFDF7: monotone L, visible steps,
   // light end 2.11:1. Empty days use chartTrack, not the first step.
   static const heatSteps = [Color(0xFF93BC86), Color(0xFF6CA46D), Color(0xFF4E8F5D), Color(0xFF34754B), Color(0xFF245E44)];
+
+  /* ------------------------------------------------------------------ */
+  /* 补充 Token（design.md §12.2.1 A 类收回）                              */
+  /* ------------------------------------------------------------------ */
+  //
+  // 下面这组原先散落在各页面里，同为金/绿色系却各写各的值，
+  // 导致「同一个金色深浅不一」的观感问题。按 design.md 的要求收回 Token。
+
+  /// 深金色：用于「时长/硬币/奖励」类信息的正文。
+  /// 与 [chartVideo] 同值，图表里直接用 chartVideo 即可。
+  static const dataGold = Color(0xFFB7791F);
+
+  /// 金色文字（比 dataGold 深一档，保证在小字号下的对比度）。
+  static const inkGold = Color(0xFF9A6A12);
+
+  /// 金色文字的更深一档（用于强调数字、徽章）。
+  /// 原散落值 #8A5410 / #6B4710 / #7A4A0E 亮度差异极小，统一到此。
+  static const inkGoldDeep = Color(0xFF8A5410);
+
+  /// 墨绿色文字（比 inkSoft 更绿，用于次级强调）。
+  static const inkMoss = Color(0xFF4E7C6B);
+
+  /// 薄荷浅底：信息卡的柔和绿底。
+  static const mintSurface = Color(0xFFF2F7EA);
+
+  /// 薄荷描边：与 [mintSurface] 配套。
+  static const mintBorder = Color(0xFFCFE0C3);
+
+  /// 庆祝动画的一次性金色（徽章、抽卡）。
+  /// 属于「内容语义色」例外，不计入常规 UI 色，但为避免重复仍收在此处。
+  static const celebrateSoft = Color(0xFFFFE3A3);
+  static const celebrateStrong = Color(0xFFFFC85C);
+
+  /// 神话/稀有内容色（抽卡稀有度语义）。
+  static const rarityGold = Color(0xFFFFB300);
+  static const rarityPurple = Color(0xFF7C6BD6);
 }
 
 /// 统一的间距刻度（4 的倍数）。页面/卡片里一律用这些，别再随手写 18/22/26。
@@ -48,9 +86,13 @@ class AppRadius {
   static const double pill = 999;
 }
 
-/// 页面水平边距（统一切口，别再每页写 width>=900?34:18）。
-double pagePad(BuildContext context) =>
-    MediaQuery.sizeOf(context).width >= 900 ? AppSpace.xl : AppSpace.md;
+/// 页面水平边距。
+///
+/// 已接入统一的 [Responsive] 档位（16/20/24/32/40），
+/// 不再用 `width >= 900 ? 32 : 16` 这种孤立阈值。
+/// 新代码优先用 `Responsive.of(context).pagePadding`，
+/// 这个函数保留是为了兼容既有调用点。
+double pagePad(BuildContext context) => Responsive.of(context).pagePadding;
 
 const List<Color> kStageColors = [
   Color(0xFFF4A261),

@@ -7,9 +7,11 @@ import 'package:flutter/services.dart';
 import 'app_scope.dart';
 import 'app_state.dart';
 import 'audio_handler.dart';
+import 'local/local_app.dart';
 import 'local/local_db.dart';
 import 'local/local_mode.dart';
 import 'parent_gate.dart';
+import 'responsive.dart';
 import 'screens/explore_screen.dart';
 import 'screens/profile_picker_screen.dart';
 import 'screens/home_screen.dart';
@@ -53,10 +55,32 @@ class _SproutAppState extends State<SproutApp> {
   void initState() {
     super.initState();
     _state = AppState();
-    // 阶段 C1：先把后台音频服务起起来，再 boot。
-    // 不 await：它可能要注册前台服务，慢一点不该拖住首屏。
-    unawaited(AudioHandlerHolder.init());
     _state.boot();
+    // 阶段 C1：后台音频服务。
+    //
+    // 必须等数据库就绪后再起，不能和 boot() 并发。原因：
+    // AudioService.init → flutter_cache_manager（audio_service 的传递依赖）
+    // 会在它自己的 CacheObjectProvider.open() 里先开一个 sqflite 库，
+    // 而 sqflite 在 Android 上对同一进程的打开是串行的，两个
+    // openDatabase 同时跑就会互相抢锁，抛：
+    //   DatabaseException(database is locked (code 5 SQLITE_BUSY))
+    //     sql 'BEGIN EXCLUSIVE'
+    // 这是未捕获异常，会直接把当前帧打白（家长中心切 Tab 必现白屏）。
+    //
+    // 仍然不 await：音频服务要注册前台服务，慢一点不该拖住首屏。
+    unawaited(_initAudioAfterBoot());
+  }
+
+  /// 等本地库开完再拉起后台音频，避免与 sqflite 的打开事务抢锁。
+  Future<void> _initAudioAfterBoot() async {
+    try {
+      await LocalApp.instance();
+    } catch (e) {
+      // 库打不开就别再碰音频了，交给页面自己的错误分支。
+      debugPrint('[audio] 跳过初始化（数据库不可用）：$e');
+      return;
+    }
+    await AudioHandlerHolder.init();
   }
 
   @override
@@ -79,12 +103,16 @@ class _SproutAppState extends State<SproutApp> {
             scrollBehavior: const _AppScrollBehavior(),
             builder: (context, child) {
               final media = MediaQuery.of(context);
-              return MediaQuery(
-                data: media.copyWith(
-                  textScaler: TextScaler.linear(_state.useTvLayout ? 1.08 : 1),
-                  viewInsets: media.viewInsets,
+              return TvFormFactor(
+                // 向整个子树广播形态，PageFrame 据此加 TV 安全区。
+                isTv: _state.useTvLayout,
+                child: MediaQuery(
+                  data: media.copyWith(
+                    textScaler: TextScaler.linear(_state.useTvLayout ? 1.08 : 1),
+                    viewInsets: media.viewInsets,
+                  ),
+                  child: TvNavigationScope(child: child ?? const SizedBox.shrink()),
                 ),
-                child: TvNavigationScope(child: child ?? const SizedBox.shrink()),
               );
             },
             home: const RootGate(),
@@ -337,7 +365,10 @@ class _ChildShellState extends State<ChildShell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    final wide = MediaQuery.sizeOf(context).width >= 900;
+    // 导航形态（侧栅栏 / 底栏）由统一断点决定，与家长端保持一致。
+    // 原为 `width >= 900`：900 不在任何标准档位上，
+    // 导致孩子端与家长端在同一台设备上可能出现「一边侧栏一边底栏」。
+    final wide = Responsive.of(context).useSideNav;
     final pages = const [
       HomeScreen(),
       ExploreScreen(),
@@ -484,6 +515,11 @@ class _RailItem extends StatelessWidget {
     return TvFocus(
       borderRadius: 16,
       onTap: onTap,
+      // 侧边导航是「当前在哪一页」的核心信息，必须带 selected 状态；
+      // 文案说明去哪（「今日」「探索」），不描述图标。
+      semanticLabel: label,
+      semanticSelected: selected,
+      semanticHint: selected ? null : '回车进入$label',
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         padding: EdgeInsets.symmetric(horizontal: 16, vertical: tv ? 17 : 14),
@@ -493,7 +529,9 @@ class _RailItem extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(selected ? selectedIcon : icon, size: tv ? 25 : 22, color: selected ? AppColors.forest : AppColors.inkSoft),
+            ExcludeSemantics(
+              child: Icon(selected ? selectedIcon : icon, size: tv ? 25 : 22, color: selected ? AppColors.forest : AppColors.inkSoft),
+            ),
             const SizedBox(width: 13),
             Text(
               label,
@@ -534,9 +572,14 @@ class _ProfileChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 读成「当前孩子 朵朵，级别 L2。可切换孩子」——把右上角的箭头
+    // 从「一个图标」变成一句可理解的动作。
+    final label = levelName.isEmpty ? '当前孩子 $name' : '当前孩子 $name，$levelName';
     return TvFocus(
       borderRadius: 16,
       onTap: onTap,
+      semanticLabel: label,
+      semanticHint: '切换孩子或进入家长中心',
       child: Container(
         padding: const EdgeInsets.all(11),
         decoration: BoxDecoration(
@@ -566,7 +609,9 @@ class _ProfileChip extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.swap_horiz_rounded, size: 18, color: AppColors.inkSoft),
+            const ExcludeSemantics(
+              child: Icon(Icons.swap_horiz_rounded, size: 18, color: AppColors.inkSoft),
+            ),
           ],
         ),
       ),
@@ -605,13 +650,18 @@ class _ChildBottomNav extends StatelessWidget {
                   child: TvFocus(
                     borderRadius: 14,
                     onTap: () => onSelect(i),
+                    // 底部导航只有图标 + 小字，合并读成「今日，已选中」。
+                    semanticLabel: _childNavItems[i].label,
+                    semanticSelected: selected == i,
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(
-                          selected == i ? _childNavItems[i].selectedIcon : _childNavItems[i].icon,
-                          size: tv ? 27 : 23,
-                          color: selected == i ? AppColors.forest : AppColors.inkSoft,
+                        ExcludeSemantics(
+                          child: Icon(
+                            selected == i ? _childNavItems[i].selectedIcon : _childNavItems[i].icon,
+                            size: tv ? 27 : 23,
+                            color: selected == i ? AppColors.forest : AppColors.inkSoft,
+                          ),
                         ),
                         const SizedBox(height: 3),
                         Text(
@@ -630,10 +680,18 @@ class _ChildBottomNav extends StatelessWidget {
                 child: TvFocus(
                   borderRadius: 14,
                   onTap: onParent,
+                  semanticLabel: '家长',
+                  semanticHint: '需要家长验证',
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.lock_outline_rounded, size: tv ? 25 : 21, color: AppColors.inkSoft),
+                      ExcludeSemantics(
+                        child: Icon(
+                          Icons.lock_outline_rounded,
+                          size: tv ? 25 : 21,
+                          color: AppColors.inkSoft,
+                        ),
+                      ),
                       const SizedBox(height: 3),
                       Text(
                         '家长',

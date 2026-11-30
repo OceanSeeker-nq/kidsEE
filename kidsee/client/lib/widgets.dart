@@ -6,14 +6,25 @@ import 'package:flutter/services.dart';
 import 'errors.dart';
 import 'local/local_app.dart';
 import 'media_url.dart';
+import 'responsive.dart';
 import 'theme.dart';
 
 class PageFrame extends StatelessWidget {
-  const PageFrame({super.key, required this.child, this.padded = true, this.maxWidth = 1440});
+  const PageFrame({
+    super.key,
+    required this.child,
+    this.padded = true,
+    this.maxWidth,
+  });
 
   final Widget child;
   final bool padded;
-  final double maxWidth;
+
+  /// 覆盖默认的内容最大宽度。
+  ///
+  /// 传 null 时走 [Responsive.contentMaxWidth]（手机不限、宽屏封顶）。
+  /// 之前每个页面自己传 1440，导致手机/平板/桌面三档内容宽度不一致。
+  final double? maxWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -45,14 +56,26 @@ class PageFrame extends StatelessWidget {
           SafeArea(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final horizontal = constraints.maxWidth > 760 ? 40.0 : 18.0;
+                final r = Responsive.of(context);
+                // TV 形态额外加安全边距：电视有过扫描（overscan），
+                // 面板会把画面外沿切掉一截，SafeArea 管不了这个。
+                // 官方建议 1080p 下留 48dp / 27dp。
+                final isTv = TvFormFactor.isTvOf(context);
+                final horizontal =
+                    (padded ? r.pagePadding : 0.0) + r.tvSafeHorizontal(isTv);
+                final vertical = r.tvSafeVertical(isTv);
                 final content = ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: maxWidth),
+                  constraints: BoxConstraints(
+                    maxWidth: maxWidth ?? r.contentMaxWidth,
+                  ),
                   child: child,
                 );
                 return Center(
                   child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: padded ? horizontal : 0),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: horizontal,
+                      vertical: vertical,
+                    ),
                     child: content,
                   ),
                 );
@@ -72,11 +95,14 @@ class _Blob extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    // 纯装饰光斑：读屏必须跳过，否则 TalkBack 会读到空节点。
+    return ExcludeSemantics(
+      child: IgnorePointer(
+        child: Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
       ),
     );
   }
@@ -157,6 +183,7 @@ class SoftCard extends StatelessWidget {
     this.radius = 24,
     this.onTap,
     this.shadow = true,
+    this.semanticLabel,
   });
 
   final Widget child;
@@ -166,6 +193,12 @@ class SoftCard extends StatelessWidget {
   final double radius;
   final VoidCallback? onTap;
   final bool shadow;
+
+  /// 可点击卡片的读屏标签（说明**点了会去哪**，如「打开 小猪佩奇」）。
+  ///
+  /// 传 null 时由子节点自然撑起语义（例如卡内已有标题文字）。
+  /// 只在 [onTap] 非空时生效。
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -189,7 +222,12 @@ class SoftCard extends StatelessWidget {
       child: child,
     );
     if (onTap == null) return content;
-    return TvFocus(borderRadius: radius, onTap: onTap, child: content);
+    return TvFocus(
+      borderRadius: radius,
+      onTap: onTap,
+      semanticLabel: semanticLabel,
+      child: content,
+    );
   }
 }
 
@@ -204,6 +242,11 @@ class TvFocus extends StatefulWidget {
     this.autofocus = false,
     this.focusColor = AppColors.sun,
     this.scale = 1.012,
+    this.semanticLabel,
+    this.semanticHint,
+    this.semanticSelected,
+    this.semanticValue,
+    this.mergeSemantics = true,
   });
 
   final Widget child;
@@ -215,6 +258,27 @@ class TvFocus extends StatefulWidget {
   final bool autofocus;
   final Color focusColor;
   final double scale;
+
+  /// 读屏标签。用于「只有图标、没有文字」的可点击元素，如底部导航图标。
+  ///
+  /// **不传**时（默认）保留子节点自身的语义（卡片内已有标题/副标题），
+  /// 避免把信息量大的子节点压成一句空话。
+  final String? semanticLabel;
+
+  /// 操作提示，如「按下回车播放」「回车打开」。仅在按钮类元素上有意义。
+  final String? semanticHint;
+
+  /// 选中态（导航栏/侧边栏 tab）。null 表示该元素没有选中概念。
+  final bool? semanticSelected;
+
+  /// 附加数值（如进度的百分比）。
+  final String? semanticValue;
+
+  /// 是否把整棵子树合并为一个读屏焦点。
+  ///
+  /// true（默认）：卡片会读成「小猪佩奇 第 3 集 12 分钟」这样一句，
+  /// 而不是拆成 4 个独立节点逐个朗读。
+  final bool mergeSemantics;
 
   @override
   State<TvFocus> createState() => _TvFocusState();
@@ -239,9 +303,39 @@ class _TvFocusState extends State<TvFocus> {
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(widget.borderRadius);
+    final interactive = widget.onTap != null || widget.onLongPress != null;
+    // 只在「可交互」或「显式给了 label/value」时注入语义，
+    // 纯展示型 TvFocus 保持完全透明，不增加读屏噪音。
+    final needsSemantics =
+        interactive ||
+        widget.semanticLabel != null ||
+        widget.semanticValue != null ||
+        widget.semanticSelected != null;
+    final inner = _buildInteractive(context, radius, interactive);
+    if (!needsSemantics) return inner;
+    return Semantics(
+      container: true,
+      button: widget.onTap != null,
+      enabled: interactive,
+      label: widget.semanticLabel,
+      hint: widget.semanticHint,
+      value: widget.semanticValue,
+      selected: widget.semanticSelected,
+      onTap: widget.onTap,
+      onLongPress: widget.onLongPress,
+      // 合并子树，让「图标 + 标题 + 副标题」读成一句话；
+      // 但 label 由调用方显式给出时，排除子节点避免重复朗读。
+      excludeSemantics: widget.mergeSemantics && widget.semanticLabel != null,
+      child: widget.mergeSemantics && widget.semanticLabel == null
+          ? MergeSemantics(child: inner)
+          : inner,
+    );
+  }
+
+  Widget _buildInteractive(BuildContext context, BorderRadius radius, bool interactive) {
     return FocusableActionDetector(
       autofocus: widget.autofocus,
-      enabled: widget.onTap != null || widget.onLongPress != null,
+      enabled: interactive,
       mouseCursor: widget.onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
       onShowFocusHighlight: (value) => setState(() => _focused = value),
       onShowHoverHighlight: (value) => setState(() => _hovered = value),
@@ -316,6 +410,7 @@ class NetworkCover extends StatelessWidget {
     this.radius = 20,
     this.fit = BoxFit.cover,
     this.icon,
+    this.semanticLabel,
   });
 
   final String url;
@@ -325,10 +420,16 @@ class NetworkCover extends StatelessWidget {
   final BoxFit fit;
   final IconData? icon;
 
+  /// 图片的替代文本（alt）：用一句话描述这张图**表示什么内容**。
+  ///
+  /// 传 null 表示这张图纯装饰（已有相邻文字说清楚了），
+  /// 整块会被排除出语义树，读屏不会读到「图片」。
+  final String? semanticLabel;
+
   @override
   Widget build(BuildContext context) {
     final resolved = absoluteMediaUrl(url);
-    return ClipRRect(
+    final image = ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: SizedBox(
         width: width,
@@ -366,6 +467,12 @@ class NetworkCover extends StatelessWidget {
               ),
       ),
     );
+    final label = semanticLabel;
+    if (label == null) {
+      // 纯装饰图：不占读屏焦点。
+      return ExcludeSemantics(child: image);
+    }
+    return Semantics(image: true, label: label, child: image);
   }
 
   Widget _placeholder(BuildContext context) {
@@ -452,6 +559,7 @@ class Pill extends StatelessWidget {
     this.icon,
     this.compact = false,
     this.border,
+    this.semanticLabel,
   });
 
   final String label;
@@ -460,6 +568,12 @@ class Pill extends StatelessWidget {
   final IconData? icon;
   final bool compact;
   final Border? border;
+
+  /// 覆盖读屏文案。默认直接读 [label]，例如「已掌握」。
+  ///
+  /// 仅在标签本身脱离上下文会歧义时才需要传，
+  /// 例如「L2」→「级别 2」。
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -500,7 +614,13 @@ class Pill extends StatelessWidget {
         borderRadius: BorderRadius.circular(99),
         border: border,
       ),
-      child: content,
+      // 标签类：整体读成一句，不把图标和文字拆成两个焦点。
+      child: Semantics(
+        container: true,
+        label: semanticLabel ?? label,
+        excludeSemantics: true,
+        child: content,
+      ),
     );
   }
 }
@@ -513,6 +633,7 @@ class AppProgressBar extends StatelessWidget {
     this.background = AppColors.line,
     this.height = 8,
     this.radius = 99,
+    this.semanticLabel,
   });
 
   final double value;
@@ -521,9 +642,15 @@ class AppProgressBar extends StatelessWidget {
   final double height;
   final double radius;
 
+  /// 进度条名称，如「今日目标」「本集进度」。
+  ///
+  /// 传 null 时该进度条不进入语义树（已被周围的文字 / StatTile 表达过），
+  /// 避免同一数值被重复朗读两遍。
+  final String? semanticLabel;
+
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
+    final bar = ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: SizedBox(
         height: height,
@@ -546,6 +673,15 @@ class AppProgressBar extends StatelessWidget {
         ),
       ),
     );
+    final label = semanticLabel;
+    if (label == null) return ExcludeSemantics(child: bar);
+    final percent = (value.clamp(0.0, 1.0) * 100).round();
+    return Semantics(
+      container: true,
+      label: label,
+      value: '$percent%',
+      child: ExcludeSemantics(child: bar),
+    );
   }
 }
 
@@ -558,6 +694,7 @@ class ProgressRing extends StatelessWidget {
     this.stroke = 9,
     this.color = AppColors.moss,
     this.track = AppColors.line,
+    this.semanticLabel,
   });
 
   final double value;
@@ -567,9 +704,14 @@ class ProgressRing extends StatelessWidget {
   final Color color;
   final Color track;
 
+  /// 环形进度名称，如「本周完成度」。
+  ///
+  /// 传 null 时不注入额外语义（子节点自带的文案就是最好的描述）。
+  final String? semanticLabel;
+
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
+    final ring = SizedBox(
       width: size,
       height: size,
       child: Stack(
@@ -590,6 +732,15 @@ class ProgressRing extends StatelessWidget {
         ],
       ),
     );
+    final label = semanticLabel;
+    if (label == null) return ring;
+    final percent = (value.clamp(0.0, 1.0) * 100).round();
+    return Semantics(
+      container: true,
+      label: label,
+      value: '$percent%',
+      child: ring,
+    );
   }
 }
 
@@ -601,6 +752,7 @@ class StatTile extends StatelessWidget {
     this.icon,
     this.color = AppColors.forest,
     this.compact = false,
+    this.semanticLabel,
   });
 
   final String value;
@@ -608,6 +760,13 @@ class StatTile extends StatelessWidget {
   final IconData? icon;
   final Color color;
   final bool compact;
+
+  /// 自定义读屏顺序/句式。
+  ///
+  /// 默认把 value 和 label 合成为「{label} {value}」一句
+  /// （如「今日视频 12 分钟」），而不是先读「12 分钟」再读「今日视频」。
+  /// 需要特殊句式时（如「已连续学习 7 天」）才需要传入。
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -617,41 +776,52 @@ class StatTile extends StatelessWidget {
         color: color.withValues(alpha: 0.075),
         borderRadius: BorderRadius.circular(16),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, color: color, size: compact ? 18 : 22),
-            SizedBox(width: compact ? 6 : 9),
-          ],
-          Flexible(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: compact ? 16 : 20,
-                    height: 1.1,
-                    fontWeight: FontWeight.w900,
-                    color: color,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelSmall,
-                ),
-              ],
-            ),
-          ),
-        ],
+      // 数字 + 标签合并为一个读屏焦点，孩子听到的是
+      // 一句完整的话，而不是被拆成两个孤立节点。
+      child: Semantics(
+        container: true,
+        label: semanticLabel ?? '$label $value',
+        excludeSemantics: true,
+        child: _buildRow(context),
       ),
+    );
+  }
+
+  Widget _buildRow(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null) ...[
+          Icon(icon, color: color, size: compact ? 18 : 22),
+          SizedBox(width: compact ? 6 : 9),
+        ],
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: compact ? 16 : 20,
+                  height: 1.1,
+                  fontWeight: FontWeight.w900,
+                  color: color,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall,
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -732,17 +902,29 @@ class EmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 76,
-            height: 76,
-            decoration: BoxDecoration(
-              color: AppColors.lime.withValues(alpha: 0.18),
-              shape: BoxShape.circle,
+          // 图标纯装饰，title/message 已经说完了，不给读屏添噪音。
+          ExcludeSemantics(
+            child: Container(
+              width: 76,
+              height: 76,
+              decoration: BoxDecoration(
+                color: AppColors.lime.withValues(alpha: 0.18),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: AppColors.moss, size: 34),
             ),
-            child: Icon(icon, color: AppColors.moss, size: 34),
           ),
           const SizedBox(height: 18),
-          Text(title, style: Theme.of(context).textTheme.titleLarge, textAlign: TextAlign.center),
+          // liveRegion：空态是「内容变了」的结果，读屏应主动播报，
+          // 而不是等用户自己探索到。
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              title,
+              style: Theme.of(context).textTheme.titleLarge,
+              textAlign: TextAlign.center,
+            ),
+          ),
           if (message != null) ...[
             const SizedBox(height: 8),
             ConstrainedBox(
@@ -767,18 +949,24 @@ class LoadingView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // liveRegion：页面进入加载态时主动播报，避免用户面对一片空白屏。
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SizedBox(
-            width: 34,
-            height: 34,
-            child: CircularProgressIndicator(strokeWidth: 3),
-          ),
-          const SizedBox(height: 16),
-          Text(message, style: Theme.of(context).textTheme.bodySmall),
-        ],
+      child: Semantics(
+        liveRegion: true,
+        label: message,
+        excludeSemantics: true,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(
+              width: 34,
+              height: 34,
+              child: CircularProgressIndicator(strokeWidth: 3),
+            ),
+            const SizedBox(height: 16),
+            Text(message, style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ),
       ),
     );
   }
@@ -871,22 +1059,33 @@ class _AsyncActionButtonState extends State<AsyncActionButton> {
             backgroundColor: WidgetStatePropertyAll(widget.color),
             foregroundColor: const WidgetStatePropertyAll(Colors.white),
           );
-    if (widget.filled) {
-      return SizedBox(
-        width: widget.expand ? double.infinity : null,
-        child: FilledButton(
-          onPressed: widget.onPressed == null ? null : _run,
-          style: style,
-          child: child,
-        ),
-      );
-    }
+    // busy 态：按钮本身变为不可点，且用 liveRegion 主动播报「处理中」——
+    // 否则视障用户点击后什么也听不到，会反复点。
+    final semanticsLabel = _busy ? '${widget.label}，处理中' : widget.label;
+    // 注意：`onPressed` 的传入/拦截逻辑保持原样，防重入全靠 _run 内部守卫，
+    // 不改任何业务行为，只在上层加语义。
+    final button = widget.filled
+        ? FilledButton(
+            onPressed: widget.onPressed == null ? null : _run,
+            style: style,
+            child: child,
+          )
+        : OutlinedButton(
+            onPressed: widget.onPressed == null ? null : _run,
+            style: style,
+            child: child,
+          );
     return SizedBox(
       width: widget.expand ? double.infinity : null,
-      child: OutlinedButton(
-        onPressed: widget.onPressed == null ? null : _run,
-        style: style,
-        child: child,
+      child: Semantics(
+        container: true,
+        button: true,
+        enabled: widget.onPressed != null && !_busy,
+        liveRegion: _busy,
+        label: semanticsLabel,
+        onTap: widget.onPressed == null || _busy ? null : _run,
+        excludeSemantics: true,
+        child: button,
       ),
     );
   }
@@ -1097,9 +1296,12 @@ class WaveDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(
-      size: Size(double.infinity, height),
-      painter: _WavePainter(color),
+    // 纯装饰分割线，读屏不需要知道它的存在。
+    return ExcludeSemantics(
+      child: CustomPaint(
+        size: Size(double.infinity, height),
+        painter: _WavePainter(color),
+      ),
     );
   }
 }
@@ -1139,8 +1341,11 @@ class SparkleBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: CustomPaint(painter: _SparklePainter(color, count)),
+    // 背景星光纯装饰，命中测试与语义都屏蔽。
+    return ExcludeSemantics(
+      child: IgnorePointer(
+        child: CustomPaint(painter: _SparklePainter(color, count)),
+      ),
     );
   }
 }
