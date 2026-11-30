@@ -52,6 +52,12 @@ kidsee/client/shot_*.png
 # 临时分发目录：APK、cloudflared、离线资源包（>500 MB 二进制）
 /_apk_share/
 
+# 七牛云密钥（AK/SK）与上传断点，绝不进仓库
+kidsee/scripts/qiniu_keys.json
+kidsee/scripts/qiniu_config.json
+**/_upload_resume.json
+**/_upload_resume.json.tmp
+
 # 构建出的安装包（分发走 Release 页面，不进仓库）
 *.apk
 *.aab
