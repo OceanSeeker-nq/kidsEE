@@ -87,6 +87,7 @@ class Responsive {
     required this.size,
     required this.width,
     required this.height,
+    required this.shortestSide,
     required this.isCompact,
     required this.isMedium,
     required this.isExpanded,
@@ -117,12 +118,28 @@ class Responsive {
       size: size,
       width: width,
       height: height,
+      shortestSide: width < height ? width : height,
       isCompact: size == WindowSize.compact,
       isMedium: size == WindowSize.medium,
       isExpanded: size == WindowSize.expanded,
       isLarge: size == WindowSize.large || size == WindowSize.xlarge,
     );
   }
+
+  /// 屏幕短边（dp）。
+  ///
+  /// 横屏下 `width` 会变成 800+，但**手机依然是手机**。
+  /// 判断「设备是手机还是平板」必须看短边：
+  ///   - 手机（竖屏 390 / 横屏宽 844）→ shortSide ≈ 390
+  ///   * 平板（竖屏 834 / 横屏宽 1112）→ shortSide ≈ 834
+  /// 这是 Android 官方推荐的设备分类口径（`smallestScreenWidthDp`）。
+  final double shortestSide;
+
+  /// 是否为手机（含横屏手机）。
+  ///
+  /// 阈值 600dp 是 Android 官方的「平板」分界线
+  /// （`values-sw600dp` = 7 寸以上平板）。
+  bool get isPhoneDevice => shortestSide < 600;
 
   /// 页面左右边距。
   ///

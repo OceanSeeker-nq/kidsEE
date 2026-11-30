@@ -50,6 +50,8 @@ dependencies:
   just_audio: ^0.10.6
   flutter_tts: ^4.2.5
   archive: ^4.7.1
+  # 儿童模式：原版加载动画是 Lottie 格式，直接复用 APK 内的 json
+  lottie: ^3.3.1
 
 dev_dependencies:
   flutter_test:
@@ -75,6 +77,11 @@ flutter:
 
   assets:
     - assets/branding/
+    # 儿童模式：原版 APK 的图标 / 空态图 / 加载动画（Lottie）
+    - assets/ukids/icons/
+    - assets/ukids/images/
+    - assets/ukids/lottie/
+    - assets/ukids/lottie/images/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kidsee/screens/home_screen.dart';
 import 'package:kidsee/screens/explore_screen.dart';
 import 'package:kidsee/screens/profile_picker_screen.dart';
+import 'package:kidsee/widgets/child_home_top_bar.dart';
 
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -60,30 +61,63 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
     }
 
-    testWidgets('四类任务都显示', (tester) async {
+    // 原版今日卡片是**横滑列表**（`item_child_home_today_item_layout`），
+    // 只渲染可见范围，因此后面的任务要滑过去才会 build。
+    testWidgets('四类任务都显示（横滑可视）', (tester) async {
       await tester.pumpWidget(
         wrapWithScope(loggedInState(), const HomeScreen()),
       );
+      await settle(tester);
+
+      // 前几个任务（观看类）应在首屏可见。
+      expect(find.textContaining('成长计划'), findsWidgets);
+
+      // 滑到末尾，让词汇 / 开口任务进入可见范围。
+      final scrollable = find.byType(Scrollable).first;
+      await tester.drag(scrollable, const Offset(-1200, 0));
       await settle(tester);
 
       expect(find.textContaining('词汇练习'), findsWidgets);
       expect(find.textContaining('开口挑战'), findsWidgets);
     });
 
-    testWidgets('头像菜单可打开', (tester) async {
+    // 头像菜单现在属于 ChildShell 的顶部悬浮栏（原版 `iv_child_avatar` →
+    // 个人空间），已不在 HomeScreen 内部，因此这里直接对子组件做单元断言。
+    testWidgets('儿童顶栏：头像菜单可打开', (tester) async {
+      final selected = <String>[];
       await tester.pumpWidget(
-        wrapWithScope(loggedInState(), const HomeScreen()),
+        MaterialApp(
+          home: Scaffold(
+            body: ChildHomeTopBar(
+              profile: null,
+              levelLabel: 'Level 3',
+              selected: 0,
+              onSelect: (_) {},
+              onSearch: () {},
+              onParent: () {},
+              menuBuilder: (_) => const [
+                PopupMenuItem<String>(value: 'words', child: Text('词句库')),
+                PopupMenuItem<String>(value: 'switch', child: Text('切换孩子')),
+              ],
+              onAvatarMenuItem: selected.add,
+            ),
+          ),
+        ),
       );
-      await settle(tester);
+      await tester.pumpAndSettle();
 
       final menu = find.byTooltip('更多');
       expect(menu, findsOneWidget, reason: '头像菜单按钮应存在');
 
       await tester.tap(menu);
-      await settle(tester);
+      await tester.pumpAndSettle();
 
       expect(find.text('词句库'), findsWidgets, reason: '菜单应含词句库');
       expect(find.text('切换孩子'), findsWidgets, reason: '菜单应含切换孩子');
+
+      await tester.tap(find.text('切换孩子'));
+      await tester.pumpAndSettle();
+      expect(selected, contains('switch'), reason: '选中项应回传');
     });
 
     testWidgets('刷新按钮可点击', (tester) async {

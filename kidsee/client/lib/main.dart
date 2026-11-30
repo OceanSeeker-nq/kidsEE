@@ -15,10 +15,16 @@ import 'parent_gate.dart';
 import 'responsive.dart';
 import 'screens/explore_screen.dart';
 import 'screens/profile_picker_screen.dart';
+import 'screens/growth_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/me_screen.dart';
 import 'screens/parent_screens.dart';
+import 'screens/words_screen.dart';
+import 'screens/library_screen.dart';
 import 'theme.dart';
+import 'ukids_child_theme.dart';
 import 'widgets.dart';
+import 'widgets/child_home_top_bar.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -110,15 +116,18 @@ class _SproutAppState extends State<SproutApp> {
           final formFactor = _state.useTvLayout
               ? FormFactor.tv
               : window.index >= WindowSize.expanded.index
-                  ? FormFactor.tablet
-                  : FormFactor.mobile;
+              ? FormFactor.tablet
+              : FormFactor.mobile;
           return MaterialApp(
             title: '小芽成长',
             debugShowCheckedModeBanner: false,
             // 明暗双主题：跟随系统。
             // design.md 缺口 #1（无深色主题）由此关闭。
             theme: buildTheme(formFactor: formFactor),
-            darkTheme: buildTheme(formFactor: formFactor, brightness: Brightness.dark),
+            darkTheme: buildTheme(
+              formFactor: formFactor,
+              brightness: Brightness.dark,
+            ),
             themeMode: ThemeMode.system,
             scrollBehavior: const _AppScrollBehavior(),
             builder: (context, child) {
@@ -132,7 +141,9 @@ class _SproutAppState extends State<SproutApp> {
                     // 这里不再叠一层 TextScaler，否则 TV 会被放大两遍（1.08²）。
                     viewInsets: media.viewInsets,
                   ),
-                  child: TvNavigationScope(child: child ?? const SizedBox.shrink()),
+                  child: TvNavigationScope(
+                    child: child ?? const SizedBox.shrink(),
+                  ),
                 ),
               );
             },
@@ -148,7 +159,11 @@ class _AppScrollBehavior extends MaterialScrollBehavior {
   const _AppScrollBehavior();
 
   @override
-  Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) {
+  Widget buildOverscrollIndicator(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) {
     return child;
   }
 }
@@ -176,7 +191,8 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
   // LOGO 呼吸是纯粹的装饰，减少动效时应当完全不跑（而不是变快）。
   // 启动页本身没有进度含义，停在终态即可：缩放回落到 1.0（见 build 里的判断）。
   late final AnimationController _controller = AnimationController(
@@ -221,8 +237,16 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: p.isDark
-                ? const [Color(0xFF141C18), Color(0xFF18211C), Color(0xFF161F1A)]
-                : const [Color(0xFFFDF8EC), Color(0xFFF3EEDD), Color(0xFFE8F1E4)],
+                ? const [
+                    Color(0xFF141C18),
+                    Color(0xFF18211C),
+                    Color(0xFF161F1A),
+                  ]
+                : const [
+                    Color(0xFFFDF8EC),
+                    Color(0xFFF3EEDD),
+                    Color(0xFFE8F1E4),
+                  ],
           ),
         ),
         child: Stack(
@@ -233,7 +257,9 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
               right: -80,
               child: _Glow(
                 size: 380,
-                color: p.isDark ? const Color(0x1A4A6B57) : const Color(0x44F7C357),
+                color: p.isDark
+                    ? const Color(0x1A4A6B57)
+                    : const Color(0x44F7C357),
               ),
             ),
             Positioned(
@@ -241,7 +267,9 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
               left: -100,
               child: _Glow(
                 size: 420,
-                color: p.isDark ? const Color(0x183E5B49) : const Color(0x3A93C47D),
+                color: p.isDark
+                    ? const Color(0x183E5B49)
+                    : const Color(0x3A93C47D),
               ),
             ),
             Center(
@@ -253,7 +281,10 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                         // 减少动效：固定在中值 1.0，LOGO 正常大小、不呼吸。
                         ? const AlwaysStoppedAnimation<double>(1.0)
                         : Tween<double>(begin: 0.96, end: 1.03).animate(
-                            CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+                            CurvedAnimation(
+                              parent: _controller,
+                              curve: Curves.easeInOut,
+                            ),
                           ),
                     child: Container(
                       decoration: BoxDecoration(
@@ -282,9 +313,9 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                   Text(
                     '每天一点点，长成自己的样子',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: p.textSecondary,
-                          letterSpacing: 1.2,
-                        ),
+                      color: p.textSecondary,
+                      letterSpacing: 1.2,
+                    ),
                   ),
                   const SizedBox(height: 38),
                   const SizedBox(
@@ -336,9 +367,17 @@ class BootErrorScreen extends StatelessWidget {
                 children: [
                   const BrandMark(size: 48),
                   const SizedBox(height: 28),
-                  Icon(Icons.cloud_off_rounded, size: 52, color: context.palette.error),
+                  Icon(
+                    Icons.cloud_off_rounded,
+                    size: 52,
+                    color: context.palette.error,
+                  ),
                   const SizedBox(height: 16),
-                  Text('暂时连不上服务器', style: Theme.of(context).textTheme.headlineSmall, textAlign: TextAlign.center),
+                  Text(
+                    '暂时连不上服务器',
+                    style: Theme.of(context).textTheme.headlineSmall,
+                    textAlign: TextAlign.center,
+                  ),
                   const SizedBox(height: 10),
                   Text(
                     message,
@@ -361,7 +400,9 @@ class BootErrorScreen extends StatelessWidget {
                   const SizedBox(height: 10),
                   OutlinedButton(
                     style: ButtonStyle(
-                      minimumSize: const WidgetStatePropertyAll(Size.fromHeight(48)),
+                      minimumSize: const WidgetStatePropertyAll(
+                        Size.fromHeight(48),
+                      ),
                     ),
                     onPressed: () => state.logout(),
                     child: const Text('换一个家庭账号'),
@@ -389,12 +430,39 @@ class _ChildShellState extends State<ChildShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_handleKey);
+    // 儿童模式强制横屏。
+    //
+    // 原版 `NewChildHomeActivity` 在 Manifest 里是
+    // `android:screenOrientation="sensorLandscape"`（0x6），
+    // 手机和平板都锁横屏；家长端 `ParentClientHomeActivity` 才是竖屏。
+    //
+    // Flutter 只有一个 Activity，所以只能运行时切：进入儿童模式锁横屏，
+    // 离开时（push 家长端 / 选人页）由对应页面自己恢复。
+    _lockLandscape();
+  }
+
+  /// 锁横屏（仅 Android 手机 / 平板；TV 本来就是横屏，无副作用）。
+  ///
+  /// 用 `sensorLandscape` 语义：允许左右两个横向方向，不允许竖屏。
+  /// 不隐藏系统栏 —— 原版儿童模式仍保留状态栏。
+  void _lockLandscape() {
+    SystemChrome.setPreferredOrientations(const [
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
   }
 
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_handleKey);
     WidgetsBinding.instance.removeObserver(this);
+    // 释放横屏锁：回到 App 根（选人页 / 家长端）时应恢复可旋转。
+    SystemChrome.setPreferredOrientations(const [
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
     super.dispose();
   }
 
@@ -420,366 +488,90 @@ class _ChildShellState extends State<ChildShell> with WidgetsBindingObserver {
   Future<void> _openParent(BuildContext context) async {
     final allowed = await ensureParentAccess(context);
     if (!allowed || !context.mounted) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const ParentShell()),
-    );
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const ParentShell()));
     if (context.mounted) {
       AppScope.read(context).refreshHomeSilently();
     }
   }
 
+  void _openSearch() {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const LibraryScreen()));
+  }
+
+  /// 头像菜单：原版「头像 → 个人空间」的等价物，
+  /// 把词句库 / 成长 / 我的 / 切换孩子这四个入口收在这里，
+  /// 避免在今日页堆一排卡片抢占内容。
+  Future<void> _handleAvatarMenu(String value) async {
+    final state = AppScope.read(context);
+    switch (value) {
+      case 'words':
+        await Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const WordsScreen()));
+        break;
+      case 'growth':
+        await Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const GrowthScreen()));
+        break;
+      case 'me':
+        await Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const MeScreen()));
+        break;
+      case 'switch':
+        state.switchProfile();
+        break;
+    }
+    if (mounted) state.refreshHomeSilently();
+  }
+
+  /// 头像菜单项（词句库 / 成长 / 我的 / 切换孩子）。
+  List<PopupMenuEntry<String>> _avatarMenuItems(BuildContext context) {
+    return const [
+      PopupMenuItem<String>(value: 'words', child: Text('词句库')),
+      PopupMenuItem<String>(value: 'growth', child: Text('成长')),
+      PopupMenuItem<String>(value: 'me', child: Text('我的')),
+      PopupMenuDivider(),
+      PopupMenuItem<String>(value: 'switch', child: Text('切换孩子')),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    // 导航形态（侧栅栏 / 底栏）由统一断点决定，与家长端保持一致。
-    // 原为 `width >= 900`：900 不在任何标准档位上，
-    // 导致孩子端与家长端在同一台设备上可能出现「一边侧栏一边底栏」。
-    final wide = Responsive.of(context).useSideNav;
-    final pages = const [
-      HomeScreen(),
-      ExploreScreen(),
-    ];
+    final pages = const [HomeScreen(), ExploreScreen()];
     final body = IndexedStack(index: state.childTab, children: pages);
-    final subtitle = state.home?.level.name ?? state.activeProfile?.level?.name ?? '';
+    // 原版 `child_activity_level_xt` → `Level X`。
+    final levelNumber =
+        state.home?.level.id ?? state.activeProfile?.currentLevelId ?? 0;
+    final levelLabel = levelNumber > 0 ? 'Level $levelNumber' : '';
 
+    // 原版 `activity_new_children_home_layout.xml`：
+    // 全屏 #FFFBF4，顶部悬浮栏（头像 / 胶囊 Tab / 搜索+家长），
+    // 下面是内容区。没有底部导航、没有侧栏。
     return Scaffold(
-      body: wide
-          ? Row(
-              children: [
-                _ChildRail(
-                  selected: state.childTab,
-                  onSelect: state.setChildTab,
-                  profileName: state.displayName,
-                  levelName: subtitle,
-                  onParent: () => _openParent(context),
-                  tv: state.useTvLayout,
-                ),
-                Expanded(child: body),
-              ],
-            )
-          : body,
-      bottomNavigationBar: wide
-          ? null
-          : _ChildBottomNav(
+      backgroundColor: UkidsChildColors.bg,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            ChildHomeTopBar(
+              profile: state.activeProfile,
+              levelLabel: levelLabel,
               selected: state.childTab,
               onSelect: state.setChildTab,
+              onSearch: _openSearch,
               onParent: () => _openParent(context),
-              tv: state.useTvLayout,
+              menuBuilder: _avatarMenuItems,
+              onAvatarMenuItem: _handleAvatarMenu,
             ),
-    );
-  }
-}
-
-class _NavItem {
-  const _NavItem(this.icon, this.selectedIcon, this.label);
-  final IconData icon;
-  final IconData selectedIcon;
-  final String label;
-}
-
-const _childNavItems = [
-  _NavItem(Icons.wb_sunny_outlined, Icons.wb_sunny_rounded, '今日'),
-  _NavItem(Icons.explore_outlined, Icons.explore_rounded, '探索'),
-];
-
-class _ChildRail extends StatelessWidget {
-  const _ChildRail({
-    required this.selected,
-    required this.onSelect,
-    required this.profileName,
-    required this.levelName,
-    required this.onParent,
-    required this.tv,
-  });
-
-  final int selected;
-  final ValueChanged<int> onSelect;
-  final String profileName;
-  final String levelName;
-  final VoidCallback onParent;
-  final bool tv;
-
-  @override
-  Widget build(BuildContext context) {
-    final state = AppScope.of(context);
-    final p = context.palette;
-    return Container(
-      width: tv ? 236 : 214,
-      decoration: BoxDecoration(
-        color: p.surfacePrimary,
-        border: Border(right: BorderSide(color: p.borderDefault)),
-      ),
-      child: SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(18, 22, 18, 18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 8),
-                child: BrandMark(size: 40),
-              ),
-              const SizedBox(height: 28),
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (var i = 0; i < _childNavItems.length; i++)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: _RailItem(
-                          icon: _childNavItems[i].icon,
-                          selectedIcon: _childNavItems[i].selectedIcon,
-                          label: _childNavItems[i].label,
-                          selected: selected == i,
-                          tv: tv,
-                          onTap: () => onSelect(i),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              const Divider(height: 24),
-              _ProfileChip(
-                name: profileName,
-                levelName: levelName,
-                avatar: state.activeProfile?.avatar ?? '🌱',
-                color: state.activeProfile?.color ?? context.palette.accent,
-                onTap: onParent,
-              ),
-              const SizedBox(height: 8),
-              TextButton.icon(
-                onPressed: onParent,
-                icon: const Icon(Icons.lock_outline_rounded, size: 17),
-                label: const Text('家长中心'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RailItem extends StatelessWidget {
-  const _RailItem({
-    required this.icon,
-    required this.selectedIcon,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    required this.tv,
-  });
-
-  final IconData icon;
-  final IconData selectedIcon;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  final bool tv;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final fg = selected ? p.brandPrimary : p.textSecondary;
-    return TvFocus(
-      borderRadius: 16,
-      onTap: onTap,
-      // 侧边导航是「当前在哪一页」的核心信息，必须带 selected 状态；
-      // 文案说明去哪（「今日」「探索」），不描述图标。
-      semanticLabel: label,
-      semanticSelected: selected,
-      semanticHint: selected ? null : '回车进入$label',
-      child: AnimatedContainer(
-        // 时长走统一刻度：减少动效时归零，选中态瞬间切换（颜色/底色仍可见）。
-        duration: context.motion.short,
-        padding: EdgeInsets.symmetric(horizontal: 16, vertical: tv ? 17 : 14),
-        decoration: BoxDecoration(
-          color: selected ? p.brandSubtle : Colors.transparent,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Row(
-          children: [
-            ExcludeSemantics(
-              child: Icon(selected ? selectedIcon : icon, size: tv ? 25 : 22, color: fg),
-            ),
-            const SizedBox(width: 13),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: tv ? 16 : 15,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: fg,
-              ),
-            ),
-            const Spacer(),
-            if (selected)
-              Container(
-                width: 6,
-                height: 6,
-                decoration: BoxDecoration(color: p.accent, shape: BoxShape.circle),
-              ),
+            Expanded(child: body),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ProfileChip extends StatelessWidget {
-  const _ProfileChip({
-    required this.name,
-    required this.levelName,
-    required this.avatar,
-    required this.color,
-    required this.onTap,
-  });
-
-  final String name;
-  final String levelName;
-  final String avatar;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    // 读成「当前孩子 朵朵，级别 L2。可切换孩子」——把右上角的箭头
-    // 从「一个图标」变成一句可理解的动作。
-    final label = levelName.isEmpty ? '当前孩子 $name' : '当前孩子 $name，$levelName';
-    final p = context.palette;
-    return TvFocus(
-      borderRadius: 16,
-      onTap: onTap,
-      semanticLabel: label,
-      semanticHint: '切换孩子或进入家长中心',
-      child: Container(
-        padding: const EdgeInsets.all(11),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 19,
-              // 头像圆底：深色下不能是纯白（会变成一块亮斑）。
-              backgroundColor: p.surfaceSecondary,
-              child: Text(avatar, style: const TextStyle(fontSize: 20)),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleSmall),
-                  if (levelName.isNotEmpty)
-                    Text(
-                      levelName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelSmall,
-                    ),
-                ],
-              ),
-            ),
-            ExcludeSemantics(
-              child: Icon(Icons.swap_horiz_rounded, size: 18, color: p.textSecondary),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ChildBottomNav extends StatelessWidget {
-  const _ChildBottomNav({
-    required this.selected,
-    required this.onSelect,
-    required this.onParent,
-    required this.tv,
-  });
-
-  final int selected;
-  final ValueChanged<int> onSelect;
-  final VoidCallback onParent;
-  final bool tv;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return Container(
-      decoration: BoxDecoration(
-        color: p.surfacePrimary,
-        border: Border(top: BorderSide(color: p.borderDefault)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: tv ? 78 : 68,
-          child: Row(
-            children: [
-              for (var i = 0; i < _childNavItems.length; i++)
-                Expanded(
-                  child: TvFocus(
-                    borderRadius: 14,
-                    onTap: () => onSelect(i),
-                    // 底部导航只有图标 + 小字，合并读成「今日，已选中」。
-                    semanticLabel: _childNavItems[i].label,
-                    semanticSelected: selected == i,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        ExcludeSemantics(
-                          child: Icon(
-                            selected == i ? _childNavItems[i].selectedIcon : _childNavItems[i].icon,
-                            size: tv ? 27 : 23,
-                            color: selected == i ? p.brandPrimary : p.textSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          _childNavItems[i].label,
-                          style: TextStyle(
-                            fontSize: tv ? 13 : 11,
-                            fontWeight: selected == i ? FontWeight.w800 : FontWeight.w600,
-                            color: selected == i ? p.brandPrimary : p.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              Expanded(
-                child: TvFocus(
-                  borderRadius: 14,
-                  onTap: onParent,
-                  semanticLabel: '家长',
-                  semanticHint: '需要家长验证',
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      ExcludeSemantics(
-                        child: Icon(
-                          Icons.lock_outline_rounded,
-                          size: tv ? 25 : 21,
-                          color: p.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        '家长',
-                        style: TextStyle(
-                          fontSize: tv ? 13 : 11,
-                          fontWeight: FontWeight.w600,
-                          color: p.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

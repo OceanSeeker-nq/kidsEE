@@ -46,6 +46,19 @@ kidsee/client/build*.txt
 kidsee/client/run_log*.txt
 kidsee/client/shot_*.png
 
+# 儿童模式复刻过程中的临时工作目录
+#
+# _original_assets/  从 APK 抽素材时的中间产物（与 assets/ukids/icons 20/21 重复）
+# _screenshots/      调试截图，不是产品资产
+#
+# 真正要进仓库的素材在 kidsee/client/assets/ukids/，
+# 参考截图在 kidsee/docs/screenshots/。
+/_original_assets/
+/_screenshots/
+
+# golden 截图产物：每次 UI 改动都会重新生成，不进仓库
+kidsee/docs/screenshots/
+
 # AI/IDE 产出物与内部分析报告
 /.artifacts/
 

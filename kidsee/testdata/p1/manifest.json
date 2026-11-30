@@ -1,0 +1,1235 @@
+﻿{
+  "version": 1,
+  "name": "P1 资源",
+  "contents": [
+    {
+      "id": "super-simple-songs__stage-01",
+      "title": "Super Simple Songs",
+      "subtitle": "第1阶",
+      "type": "video",
+      "language": "en",
+      "level": 1,
+      "category": "Super Simple Songs",
+      "cover": "cover/super-simple-songs/stage-01/10-little-bicycles.jpg",
+      "episodes": [
+        {
+          "title": "10 Little Bicycles",
+          "video": "hls/super-simple-songs/stage-01/10-little-bicycles/index.m3u8",
+          "durationSec": 122,
+          "subtitle": "subtitle/super-simple-songs/stage-01/10-little-bicycles.srt",
+          "subtitleLang": "bilingual",
+          "cover": "cover/super-simple-songs/stage-01/10-little-bicycles.jpg"
+        },
+        {
+          "title": "10 Little Buses",
+          "video": "hls/super-simple-songs/stage-01/10-little-buses/index.m3u8",
+          "durationSec": 120,
+          "subtitle": "subtitle/super-simple-songs/stage-01/10-little-buses.srt",
+          "subtitleLang": "bilingual",
+          "cover": "cover/super-simple-songs/stage-01/10-little-buses.jpg"
+        },
+        {
+          "title": "10 Little Fire Trucks",
+          "video": "hls/super-simple-songs/stage-01/10-little-fire-trucks/index.m3u8",
+          "durationSec": 120,
+          "subtitle": "subtitle/super-simple-songs/stage-01/10-little-fire-trucks.srt",
+          "subtitleLang": "bilingual",
+          "cover": "cover/super-simple-songs/stage-01/10-little-fire-trucks.png"
+        },
+        {
+          "title": "Baby Shark",
+          "video": "hls/super-simple-songs/stage-01/baby-shark/index.m3u8",
+          "durationSec": 179,
+          "subtitle": "subtitle/super-simple-songs/stage-01/baby-shark.srt",
+          "subtitleLang": "bilingual",
+          "cover": "cover/super-simple-songs/stage-01/baby-shark.jpg"
+        },
+        {
+          "title": "Hide And Seek",
+          "video": "hls/super-simple-songs/stage-01/hide-and-seek/index.m3u8",
+          "durationSec": 183,
+          "subtitle": "subtitle/super-simple-songs/stage-01/hide-and-seek.srt",
+          "subtitleLang": "bilingual",
+          "cover": "cover/super-simple-songs/stage-01/hide-and-seek.jpg"
+        },
+        {
+          "title": "Peekaboo I Love You",
+          "video": "hls/super-simple-songs/stage-01/peekaboo-i-love-you/index.m3u8",
+          "durationSec": 85,
+          "subtitle": "subtitle/super-simple-songs/stage-01/peekaboo-i-love-you.srt",
+          "subtitleLang": "bilingual",
+          "cover": "cover/super-simple-songs/stage-01/peekaboo-i-love-you.png"
+        },
+        {
+          "title": "Peekaboo Thank You",
+          "video": "hls/super-simple-songs/stage-01/peekaboo-thank-you/index.m3u8",
+          "durationSec": 85,
+          "subtitle": "subtitle/super-simple-songs/stage-01/peekaboo-thank-you.srt",
+          "subtitleLang": "bilingual",
+          "cover": "cover/super-simple-songs/stage-01/peekaboo-thank-you.png"
+        },
+        {
+          "title": "What's Your Name?(Puppets)",
+          "video": "hls/super-simple-songs/stage-01/whats-your-name/index.m3u8",
+          "durationSec": 91,
+          "subtitle": "subtitle/super-simple-songs/stage-01/whats-your-name.srt",
+          "subtitleLang": "bilingual",
+          "cover": "cover/super-simple-songs/stage-01/whats-your-name.png"
+        },
+        {
+          "title": "Where Is Baby",
+          "video": "hls/super-simple-songs/stage-01/where-is-baby/index.m3u8",
+          "durationSec": 190,
+          "subtitle": "subtitle/super-simple-songs/stage-01/where-is-baby.srt",
+          "subtitleLang": "bilingual",
+          "cover": "cover/super-simple-songs/stage-01/where-is-baby.png"
+        }
+      ]
+    }
+  ],
+  "words": [
+    {
+      "text": "Are you ready?",
+      "meaning": "你准备好了吗？",
+      "kind": "sentence",
+      "image": "wordcard/image/are-you-ready.png",
+      "audio": "wordcard/audio/are-you-ready.mp3",
+      "atSec": 24
+    },
+    {
+      "text": "Bye bye",
+      "meaning": "再见",
+      "kind": "sentence",
+      "image": "wordcard/image/bye-bye.png",
+      "audio": "wordcard/audio/bye-bye.mp3",
+      "atSec": 22
+    },
+    {
+      "text": "Good job!",
+      "meaning": "干得好！",
+      "kind": "sentence",
+      "image": "wordcard/image/good-job.png",
+      "audio": "wordcard/audio/good-job.mp3",
+      "atSec": 145
+    },
+    {
+      "text": "Good morning!",
+      "meaning": "早上好",
+      "kind": "sentence",
+      "image": "wordcard/image/good-morning.png",
+      "audio": "wordcard/audio/good-morning.mp3",
+      "atSec": 14
+    },
+    {
+      "text": "Here I come.",
+      "meaning": "我来了。",
+      "kind": "sentence",
+      "image": "wordcard/image/here-i-come.png",
+      "audio": "wordcard/audio/here-i-come.mp3",
+      "atSec": 54
+    },
+    {
+      "text": "How are you today?",
+      "meaning": "今天你怎么样？",
+      "kind": "sentence",
+      "image": "wordcard/image/how-are-you-today.png",
+      "audio": "wordcard/audio/how-are-you-today.mp3",
+      "atSec": 20
+    },
+    {
+      "text": "How are you?",
+      "meaning": "你好吗？",
+      "kind": "sentence",
+      "image": "wordcard/image/how-are-you.png",
+      "audio": "wordcard/audio/how-are-you.mp3",
+      "atSec": 14
+    },
+    {
+      "text": "I am good.",
+      "meaning": "我很好。",
+      "kind": "sentence",
+      "image": "wordcard/image/i-am-good.png",
+      "audio": "wordcard/audio/i-am-good.mp3",
+      "atSec": 21
+    },
+    {
+      "text": "I am great.",
+      "meaning": "我很棒。",
+      "kind": "sentence",
+      "image": "wordcard/image/i-am-great.png",
+      "audio": "wordcard/audio/i-am-great.mp3",
+      "atSec": 23
+    },
+    {
+      "text": "I love you.",
+      "meaning": "我爱你。",
+      "kind": "sentence",
+      "image": "wordcard/image/i-love-you.png",
+      "audio": "wordcard/audio/i-love-you.mp3",
+      "atSec": 14
+    },
+    {
+      "text": "I love...",
+      "meaning": "我爱……",
+      "kind": "sentence",
+      "image": "wordcard/image/i-love.png",
+      "audio": "wordcard/audio/i-love.mp3",
+      "atSec": 23
+    },
+    {
+      "text": "I see you.",
+      "meaning": "我看见你了",
+      "kind": "sentence",
+      "image": "wordcard/image/i-see-you.png",
+      "audio": "wordcard/audio/i-see-you.mp3",
+      "atSec": 14
+    },
+    {
+      "text": "Mommy",
+      "meaning": "妈妈",
+      "kind": "word",
+      "image": "wordcard/image/mommy.png",
+      "audio": "wordcard/audio/mommy.mp3",
+      "atSec": 100
+    },
+    {
+      "text": "Nice to meet you.",
+      "meaning": "很高兴遇见你。",
+      "kind": "sentence",
+      "image": "wordcard/image/nice-to-meet-you.png",
+      "audio": "wordcard/audio/nice-to-meet-you.mp3",
+      "atSec": 30
+    },
+    {
+      "text": "No, thank you.",
+      "meaning": "不，谢谢。",
+      "kind": "sentence",
+      "image": "wordcard/image/no-thank-you.png",
+      "audio": "wordcard/audio/no-thank-you.mp3",
+      "atSec": 49
+    },
+    {
+      "text": "Please.",
+      "meaning": "请。",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/please.png",
+      "audio": "wordcard/audio/please.mp3",
+      "atSec": 57
+    },
+    {
+      "text": "See you later!",
+      "meaning": "下回见！",
+      "kind": "sentence",
+      "image": "wordcard/image/see-you-later.png",
+      "audio": "wordcard/audio/see-you-later.mp3",
+      "atSec": 14
+    },
+    {
+      "text": "Thank you.",
+      "meaning": "谢谢你。",
+      "kind": "sentence",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/thank-you.png",
+      "audio": "wordcard/audio/thank-you.mp3",
+      "atSec": 14
+    },
+    {
+      "text": "That is…",
+      "meaning": "那是……",
+      "kind": "sentence",
+      "image": "wordcard/image/that-is.png",
+      "audio": "wordcard/audio/that-is.mp3",
+      "atSec": 18
+    },
+    {
+      "text": "This is…",
+      "meaning": "这是……",
+      "kind": "sentence",
+      "image": "wordcard/image/this-is.png",
+      "audio": "wordcard/audio/this-is.mp3",
+      "atSec": 18
+    },
+    {
+      "text": "Where is baby?",
+      "meaning": "宝贝在哪里？",
+      "kind": "sentence",
+      "image": "wordcard/image/where-is-baby.png",
+      "audio": "wordcard/audio/where-is-baby.mp3",
+      "atSec": 9
+    },
+    {
+      "text": "apple",
+      "meaning": "苹果",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/apple.png",
+      "audio": "wordcard/audio/apple.mp3",
+      "atSec": 52
+    },
+    {
+      "text": "arm",
+      "meaning": "手臂，上肢",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/arm.png",
+      "audio": "wordcard/audio/arm.mp3",
+      "atSec": 74
+    },
+    {
+      "text": "arms",
+      "meaning": "胳膊",
+      "kind": "word",
+      "image": "wordcard/image/arms.png",
+      "audio": "wordcard/audio/arms.mp3",
+      "atSec": 66
+    },
+    {
+      "text": "baby",
+      "meaning": "婴孩；小的；亲爱的",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/baby.png",
+      "audio": "wordcard/audio/baby.mp3",
+      "atSec": 9
+    },
+    {
+      "text": "banana",
+      "meaning": "香蕉",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/banana.png",
+      "audio": "wordcard/audio/banana.mp3",
+      "atSec": 27
+    },
+    {
+      "text": "bicycle",
+      "meaning": "自行车；骑自行车",
+      "kind": "word",
+      "cambridge": "剑少3级/KET",
+      "image": "wordcard/image/bicycle.png",
+      "audio": "wordcard/audio/bicycle.mp3",
+      "atSec": 8
+    },
+    {
+      "text": "big",
+      "meaning": "（尺寸、数量、规模或年龄）大的",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/big.png",
+      "audio": "wordcard/audio/big.mp3",
+      "atSec": 27
+    },
+    {
+      "text": "blue",
+      "meaning": "蓝色；蓝色的",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/blue.png",
+      "audio": "wordcard/audio/blue.mp3",
+      "atSec": 15
+    },
+    {
+      "text": "brown",
+      "meaning": "棕色；棕色的",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/brown.png",
+      "audio": "wordcard/audio/brown.mp3",
+      "atSec": 85
+    },
+    {
+      "text": "bus",
+      "meaning": "公共汽车",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/bus.png",
+      "audio": "wordcard/audio/bus.mp3",
+      "atSec": 6
+    },
+    {
+      "text": "buttons",
+      "meaning": "纽扣",
+      "kind": "word",
+      "image": "wordcard/image/buttons.png",
+      "audio": "wordcard/audio/buttons.mp3",
+      "atSec": 14
+    },
+    {
+      "text": "cat",
+      "meaning": "猫，猫科动物",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/cat.png",
+      "audio": "wordcard/audio/cat.mp3",
+      "atSec": 18
+    },
+    {
+      "text": "chicken",
+      "meaning": "鸡；鸡肉",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/chicken.png",
+      "audio": "wordcard/audio/chicken.mp3",
+      "atSec": 31
+    },
+    {
+      "text": "chin",
+      "meaning": "下巴",
+      "kind": "word",
+      "cambridge": "PET",
+      "image": "wordcard/image/chin.png",
+      "audio": "wordcard/audio/chin.mp3",
+      "atSec": 56
+    },
+    {
+      "text": "cold",
+      "meaning": "冷的；感冒",
+      "kind": "word",
+      "cambridge": "剑少2级",
+      "image": "wordcard/image/cold.png",
+      "audio": "wordcard/audio/cold.mp3",
+      "atSec": 26
+    },
+    {
+      "text": "cow",
+      "meaning": "母牛，奶牛",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/cow.png",
+      "audio": "wordcard/audio/cow.mp3",
+      "atSec": 85
+    },
+    {
+      "text": "dad",
+      "meaning": "爸爸",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/dad.png",
+      "audio": "wordcard/audio/dad.mp3",
+      "atSec": 51
+    },
+    {
+      "text": "dog",
+      "meaning": "狗",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/dog.png",
+      "audio": "wordcard/audio/dog.mp3",
+      "atSec": 18
+    },
+    {
+      "text": "duck",
+      "meaning": "鸭子",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/duck.png",
+      "audio": "wordcard/audio/duck.mp3",
+      "atSec": 8
+    },
+    {
+      "text": "ears",
+      "meaning": "耳朵",
+      "kind": "word",
+      "image": "wordcard/image/ears.png",
+      "audio": "wordcard/audio/ears.mp3",
+      "atSec": 18
+    },
+    {
+      "text": "eight",
+      "meaning": "八",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/eight.png",
+      "audio": "wordcard/audio/eight.mp3",
+      "atSec": 19
+    },
+    {
+      "text": "elephant",
+      "meaning": "大象",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/elephant.png",
+      "audio": "wordcard/audio/elephant.mp3",
+      "atSec": 11
+    },
+    {
+      "text": "eyes",
+      "meaning": "眼睛",
+      "kind": "word",
+      "image": "wordcard/image/eyes.png",
+      "audio": "wordcard/audio/eyes.mp3",
+      "atSec": 18
+    },
+    {
+      "text": "farm",
+      "meaning": "农场",
+      "kind": "word",
+      "cambridge": "剑少2级",
+      "image": "wordcard/image/farm.png",
+      "audio": "wordcard/audio/farm.mp3",
+      "atSec": 19
+    },
+    {
+      "text": "fast",
+      "meaning": "快的；迅速地",
+      "kind": "word",
+      "cambridge": "剑少3级/KET",
+      "image": "wordcard/image/fast.png",
+      "audio": "wordcard/audio/fast.mp3",
+      "atSec": 71
+    },
+    {
+      "text": "faster",
+      "meaning": "更快",
+      "kind": "word",
+      "image": "wordcard/image/faster.png",
+      "audio": "wordcard/audio/faster.mp3",
+      "atSec": 41
+    },
+    {
+      "text": "feet",
+      "meaning": "脚（复数）",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/feet.png",
+      "audio": "wordcard/audio/feet.mp3",
+      "atSec": 28
+    },
+    {
+      "text": "finger",
+      "meaning": "手指",
+      "kind": "word",
+      "cambridge": "剑少3级/KET",
+      "image": "wordcard/image/finger.png",
+      "audio": "wordcard/audio/finger.mp3",
+      "atSec": 9
+    },
+    {
+      "text": "firetruck",
+      "meaning": "消防车",
+      "kind": "word",
+      "image": "wordcard/image/firetruck.png",
+      "audio": "wordcard/audio/firetruck.mp3",
+      "atSec": 5
+    },
+    {
+      "text": "five",
+      "meaning": "五",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/five.png",
+      "audio": "wordcard/audio/five.mp3",
+      "atSec": 14
+    },
+    {
+      "text": "foot",
+      "meaning": "脚",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/foot.png",
+      "audio": "wordcard/audio/foot.mp3",
+      "atSec": 110
+    },
+    {
+      "text": "four",
+      "meaning": "四",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/four.png",
+      "audio": "wordcard/audio/four.mp3",
+      "atSec": 14
+    },
+    {
+      "text": "frog",
+      "meaning": "青蛙",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/frog.png",
+      "audio": "wordcard/audio/frog.mp3",
+      "atSec": 38
+    },
+    {
+      "text": "go",
+      "meaning": "去，走；移动，行走",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/go.png",
+      "audio": "wordcard/audio/go.mp3",
+      "atSec": 14
+    },
+    {
+      "text": "goodbye",
+      "meaning": "再见",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/goodbye.png",
+      "audio": "wordcard/audio/goodbye.mp3",
+      "atSec": 15
+    },
+    {
+      "text": "grandma",
+      "meaning": "奶奶，外婆",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/grandma.png",
+      "audio": "wordcard/audio/grandma.mp3",
+      "atSec": 51
+    },
+    {
+      "text": "grandpa",
+      "meaning": "爷爷，外公",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/grandpa.png",
+      "audio": "wordcard/audio/grandpa.mp3",
+      "atSec": 64
+    },
+    {
+      "text": "great",
+      "meaning": "伟大的；很棒地",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/great.png",
+      "audio": "wordcard/audio/great.mp3",
+      "atSec": 64
+    },
+    {
+      "text": "green",
+      "meaning": "绿色；绿色的",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/green.png",
+      "audio": "wordcard/audio/green.mp3",
+      "atSec": 121
+    },
+    {
+      "text": "green light",
+      "meaning": "绿灯",
+      "kind": "sentence",
+      "image": "wordcard/image/green-light.png",
+      "audio": "wordcard/audio/green-light.mp3",
+      "atSec": 14
+    },
+    {
+      "text": "hands",
+      "meaning": "双手",
+      "kind": "word",
+      "image": "wordcard/image/hands.png",
+      "audio": "wordcard/audio/hands.mp3",
+      "atSec": 24
+    },
+    {
+      "text": "hat",
+      "meaning": "（常指带檐的）帽子",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/hat.png",
+      "audio": "wordcard/audio/hat.mp3",
+      "atSec": 24
+    },
+    {
+      "text": "head",
+      "meaning": "头",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/head.png",
+      "audio": "wordcard/audio/head.mp3",
+      "atSec": 20
+    },
+    {
+      "text": "hear",
+      "meaning": "听见；听说",
+      "kind": "word",
+      "cambridge": "剑少3级/KET",
+      "image": "wordcard/image/hear.png",
+      "audio": "wordcard/audio/hear.mp3",
+      "atSec": 18
+    },
+    {
+      "text": "hello",
+      "meaning": "你好",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/hello.png",
+      "audio": "wordcard/audio/hello.mp3",
+      "atSec": 11
+    },
+    {
+      "text": "hide and seek",
+      "meaning": "捉迷藏",
+      "kind": "sentence",
+      "image": "wordcard/image/hide-and-seek.png",
+      "audio": "wordcard/audio/hide-and-seek.mp3",
+      "atSec": 9
+    },
+    {
+      "text": "horse",
+      "meaning": "马",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/horse.png",
+      "audio": "wordcard/audio/horse.mp3",
+      "atSec": 79
+    },
+    {
+      "text": "jump",
+      "meaning": "跳，跃",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/jump.png",
+      "audio": "wordcard/audio/jump.mp3",
+      "atSec": 50
+    },
+    {
+      "text": "knees",
+      "meaning": "膝盖",
+      "kind": "word",
+      "image": "wordcard/image/knees.png",
+      "audio": "wordcard/audio/knees.mp3",
+      "atSec": 9
+    },
+    {
+      "text": "leg",
+      "meaning": "腿",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/leg.png",
+      "audio": "wordcard/audio/leg.mp3",
+      "atSec": 92
+    },
+    {
+      "text": "legs",
+      "meaning": "腿",
+      "kind": "word",
+      "image": "wordcard/image/legs.png",
+      "audio": "wordcard/audio/legs.mp3",
+      "atSec": 84
+    },
+    {
+      "text": "listen",
+      "meaning": "听，倾听",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/listen.png",
+      "audio": "wordcard/audio/listen.mp3",
+      "atSec": 34
+    },
+    {
+      "text": "little bicycle",
+      "meaning": "小自行车",
+      "kind": "sentence",
+      "image": "wordcard/image/little-bicycle.png",
+      "audio": "wordcard/audio/little-bicycle.mp3",
+      "atSec": 50
+    },
+    {
+      "text": "little bus",
+      "meaning": "小公交车",
+      "kind": "sentence",
+      "image": "wordcard/image/little-bus.png",
+      "audio": "wordcard/audio/little-bus.mp3",
+      "atSec": 48
+    },
+    {
+      "text": "little firetruck",
+      "meaning": "小消防车",
+      "kind": "sentence",
+      "image": "wordcard/image/little-firetruck.png",
+      "audio": "wordcard/audio/little-firetruck.mp3",
+      "atSec": 9
+    },
+    {
+      "text": "little fish",
+      "meaning": "小鱼",
+      "kind": "sentence",
+      "image": "wordcard/image/little-fish.png",
+      "audio": "wordcard/audio/little-fish.mp3",
+      "atSec": 90
+    },
+    {
+      "text": "look at",
+      "meaning": "看",
+      "kind": "sentence",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/look-at.png",
+      "audio": "wordcard/audio/look-at.mp3",
+      "atSec": 10
+    },
+    {
+      "text": "loud",
+      "meaning": "大声的，响亮的",
+      "kind": "word",
+      "cambridge": "剑少2级",
+      "image": "wordcard/image/loud.png",
+      "audio": "wordcard/audio/loud.mp3",
+      "atSec": 94
+    },
+    {
+      "text": "mama",
+      "meaning": "妈妈",
+      "kind": "word",
+      "image": "wordcard/image/mama.png",
+      "audio": "wordcard/audio/mama.mp3",
+      "atSec": 25
+    },
+    {
+      "text": "morning",
+      "meaning": "早晨",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/morning.png",
+      "audio": "wordcard/audio/morning.mp3",
+      "atSec": 14
+    },
+    {
+      "text": "mouth",
+      "meaning": "嘴，口腔",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/mouth.png",
+      "audio": "wordcard/audio/mouth.mp3",
+      "atSec": 18
+    },
+    {
+      "text": "name",
+      "meaning": "名字",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/name.png",
+      "audio": "wordcard/audio/name.mp3",
+      "atSec": 15
+    },
+    {
+      "text": "nine",
+      "meaning": "九",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/nine.png",
+      "audio": "wordcard/audio/nine.mp3",
+      "atSec": 19
+    },
+    {
+      "text": "nose",
+      "meaning": "鼻子",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/nose.png",
+      "audio": "wordcard/audio/nose.mp3",
+      "atSec": 38
+    },
+    {
+      "text": "not so good",
+      "meaning": "不太好",
+      "kind": "sentence",
+      "image": "wordcard/image/not-so-good.png",
+      "audio": "wordcard/audio/not-so-good.mp3",
+      "atSec": 51
+    },
+    {
+      "text": "one",
+      "meaning": "一；一个",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/one.png",
+      "audio": "wordcard/audio/one.mp3",
+      "atSec": 14
+    },
+    {
+      "text": "open",
+      "meaning": "打开的；打开",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/open.png",
+      "audio": "wordcard/audio/open.mp3",
+      "atSec": 9
+    },
+    {
+      "text": "orange",
+      "meaning": "橙色",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/orange.png",
+      "audio": "wordcard/audio/orange.mp3",
+      "atSec": 50
+    },
+    {
+      "text": "papa",
+      "meaning": "爸爸",
+      "kind": "word",
+      "image": "wordcard/image/papa.png",
+      "audio": "wordcard/audio/papa.mp3",
+      "atSec": 38
+    },
+    {
+      "text": "paws",
+      "meaning": "爪子",
+      "kind": "word",
+      "image": "wordcard/image/paws.png",
+      "audio": "wordcard/audio/paws.mp3",
+      "atSec": 102
+    },
+    {
+      "text": "peek-a-boo",
+      "meaning": "躲猫猫",
+      "kind": "word",
+      "image": "wordcard/image/peek-a-boo.png",
+      "audio": "wordcard/audio/peek-a-boo.mp3",
+      "atSec": 8
+    },
+    {
+      "text": "pig",
+      "meaning": "猪",
+      "kind": "word",
+      "cambridge": "PET",
+      "image": "wordcard/image/pig.png",
+      "audio": "wordcard/audio/pig.mp3",
+      "atSec": 20
+    },
+    {
+      "text": "pink",
+      "meaning": "粉红色的；粉红色",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/pink.png",
+      "audio": "wordcard/audio/pink.mp3",
+      "atSec": 14
+    },
+    {
+      "text": "point",
+      "meaning": "指，指向",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/point.png",
+      "audio": "wordcard/audio/point.mp3",
+      "atSec": 16
+    },
+    {
+      "text": "purple",
+      "meaning": "紫色；紫色的",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/purple.png",
+      "audio": "wordcard/audio/purple.mp3",
+      "atSec": 123
+    },
+    {
+      "text": "quiet",
+      "meaning": "安静的；安静",
+      "kind": "word",
+      "cambridge": "剑少2级",
+      "image": "wordcard/image/quiet.png",
+      "audio": "wordcard/audio/quiet.mp3",
+      "atSec": 94
+    },
+    {
+      "text": "red",
+      "meaning": "红色的；红色",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/red.png",
+      "audio": "wordcard/audio/red.mp3",
+      "atSec": 86
+    },
+    {
+      "text": "red light",
+      "meaning": "红灯",
+      "kind": "sentence",
+      "image": "wordcard/image/red-light.png",
+      "audio": "wordcard/audio/red-light.mp3",
+      "atSec": 12
+    },
+    {
+      "text": "rooster",
+      "meaning": "公鸡",
+      "kind": "word",
+      "image": "wordcard/image/rooster.png",
+      "audio": "wordcard/audio/rooster.mp3",
+      "atSec": 15
+    },
+    {
+      "text": "running",
+      "meaning": "跑步",
+      "kind": "word",
+      "cambridge": "剑少3级/KET",
+      "image": "wordcard/image/running.png",
+      "audio": "wordcard/audio/running.mp3",
+      "atSec": 24
+    },
+    {
+      "text": "say",
+      "meaning": "说，讲",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/say.png",
+      "audio": "wordcard/audio/say.mp3",
+      "atSec": 19
+    },
+    {
+      "text": "scarf",
+      "meaning": "围巾，披巾，头巾",
+      "kind": "word",
+      "cambridge": "剑少2级",
+      "image": "wordcard/image/scarf.png",
+      "audio": "wordcard/audio/scarf.mp3",
+      "atSec": 24
+    },
+    {
+      "text": "seven",
+      "meaning": "七",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/seven.png",
+      "audio": "wordcard/audio/seven.mp3",
+      "atSec": 19
+    },
+    {
+      "text": "shark",
+      "meaning": "鲨鱼",
+      "kind": "word",
+      "cambridge": "剑少2级",
+      "image": "wordcard/image/shark.png",
+      "audio": "wordcard/audio/shark.mp3",
+      "atSec": 12
+    },
+    {
+      "text": "shoulders",
+      "meaning": "肩膀",
+      "kind": "word",
+      "image": "wordcard/image/shoulders.png",
+      "audio": "wordcard/audio/shoulders.mp3",
+      "atSec": 9
+    },
+    {
+      "text": "shut",
+      "meaning": "关闭，合上；关闭的",
+      "kind": "word",
+      "cambridge": "剑少3级/KET",
+      "image": "wordcard/image/shut.png",
+      "audio": "wordcard/audio/shut.mp3",
+      "atSec": 9
+    },
+    {
+      "text": "six",
+      "meaning": "六",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/six.png",
+      "audio": "wordcard/audio/six.mp3",
+      "atSec": 14
+    },
+    {
+      "text": "slow",
+      "meaning": "缓慢的；（使）放慢速度",
+      "kind": "word",
+      "cambridge": "剑少2级",
+      "image": "wordcard/image/slow.png",
+      "audio": "wordcard/audio/slow.mp3",
+      "atSec": 71
+    },
+    {
+      "text": "small",
+      "meaning": "小型的",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/small.png",
+      "audio": "wordcard/audio/small.mp3",
+      "atSec": 27
+    },
+    {
+      "text": "stop",
+      "meaning": "（使）停止，结束；停止",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/stop.png",
+      "audio": "wordcard/audio/stop.mp3",
+      "atSec": 12
+    },
+    {
+      "text": "swim away",
+      "meaning": "游走",
+      "kind": "sentence",
+      "image": "wordcard/image/swim-away.png",
+      "audio": "wordcard/audio/swim-away.mp3",
+      "atSec": 103
+    },
+    {
+      "text": "swim faster",
+      "meaning": "更快地游",
+      "kind": "sentence",
+      "image": "wordcard/image/swim-faster.png",
+      "audio": "wordcard/audio/swim-faster.mp3",
+      "atSec": 117
+    },
+    {
+      "text": "tap",
+      "meaning": "轻拍，轻扣，轻敲",
+      "kind": "word",
+      "cambridge": "PET",
+      "image": "wordcard/image/tap.png",
+      "audio": "wordcard/audio/tap.mp3",
+      "atSec": 14
+    },
+    {
+      "text": "ten",
+      "meaning": "十",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/ten.png",
+      "audio": "wordcard/audio/ten.mp3",
+      "atSec": 24
+    },
+    {
+      "text": "three",
+      "meaning": "三",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/three.png",
+      "audio": "wordcard/audio/three.mp3",
+      "atSec": 14
+    },
+    {
+      "text": "toes",
+      "meaning": "脚趾",
+      "kind": "word",
+      "image": "wordcard/image/toes.png",
+      "audio": "wordcard/audio/toes.mp3",
+      "atSec": 9
+    },
+    {
+      "text": "two",
+      "meaning": "二",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/two.png",
+      "audio": "wordcard/audio/two.mp3",
+      "atSec": 14
+    },
+    {
+      "text": "very well",
+      "meaning": "很好",
+      "kind": "sentence",
+      "image": "wordcard/image/very-well.png",
+      "audio": "wordcard/audio/very-well.mp3",
+      "atSec": 22
+    },
+    {
+      "text": "walking",
+      "meaning": "步行；散步",
+      "kind": "word",
+      "cambridge": "剑少3级/KET",
+      "image": "wordcard/image/walking.png",
+      "audio": "wordcard/audio/walking.mp3",
+      "atSec": 18
+    },
+    {
+      "text": "wave",
+      "meaning": "挥手；挥手示意；挥舞",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/wave.png",
+      "audio": "wordcard/audio/wave.mp3",
+      "atSec": 131
+    },
+    {
+      "text": "yellow",
+      "meaning": "黄色；黄色的",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/yellow.png",
+      "audio": "wordcard/audio/yellow.mp3",
+      "atSec": 51
+    },
+    {
+      "text": "yes",
+      "meaning": "是，是的",
+      "kind": "word",
+      "cambridge": "剑少1级",
+      "image": "wordcard/image/yes.png",
+      "audio": "wordcard/audio/yes.mp3",
+      "atSec": 26
+    },
+    {
+      "text": "yum",
+      "meaning": "好吃",
+      "kind": "word",
+      "image": "wordcard/image/yum.png",
+      "audio": "wordcard/audio/yum.mp3",
+      "atSec": 30
+    }
+  ],
+  "schedule": [
+    {
+      "level": 1,
+      "day": 1,
+      "seq": 1,
+      "episode": "10 Little Bicycles",
+      "content": "super-simple-songs__stage-01",
+      "totalMin": 19
+    },
+    {
+      "level": 1,
+      "day": 1,
+      "seq": 2,
+      "episode": "10 Little Buses",
+      "content": "super-simple-songs__stage-01",
+      "totalMin": 19
+    },
+    {
+      "level": 1,
+      "day": 1,
+      "seq": 3,
+      "episode": "Where Is Baby",
+      "content": "super-simple-songs__stage-01",
+      "totalMin": 19
+    },
+    {
+      "level": 1,
+      "day": 2,
+      "seq": 1,
+      "episode": "What's Your Name?(Puppets)",
+      "content": "super-simple-songs__stage-01",
+      "totalMin": 12
+    },
+    {
+      "level": 1,
+      "day": 2,
+      "seq": 2,
+      "episode": "Peekaboo Thank You",
+      "content": "super-simple-songs__stage-01",
+      "totalMin": 12
+    },
+    {
+      "level": 1,
+      "day": 2,
+      "seq": 3,
+      "episode": "Peekaboo I Love You",
+      "content": "super-simple-songs__stage-01",
+      "totalMin": 12
+    },
+    {
+      "level": 1,
+      "day": 3,
+      "seq": 1,
+      "episode": "10 Little Fire Trucks",
+      "content": "super-simple-songs__stage-01",
+      "totalMin": 22
+    },
+    {
+      "level": 1,
+      "day": 3,
+      "seq": 2,
+      "episode": "Hide And Seek",
+      "content": "super-simple-songs__stage-01",
+      "totalMin": 22
+    },
+    {
+      "level": 1,
+      "day": 3,
+      "seq": 3,
+      "episode": "Baby Shark",
+      "content": "super-simple-songs__stage-01",
+      "totalMin": 22
+    }
+  ]
+}
