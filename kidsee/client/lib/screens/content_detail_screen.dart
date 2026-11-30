@@ -6,6 +6,7 @@ import '../app_scope.dart';
 import '../downloads.dart';
 import '../local/local_app.dart';
 import '../models.dart';
+import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'player_screen.dart';
@@ -254,7 +255,9 @@ class _ContentBodyState extends State<_ContentBody> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final wide = MediaQuery.sizeOf(context).width >= 840;
+    // 走统一断点：原为硬编码的 840（恰好是 expanded 下限），
+    // 写成字面量会让“改断点”变成两处维护。
+    final wide = Responsive.of(context).useTwoPane;
     final cover = AspectRatio(
       aspectRatio: 16 / 10,
       child: Stack(

@@ -369,7 +369,7 @@ class _CourseCard extends StatelessWidget {
                   height: 42,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF7870B0).withValues(alpha: 0.16),
+                    color: context.palette.categoryPurple.withValues(alpha: 0.16),
                     borderRadius: BorderRadius.circular(13),
                   ),
                   child: Icon(Icons.school_rounded, color: context.palette.categoryPurple, size: 22),

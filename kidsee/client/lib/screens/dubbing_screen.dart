@@ -719,7 +719,7 @@ class _WorkRowState extends State<_WorkRow> {
               height: 40,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: const Color(0xFF7870B0).withValues(alpha: 0.16),
+                color: context.palette.categoryPurple.withValues(alpha: 0.16),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(Icons.graphic_eq_rounded, color: context.palette.categoryPurple, size: 20),

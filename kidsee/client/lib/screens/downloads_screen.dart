@@ -116,7 +116,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                         height: 40,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF7870B0).withValues(alpha: 0.15),
+                          color: context.palette.categoryPurple.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Icon(
