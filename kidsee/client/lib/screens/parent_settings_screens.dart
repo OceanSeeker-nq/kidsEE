@@ -2865,20 +2865,27 @@ class _ParentSettingsScreenState extends State<ParentSettingsScreen> {
           // 按原版家长设置体系分为八组，顺序与原版一致。
           // 0 模式与解锁  1 语言环境  2 播放  3 时长管控
           // 4 成长设置    5 家庭与孩子 6 通知  7 设备/数据/账号/存储
+          // 之前这里包了 IntrinsicHeight，本意是让左右两栏等高。代价很大：
+          // 它会先跑一遍内在高度测量，把子树放到「高度无界」的约束下探一遍，
+          // 左栏 Column(mainAxisSize.max) 在那一刻会被拉成整列高度，
+          // InkWell 的命中矩形跟着变形、相邻项互相覆盖 —— 表现就是
+          // 左侧分组点了没反应（新增内容前后都一样，与数据无关）。
+          //
+          // 两栏本来就不需要等高：Row 的 crossAxisAlignment.start
+          // 已经能让左栏按自身内容高度靠上对齐。去掉 IntrinsicHeight 既修好了
+          // 点击，也省掉一次额外布局。
           if (width >= 1000)
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _SettingsGroupNav(
-                    groups: _settingsGroups,
-                    selected: _group,
-                    onSelect: (index) => setState(() => _group = index),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(child: _groupBody(width, child, quota)),
-                ],
-              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _SettingsGroupNav(
+                  groups: _settingsGroups,
+                  selected: _group,
+                  onSelect: (index) => setState(() => _group = index),
+                ),
+                const SizedBox(width: 16),
+                Expanded(child: _groupBody(width, child, quota)),
+              ],
             )
           else ...[
             _SettingsGroupNav(
@@ -2968,6 +2975,10 @@ class _SettingsGroupNav extends StatelessWidget {
       child: SoftCard(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
         child: Column(
+          // 必须是 min：默认的 max 会向父级要「尽量高」，在宽屏（>=1000）
+          // 贴着其他栏放时，每个导航项会被拉高、InkWell 命中区跟着变宽高，
+          // 相邻项重叠后点击就落到错误的项上（或直接落空）。
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (var i = 0; i < groups.length; i++)

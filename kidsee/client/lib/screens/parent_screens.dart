@@ -45,6 +45,18 @@ class _ParentShellState extends State<ParentShell> {
     setState(() => _showReports = true);
   }
 
+  /// 打开「家庭设置」页。
+  ///
+  /// 历史上这里写的是 `setParentTab(3)` —— 但第 3 个 Tab 是「我的」页面，
+  /// `ParentSettingsScreen` 根本不在任何 Tab 里，也没被实例化过。
+  /// 结果是点「家长设置 / 限制设置 / 管理」永远只是切到「我的」Tab，
+  /// 看起来就是「点了没反应」（本来就在「我的」Tab 时甚至毫无变化）。
+  void _openSettings() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const ParentSettingsScreen()),
+    );
+  }
+
   bool _showReports = false;
 
   @override
@@ -107,13 +119,13 @@ class _ParentShellState extends State<ParentShell> {
           ? ParentReportsScreen(initialProfileId: _reportsProfileId, embedded: true)
           : ParentOverviewScreen(
               onOpenReports: _openReports,
-              onOpenSettings: () => state.setParentTab(3),
+              onOpenSettings: _openSettings,
               onOpenContent: () => state.setParentTab(1),
             ),
       const ParentGrowScreen(embedded: true),
       const ParentGuideScreen(embedded: true),
       ParentMineScreen(
-        onOpenSettings: () => state.setParentTab(3),
+        onOpenSettings: _openSettings,
         onOpenContent: () => state.setParentTab(1),
       ),
     ];
