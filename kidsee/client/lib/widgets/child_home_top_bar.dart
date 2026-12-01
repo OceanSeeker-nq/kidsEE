@@ -297,7 +297,7 @@ class _ChildTabPill extends StatelessWidget {
   final ValueChanged<int> onSelect;
 
   static const _items = [
-    (UkidsIcons.tabToday, '今日'),
+    (UkidsIcons.tabToday, 'Today'),
     (UkidsIcons.tabVideo, '探索'),
   ];
 

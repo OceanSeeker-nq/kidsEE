@@ -4,9 +4,8 @@ import 'package:kidsee/models.dart';
 import 'package:kidsee/ukids_child_theme.dart';
 import 'package:kidsee/widgets/today_plan_mosaic.dart';
 
-/// 儿童模式今日卡片是「大封面卡片」（原版 `_screenshots/1.jpg` 设计）：
-/// 图片是绝对主角，封面铺满整卡，标题一行小字在顶部，
-/// IP 名/剧集名作为白字压在封面底部。
+/// 儿童模式今日卡片：整卡纯色底 + 内嵌图区 + 白字（对齐参考图
+/// `微信图片_20261201203718`）。
 ///
 /// 卡片是固定尺寸（不随屏幕伸缩）：宽 207，高 220。
 void main() {

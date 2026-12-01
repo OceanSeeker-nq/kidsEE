@@ -306,14 +306,10 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                     ),
-                    // 刷新 / 重新生成：原版没有，单机版保留用于拉取/换内容。
+                    // 重新生成：下拉已经有 RefreshIndicator 负责刷新，
+                    // 这里只留一个「换一批」，避免两个 ↻ 图标并排看着像重复。
                     _TitleRowButton(
-                      tooltip: '刷新',
-                      icon: Icons.refresh_rounded,
-                      onTap: () => _refresh(),
-                    ),
-                    _TitleRowButton(
-                      tooltip: '重新生成',
+                      tooltip: '换一批计划',
                       icon: Icons.autorenew_rounded,
                       onTap: _busyTask ? null : _regeneratePlan,
                     ),

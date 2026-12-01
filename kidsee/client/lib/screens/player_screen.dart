@@ -246,15 +246,17 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   }
 
-  /// 退出播放器：恢复方向与系统栏。
+  /// 退出播放器：回到儿童模式的状态 —— 横屏 + 沉浸式。
+  ///
+  /// 这里以前恢复的是「四方向可旋转」，系统一放开就立刻转回竖屏，
+  /// 于是从播放页返回今日页会变成竖屏。儿童模式全程锁横屏，
+  /// 播放页本身也是横屏进入的，退出时就必须还原成横屏，不能解锁。
   void _exitImmersive() {
     SystemChrome.setPreferredOrientations(const [
-      DeviceOrientation.portraitUp,
-      DeviceOrientation.portraitDown,
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   }
 
   /// 播放中无操作 3.5s 后自动隐藏控制条；暂停/锁屏时不隐藏。

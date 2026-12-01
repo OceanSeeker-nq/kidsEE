@@ -1,32 +1,20 @@
-/// 今日页卡片 —— 按原版**真机截图 + ui 层级**像素级还原。
+/// 今日页卡片 —— 对齐参考图 `微信图片_20261201203718`（用户指定的一比一目标）。
 ///
-/// 权威数据源（最高权威）：`_original_screenshots/ui-today.xml`（uiautomator dump）
-/// + `_original_screenshots/10-child-today.png`（真机截图，2772×1240 @560dpi，1dp=3.5px）。
-///
-/// # 原版真实版式（照 ui-today.xml）
-///
-/// 今日页是**固定画布 + 横向滑动卡片**，没有垂直滚动。
-/// 每张卡片（`itemChildTodayCardBgView`，宽 250.3dp）从上到下：
+/// 版式（每张卡）：
 ///
 /// ```
-/// ┌────────────────────────┐
-/// │  成长计划            › │  ← itemChildTodayTitleBtn（标题行 29.1dp）
-/// │  ┌──────────────────┐ │
-/// │  │                  │ │
-/// │  │   圆角封面图      │ │  ← itemChildTodayCoverView（内缩 15.1dp）
-/// │  │                  │ │
-/// │  └──────────────────┘ │
-/// │  Super Simple Songs  ▶│  ← itemChildTodayContentLayout
-/// │  What's Your Name...  │    （IP 名粗 + 剧集名细 + 右侧图标 24dp）
+/// ┌────────────────────────┐  ← 整卡纯色底 + 16 圆角，无黑色渐变
+/// │ 成长计划             › │  ← 标题行：白字粗体 + 右侧箭头
+/// │ ┌────────────────────┐ │
+/// │ │                    │ │  ← 图区：内缩 + 10 圆角，嵌在卡色里
+/// │ └────────────────────┘ │
+/// │ Super Simple Songs  ▣  │  ← IP 名（白粗）+ 剧集名（白细）+ 右下角图标
+/// │ Where Is Baby          │
 /// └────────────────────────┘
 /// ```
 ///
-/// # 关键事实（之前全做错了）
-///
-/// 1. **卡片没有白色底**，直接叠在 `#FFFBF4` 背景上。
-/// 2. **不是全图封面铺满**：封面是一块「内缩 15.1dp 的圆角图」，
-///    上面有标题行（29.1dp），下面有文字行（26.9dp）。
-/// 3. 一屏露出 ~3 张卡，第 4 张在屏外，**横向滑动**切换。
+/// 和旧实现的差别：以前是「白底 + 标题黑字 + 封面铺满整卡 + 底部黑渐变白字」，
+/// 现在是「卡色铺满 + 标题白字 + 封面内缩 + 文字直接压在卡色上」。
 library;
 
 import 'package:flutter/material.dart';
@@ -54,7 +42,7 @@ class TodayPlanMosaic extends StatelessWidget {
   Widget build(BuildContext context) {
     if (tasks.isEmpty) return const SizedBox.shrink();
 
-    // 原版「大封面卡片」固定尺寸（不随屏幕伸缩）：宽 207，高 220。
+    // 卡片固定尺寸（不随屏幕伸缩）。
     final cardW = UkidsChildSize.cardWidth;
     final cardH = UkidsChildSize.cardHeight;
 
@@ -62,7 +50,7 @@ class TodayPlanMosaic extends StatelessWidget {
       height: cardH,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        // 原版：第一张卡左边距 ~49dp，卡间隙 ~10dp。
+        // 第一张卡左边距按屏宽比例，卡间隙同比例。
         padding: EdgeInsets.only(
           left: MediaQuery.sizeOf(context).width * UkidsChildRatio.cardRowLeft,
         ),
@@ -87,10 +75,7 @@ class TodayPlanMosaic extends StatelessWidget {
   }
 }
 
-/// 单张今日卡片：**大封面卡片**（原版 `_screenshots/1.jpg` 的真机设计）。
-///
-/// 这是原版的真实设计语言：**图片是绝对主角**，封面铺满整卡（约 90%），
-/// 标题只是一行小字在卡片顶部，IP 名 / 剧集名作为白字压在封面底部。
+/// 单张今日卡片：整卡纯色 + 内嵌图区 + 白字。
 class TodayCard extends StatelessWidget {
   const TodayCard({
     super.key,
@@ -113,93 +98,108 @@ class TodayCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = width ?? UkidsChildSize.cardWidth;
     final h = height ?? UkidsChildSize.cardHeight;
+    final tone = _toneOf(task);
+    final (line1, line2) = _linesOf(task);
 
     return SizedBox(
       width: w,
       height: h,
-      child: InkWell(
-        onTap: busy ? null : onTap,
-        onLongPress: busy ? null : onLongPress,
+      child: Material(
+        color: tone.bg,
         borderRadius: BorderRadius.circular(UkidsChildRadius.card),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ── 1. 标题行「成长计划 ›」（卡片顶部，一行小字）──
-            SizedBox(
-              height: UkidsChildSize.cardTitleRowHeight,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      _titleOf(task),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: UkidsChildType.cardHeader,
-                        fontWeight: FontWeight.w700,
-                        fontFamily: UkidsChildFont.bold,
-                        color: UkidsChildColors.ink,
-                        height: 1.0,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: UkidsChildSize.moreIconSize,
-                    color: UkidsChildColors.inkMuted,
-                  ),
-                ],
-              ),
-            ),
-
-            // ── 2. 大封面（铺满剩余空间，底部文字压层）──────
-            const SizedBox(height: UkidsChildSize.cardCoverMarginTop),
-            Expanded(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(UkidsChildRadius.cover),
-                child: Stack(
-                  fit: StackFit.expand,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: busy ? null : onTap,
+          onLongPress: busy ? null : onLongPress,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 12, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // ── 标题行「成长计划 ›」─────────────────────
+                Row(
                   children: [
-                    _Cover(task: task),
-                    // 底部黑渐变，保证白字可读
-                    const Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      height: 64,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Color(0x00000000),
-                              Color(0xCC000000),
-                            ],
-                          ),
+                    Expanded(
+                      child: Text(
+                        _titleOf(task),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: UkidsChildType.cardHeader,
+                          fontWeight: FontWeight.w800,
+                          fontFamily: UkidsChildFont.bold,
+                          color: tone.fg,
+                          height: 1.15,
                         ),
                       ),
                     ),
-                    // IP 名 + 剧集名 + 播放图标（白字压层）
-                    Positioned(
-                      left: 12,
-                      right: 10,
-                      bottom: 10,
-                      child: _CardText(task: task),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 20,
+                      color: tone.fg.withValues(alpha: 0.9),
                     ),
                   ],
                 ),
-              ),
+                const SizedBox(height: 8),
+
+                // ── 内嵌图区 ────────────────────────────
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: SizedBox.expand(child: _Cover(task: task)),
+                  ),
+                ),
+                const SizedBox(height: 8),
+
+                // ── IP 名 / 剧集名 + 右下角图标 ─────────────
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            line1,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: UkidsChildType.cardTitle,
+                              fontWeight: FontWeight.w800,
+                              fontFamily: UkidsChildFont.bold,
+                              color: tone.fg,
+                              height: 1.15,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            line2,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: UkidsChildType.cardSubtitle,
+                              color: tone.subFg,
+                              height: 1.15,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    _CornerIcon(task: task, tone: tone),
+                  ],
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// 封面：圆角、铺满其 Expanded 区域。
+/// 封面：铺满内嵌图区。
 class _Cover extends StatelessWidget {
   const _Cover({required this.task});
 
@@ -207,98 +207,102 @@ class _Cover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(UkidsChildRadius.cover),
-      child: task.coverUrl.isNotEmpty
-          ? Image.network(
-              task.coverUrl,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => _placeholder(),
-              loadingBuilder: (context, child, progress) =>
-                  progress == null ? child : _placeholder(),
-            )
-          : _placeholder(),
+    if (task.coverUrl.isEmpty) return _placeholder();
+    return Image.network(
+      task.coverUrl,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => _placeholder(),
+      loadingBuilder: (context, child, progress) =>
+          progress == null ? child : _placeholder(),
     );
   }
 
   Widget _placeholder() {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            UkidsChildColors.cardBg,
-            UkidsChildColors.shimmer,
-          ],
+    return ColoredBox(
+      color: Colors.white.withValues(alpha: 0.22),
+      child: Center(
+        child: Icon(
+          _iconOf(task),
+          size: 34,
+          color: Colors.white.withValues(alpha: 0.75),
         ),
-      ),
-      alignment: Alignment.center,
-      child: Icon(
-        _iconOf(task),
-        size: 36,
-        color: UkidsChildColors.ink.withValues(alpha: 0.2),
       ),
     );
   }
 }
 
-/// 卡片底部文字：IP 名（粗）+ 剧集名（细）+ 右侧图标，白字压封面。
-class _CardText extends StatelessWidget {
-  const _CardText({required this.task});
+/// 右下角图标：播放类用「白圆 + 卡色三角」，其余直接白色线条图标。
+class _CornerIcon extends StatelessWidget {
+  const _CornerIcon({required this.task, required this.tone});
 
   final PlanTask task;
+  final _CardTone tone;
 
   @override
   Widget build(BuildContext context) {
-    final (line1, line2) = _linesOf(task);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                line1,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: UkidsChildType.cardTitle,
-                  fontWeight: FontWeight.w700,
-                  fontFamily: UkidsChildFont.bold,
-                  color: UkidsChildColors.white,
-                  height: 1.0,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                line2,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: UkidsChildType.cardSubtitle,
-                  color: UkidsChildColors.onCoverSecondary,
-                  height: 1.0,
-                ),
-              ),
-            ],
-          ),
+    if (_isPlayable(task)) {
+      return Container(
+        width: 26,
+        height: 26,
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
         ),
-        const SizedBox(width: 6),
-        Icon(
-          _iconOf(task),
-          size: UkidsChildSize.cardCornerIcon,
-          color: UkidsChildColors.white,
+        child: Icon(
+          Icons.play_arrow_rounded,
+          size: 19,
+          color: tone.bg,
         ),
-      ],
-    );
+      );
+    }
+    return Icon(_iconOf(task), size: 24, color: tone.fg);
   }
 }
 
-/// 卡片标题：原版是「成长计划 / 拓展动画 / 熏听复习 / 开口挑战」。
+/// 卡片配色：按任务类型取整卡底色。
+class _CardTone {
+  const _CardTone(this.bg, this.fg, this.subFg);
+
+  final Color bg;
+  final Color fg;
+  final Color subFg;
+}
+
+const _toneGrowth = _CardTone(
+  Color(0xFF8AC53E),
+  UkidsChildColors.white,
+  Color(0xF2FFFFFF),
+);
+const _toneExpand = _CardTone(
+  Color(0xFF1FC3A3),
+  UkidsChildColors.white,
+  Color(0xF2FFFFFF),
+);
+const _toneListen = _CardTone(
+  Color(0xFF4A6AD8),
+  UkidsChildColors.white,
+  Color(0xF2FFFFFF),
+);
+const _toneSpeak = _CardTone(
+  Color(0xFF79C6F0),
+  UkidsChildColors.white,
+  Color(0xF2FFFFFF),
+);
+const _toneWords = _CardTone(
+  Color(0xFFEDE9E1),
+  UkidsChildColors.ink,
+  Color(0xFF6E6A66),
+);
+
+_CardTone _toneOf(PlanTask task) {
+  if (task.isWordTask) return _toneWords;
+  if (task.isSpeakTask) return _toneSpeak;
+  if (task.taskKind == 'listen') return _toneListen;
+  if (task.role == 'expand') return _toneExpand;
+  return _toneGrowth;
+}
+
+/// 卡片标题：成长计划 / 拓展动画 / 熏听复习 / 开口挑战 / 词汇练习。
 String _titleOf(PlanTask task) {
   if (task.isWordTask) return '词汇练习';
   if (task.isSpeakTask) return '开口挑战';
@@ -324,9 +328,17 @@ String _titleOf(PlanTask task) {
   return (ip, episode);
 }
 
+/// 哪些卡片用「白圆 + 三角」的播放角标。
+bool _isPlayable(PlanTask task) {
+  if (task.isWordTask || task.isSpeakTask) return false;
+  if (task.taskKind == 'listen') return false;
+  return true;
+}
+
 IconData _iconOf(PlanTask task) {
   if (task.isWordTask) return Icons.abc_rounded;
   if (task.isSpeakTask) return Icons.mic_rounded;
   if (task.taskKind == 'listen') return Icons.headphones_rounded;
-  return Icons.play_circle_fill_rounded;
+  if (task.role == 'expand') return Icons.play_arrow_rounded;
+  return Icons.graphic_eq_rounded;
 }
