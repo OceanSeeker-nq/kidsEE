@@ -1724,6 +1724,42 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     }
   }
 
+  /// 定时关闭的二级选择：原来挂在控制条上的 PopupMenu 搬到这里。
+  Future<void> _showSleepPicker() async {
+    final minutes = await showAppSheet<int>(
+      context: context,
+      fallbackTitle: '定时关闭',
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const ListTile(
+              dense: true,
+              title: Text('定时关闭', style: TextStyle(fontWeight: FontWeight.w800)),
+            ),
+            for (final m in const [15, 30, 45, 60])
+              ListTile(
+                dense: true,
+                title: Text('$m 分钟后暂停'),
+                trailing: _sleepRemainingSec == m * 60
+                    ? const Icon(Icons.check_rounded, size: 20, color: UkidsChildColors.progressGreen)
+                    : null,
+                onTap: () => Navigator.of(sheetContext).pop(m),
+              ),
+            ListTile(
+              dense: true,
+              title: const Text('关闭定时'),
+              onTap: () => Navigator.of(sheetContext).pop(0),
+            ),
+            const SizedBox(height: 12),
+          ],
+        ),
+      ),
+    );
+    if (minutes != null && mounted) _setSleepTimer(minutes);
+  }
+
   /// 原版「播放设置」面板（`_screenshots/2.jpg` 右侧白色面板）：
   /// 倍速 / 字幕 / 音轨 / 清晰度 / 线路统一收在这里，
   /// 不再平铺在控制条上。
@@ -1741,6 +1777,87 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               dense: true,
               title: Text('播放设置', style: TextStyle(fontWeight: FontWeight.w800)),
             ),
+
+            // ── 播放选项（原来平铺在控制条上的那排按钮）──
+            const Divider(height: 1),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
+              child: Text('播放选项', style: TextStyle(fontSize: 12, color: Color(0xFF999999))),
+            ),
+            if (!_isAudio)
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.headphones_outlined, size: 20),
+                title: Text(_audioOnly ? '只听模式（已开启）' : '只听模式'),
+                subtitle: const Text('收起画面只留声音，锁屏也能继续听'),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  _toggleAudioOnly();
+                },
+              ),
+            if (!_isAudio)
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.mic_none_rounded, size: 20),
+                title: const Text('给这段配音'),
+                subtitle: const Text('跟读一遍，录下自己的声音'),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  _openDubbing();
+                },
+              ),
+            ListTile(
+              dense: true,
+              leading: Icon(
+                _repeatMode == 2 ? Icons.repeat_one_rounded : Icons.repeat_rounded,
+                size: 20,
+              ),
+              title: const Text('播放循环'),
+              subtitle: Text(switch (_repeatMode) {
+                1 => '列表循环',
+                2 => '单集循环',
+                _ => '不循环',
+              }),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                _cycleRepeat();
+              },
+            ),
+            if (_queue.length > 1)
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.shuffle_rounded, size: 20),
+                title: Text(_shuffle ? '随机播放（已开启）' : '随机播放'),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  _toggleShuffle();
+                },
+              ),
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.bedtime_outlined, size: 20),
+              title: const Text('定时关闭'),
+              subtitle: Text(
+                _sleepRemainingSec > 0 ? '还剩 ${durationLabel(_sleepRemainingSec)}' : '到点自动暂停',
+              ),
+              onTap: () async {
+                Navigator.of(sheetContext).pop();
+                await _showSleepPicker();
+              },
+            ),
+            if (!_isAudio)
+              ListTile(
+                dense: true,
+                leading: Icon(
+                  _fillScreen ? Icons.crop_free_rounded : Icons.fullscreen_rounded,
+                  size: 20,
+                ),
+                title: Text(_fillScreen ? '画面：裁剪填满' : '画面：保持比例'),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  setState(() => _fillScreen = !_fillScreen);
+                },
+              ),
 
             // ── 倍速 ────────────────────────────────
             const Padding(
@@ -2148,15 +2265,18 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         children: [
           if (_coverUrl.isNotEmpty)
             Opacity(
-              opacity: 0.35,
+              opacity: 0.45,
               child: NetworkCover(url: _coverUrl, radius: 0, fit: BoxFit.cover),
             ),
-          const Center(
-            child: Icon(Icons.play_circle_outline_rounded, size: 72, color: Colors.white24),
-          ),
+          // 只在真正加载时转圈。这里以前还压了一个大播放图标，
+          // 和底部控制条的播放键叠成「两个播放按钮」，画面很乱。
           if (_initializing)
             const Center(
-              child: SizedBox(width: 34, height: 34, child: CircularProgressIndicator(color: Colors.white)),
+              child: SizedBox(
+                width: 32,
+                height: 32,
+                child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white70),
+              ),
             ),
         ],
       );
@@ -2482,13 +2602,18 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     );
   }
 
+  /// 极简底部控制条：一行放完 —— 上一集、播放/暂停、进度、下一集。
+  ///
+  /// 随机/循环/只听/配音/定时/画面填充都收进右上角「播放设置」，
+  /// 避免孩子在一堆图标里找不到播放键。
   Widget _buildBottomBar(BetterPlayerController? controller) {
     // 音频走后台 handler，controller 为 null 时也必须渲染控制条，
     // 否则孩子进音频页看不到播放/暂停/进度。
     final hasHandler = _audioHandler != null;
     if (controller == null && !hasHandler) return const SizedBox.shrink();
+    final hasQueue = _queue.length > 1;
     return Container(
-      padding: const EdgeInsets.fromLTRB(18, 30, 18, 12),
+      padding: const EdgeInsets.fromLTRB(12, 34, 12, 14),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
@@ -2496,182 +2621,93 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
           colors: [Colors.transparent, Colors.black.withValues(alpha: 0.78)],
         ),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      child: Row(
         children: [
-          if (controller != null)
-            _PlayerProgress(
-              positionMs: _playerPositionMs,
-              durationMs: _playerDurationMs,
-              onSeek: (position) async {
-                _playerPositionMs = position.inMilliseconds;
-                _lastKnownPosition = position.inSeconds;
-                await controller.seekTo(position);
-              },
-            )
-          else
-            _HandlerProgress(
-              positionSec: _positionSec,
-              durationSec: _durationSecSafe,
-              onSeek: (sec) async {
-                await _audioHandler?.seek(Duration(seconds: sec));
-                _lastKnownPosition = sec;
-                if (mounted) setState(() {});
-              },
+          if (hasQueue) ...[
+            _circleControl(
+              icon: Icons.skip_previous_rounded,
+              tooltip: '上一集',
+              onTap: _canGoPrevious ? _playPreviousEpisode : null,
             ),
-          const SizedBox(height: 2),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (_queue.length > 1)
-                IconButton(
-                  tooltip: '上一集',
-                  onPressed: _canGoPrevious ? _playPreviousEpisode : null,
-                  icon: const Icon(Icons.skip_previous_rounded, size: 28),
-                  color: Colors.white,
-                  disabledColor: Colors.white24,
-                ),
-              IconButton(
-                tooltip: '后退 10 秒',
-                onPressed: () => _seekRelative(-10),
-                icon: const Icon(Icons.replay_10_rounded, color: Colors.white, size: 30),
-              ),
-              SizedBox(width: 4),
-              TvFocus(
-                borderRadius: 99,
-                onTap: _playPause,
-                child: Container(
-                  width: 62,
-                  height: 62,
-                  decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                  child: Icon(
-                    _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                    size: 36,
-                    color: context.palette.brandPrimary,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 4),
-              IconButton(
-                tooltip: '前进 10 秒',
-                onPressed: () => _seekRelative(10),
-                icon: const Icon(Icons.forward_10_rounded, color: Colors.white, size: 30),
-              ),
-              if (_queue.length > 1)
-                IconButton(
-                  tooltip: '下一集',
-                  onPressed: _canAdvance ? _playNextEpisode : null,
-                  icon: const Icon(Icons.skip_next_rounded, size: 28),
-                  color: Colors.white,
-                  disabledColor: Colors.white24,
-                ),
-            ],
+            const SizedBox(width: 10),
+          ],
+          _circleControl(
+            icon: _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+            tooltip: _playing ? '暂停' : '播放',
+            onTap: _playPause,
+            filled: true,
+            size: 48,
           ),
-          const SizedBox(height: 2),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (_queue.length > 1)
-                IconButton(
-                  tooltip: _shuffle ? '关闭随机播放' : '随机播放',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: _toggleShuffle,
-                  icon: Icon(
-                    Icons.shuffle_rounded,
-                    size: 21,
-                    color: _shuffle ? AppColors.sun : Colors.white54,
+          const SizedBox(width: 12),
+          Expanded(
+            child: controller != null
+                ? _PlayerProgress(
+                    positionMs: _playerPositionMs,
+                    durationMs: _playerDurationMs,
+                    onSeek: (position) async {
+                      _playerPositionMs = position.inMilliseconds;
+                      _lastKnownPosition = position.inSeconds;
+                      try {
+                        await controller.seekTo(position);
+                      } catch (_) {}
+                    },
+                  )
+                : _HandlerProgress(
+                    positionSec: _positionSec,
+                    durationSec: _durationSecSafe,
+                    onSeek: (sec) async {
+                      await _audioHandler?.seek(Duration(seconds: sec));
+                      _lastKnownPosition = sec;
+                      if (mounted) setState(() {});
+                    },
                   ),
-                ),
-              if (!_isAudio)
-                IconButton(
-                  tooltip: _audioOnly ? '退出只听模式' : '只听模式',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: _toggleAudioOnly,
-                  icon: Icon(
-                    _audioOnly ? Icons.headphones_rounded : Icons.headphones_outlined,
-                    size: 21,
-                    color: _audioOnly ? AppColors.sun : Colors.white54,
-                  ),
-                ),
-              // 阶段 1.7：剧情配音入口
-              if (!_isAudio)
-                IconButton(
-                  tooltip: '给这段配音',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: _openDubbing,
-                  icon: const Icon(
-                    Icons.mic_rounded,
-                    size: 21,
-                    color: Colors.white54,
-                  ),
-                ),
-              IconButton(
-                tooltip: switch (_repeatMode) {
-                  1 => '列表循环',
-                  2 => '单集循环',
-                  _ => '不循环',
-                },
-                visualDensity: VisualDensity.compact,
-                onPressed: _cycleRepeat,
-                icon: Icon(
-                  _repeatMode == 2 ? Icons.repeat_one_rounded : Icons.repeat_rounded,
-                  size: 21,
-                  color: _repeatMode == 0 ? Colors.white54 : AppColors.sun,
-                ),
-              ),
-              PopupMenuButton<int>(
-                tooltip: _sleepRemainingSec > 0
-                    ? '定时关闭：剩余 ${durationLabel(_sleepRemainingSec)}'
-                    : '定时关闭',
-                onSelected: _setSleepTimer,
-                itemBuilder: (context) => const [
-                  PopupMenuItem(value: 15, child: Text('15 分钟后暂停')),
-                  PopupMenuItem(value: 30, child: Text('30 分钟后暂停')),
-                  PopupMenuItem(value: 45, child: Text('45 分钟后暂停')),
-                  PopupMenuItem(value: 60, child: Text('60 分钟后暂停')),
-                  PopupMenuItem(value: 0, child: Text('关闭定时')),
-                ],
-                icon: Icon(
-                  Icons.bedtime_outlined,
-                  size: 21,
-                  color: _sleepRemainingSec > 0 ? AppColors.sun : Colors.white54,
-                ),
-              ),
-              if (_sleepRemainingSec > 0)
-                Text(
-                  durationLabel(_sleepRemainingSec),
-                  style: TextStyle(color: context.palette.accent, fontSize: 11.5, fontWeight: FontWeight.w700),
-                ),
-              // 画面填充/适应切换（仅视频）
-              if (!_isAudio)
-                IconButton(
-                  tooltip: _fillScreen ? '改为保持比例' : '裁剪填满屏幕',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () {
-                    HapticFeedback.selectionClick();
-                    setState(() => _fillScreen = !_fillScreen);
-                  },
-                  icon: Icon(
-                    _fillScreen ? Icons.crop_free_rounded : Icons.fullscreen_rounded,
-                    size: 21,
-                    color: _fillScreen ? AppColors.sun : Colors.white54,
-                  ),
-                ),
-            ],
           ),
-          const SizedBox(height: 4),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.shield_outlined, size: 13, color: Colors.white38),
-              const SizedBox(width: 5),
-              Text(
-                '观看时长已自动记录，家长可在报告里查看',
-                style: TextStyle(color: Colors.white.withValues(alpha: 0.42), fontSize: 11),
-              ),
-            ],
-          ),
+          if (hasQueue) ...[
+            const SizedBox(width: 12),
+            _circleControl(
+              icon: Icons.skip_next_rounded,
+              tooltip: '下一集',
+              onTap: _canAdvance ? _playNextEpisode : null,
+            ),
+          ],
         ],
+      ),
+    );
+  }
+
+  /// 圆形图标按钮：播放键用实心白底，其余描边，贴近常见播放器的手感。
+  Widget _circleControl({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback? onTap,
+    bool filled = false,
+    double size = 42,
+  }) {
+    final enabled = onTap != null;
+    final fg = filled
+        ? context.palette.brandPrimary
+        : (enabled ? Colors.white : Colors.white30);
+    return Tooltip(
+      message: tooltip,
+      child: TvFocus(
+        borderRadius: 99,
+        onTap: onTap,
+        semanticLabel: tooltip,
+        child: Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: filled ? Colors.white : Colors.transparent,
+            border: filled
+                ? null
+                : Border.all(
+                    color: Colors.white.withValues(alpha: enabled ? 0.34 : 0.14),
+                    width: 1.4,
+                  ),
+          ),
+          child: Icon(icon, size: size * 0.52, color: fg),
+        ),
       ),
     );
   }
@@ -3190,13 +3226,13 @@ class _PlayerProgressState extends State<_PlayerProgress> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: Row(
-            children: [
-              Text(_time(current), style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
-              const Spacer(),
-              Text(_time(duration), style: const TextStyle(color: Colors.white38, fontSize: 11.5)),
-            ],
+          padding: const EdgeInsets.only(right: 10, top: 1),
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: Text(
+              '${_time(current)} | ${_time(duration)}',
+              style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+            ),
           ),
         ),
       ],
@@ -3260,13 +3296,13 @@ class _HandlerProgressState extends State<_HandlerProgress> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: Row(
-            children: [
-              Text(_time(current), style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
-              const Spacer(),
-              Text(_time(duration), style: const TextStyle(color: Colors.white38, fontSize: 11.5)),
-            ],
+          padding: const EdgeInsets.only(right: 10, top: 1),
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: Text(
+              '${_time(current)} | ${_time(duration)}',
+              style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+            ),
           ),
         ),
       ],
