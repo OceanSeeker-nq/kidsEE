@@ -444,15 +444,19 @@ class _ChildShellState extends State<ChildShell> with WidgetsBindingObserver {
   /// 锁横屏（仅 Android 手机 / 平板；TV 本来就是横屏，无副作用）。
   ///
   /// 用 `sensorLandscape` 语义：允许左右两个横向方向，不允许竖屏。
-  /// 不隐藏系统栏 —— 原版儿童模式仍保留状态栏。
+  ///
+  /// 同时进入**沉浸式全屏**（`immersiveSticky`）隐藏状态栏 + 导航栏：
+  /// 原版儿童模式顶部没有信号 / 时间 / 电量那一行（见 `_compare/orig-today.png`
+  /// 顶部全是背景色 #FFFBF4）。孩子专心看，不该被系统栏打断。
   void _lockLandscape() {
     SystemChrome.setPreferredOrientations(const [
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   }
 
-  /// 释放方向锁，恢复四方向可旋转（离开儿童模式、回到 App 根时用）。
+  /// 释放方向锁，恢复四方向可旋转 + 恢复系统栏（离开儿童模式时用）。
   void _unlockLandscape() {
     SystemChrome.setPreferredOrientations(const [
       DeviceOrientation.portraitUp,
@@ -460,6 +464,7 @@ class _ChildShellState extends State<ChildShell> with WidgetsBindingObserver {
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   }
 
   @override
@@ -495,14 +500,15 @@ class _ChildShellState extends State<ChildShell> with WidgetsBindingObserver {
     if (!allowed || !context.mounted) return;
     // 家长端原版是强制竖屏（`ParentClientHomeActivity` 的
     // `screenOrientation="portrait"`）。从横屏的儿童模式进入前，
-    // 必须先把方向切成竖屏，否则家长端会被迫横屏、布局错乱。
+    // 必须先把方向切成竖屏、恢复状态栏，否则家长端会被迫横屏、布局错乱。
     SystemChrome.setPreferredOrientations(const [
       DeviceOrientation.portraitUp,
     ]);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     await Navigator.of(
       context,
     ).push(MaterialPageRoute(builder: (_) => const ParentShell()));
-    // 返回儿童模式时重新锁横屏。
+    // 返回儿童模式时重新锁横屏 + 沉浸式。
     if (mounted) _lockLandscape();
     if (context.mounted) {
       AppScope.read(context).refreshHomeSilently();
