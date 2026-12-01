@@ -4,10 +4,11 @@ import 'package:kidsee/models.dart';
 import 'package:kidsee/ukids_child_theme.dart';
 import 'package:kidsee/widgets/today_plan_mosaic.dart';
 
-/// 儿童模式今日卡片是**固定尺寸**（不随屏幕伸缩），内部三段式
-/// 「标题行(39.1) + 封面(84, 宽高比1.984) + 内容(35.1)」。
+/// 儿童模式今日卡片是「大封面卡片」（原版 `_screenshots/1.jpg` 设计）：
+/// 图片是绝对主角，封面铺满整卡，标题一行小字在顶部，
+/// IP 名/剧集名作为白字压在封面底部。
 ///
-/// 卡片宽高比 = 206.6 / 182.3 = 1.133（恒定）。
+/// 卡片是固定尺寸（不随屏幕伸缩）：宽 207，高 220。
 void main() {
   PlanTask task(String id) => PlanTask(
         id: id,
@@ -44,21 +45,9 @@ void main() {
         ),
       );
 
-  testWidgets('卡片是固定尺寸，宽高比恒等于原版 1.133', (tester) async {
-    // 卡片固定尺寸：宽 206.6 = 封面(84×1.984) + 内缩 40，
-    // 高 182.2 = 39.1+8+84+8+35.1+8。不随屏幕尺寸变化。
-    const expectedW = UkidsChildSize.cardCoverHeight * UkidsChildRatio.coverAspect + UkidsChildSize.cardPaddingH * 2;
-    const expectedH = UkidsChildSize.cardTitleRowHeight +
-        UkidsChildSize.cardCoverMarginTop +
-        UkidsChildSize.cardCoverHeight +
-        UkidsChildSize.cardCoverMarginTop +
-        UkidsChildSize.cardContentHeight +
-        UkidsChildSize.cardCoverMarginTop;
-
-    final aspect = expectedW / expectedH;
-
-    // 宽高比应恒等于原版 cardAspect（1.133）。
-    expect(aspect, closeTo(UkidsChildRatio.cardAspect, 0.001));
+  testWidgets('卡片是固定尺寸（大封面卡片）', (tester) async {
+    const expectedW = UkidsChildSize.cardWidth;
+    const expectedH = UkidsChildSize.cardHeight;
 
     // 在多个屏宽下渲染，卡片尺寸都应保持一致（固定尺寸不随屏变）。
     for (final size in const [
@@ -81,7 +70,7 @@ void main() {
     }
   });
 
-  testWidgets('卡片内部三段式（标题+封面+文字）不溢出', (tester) async {
+  testWidgets('卡片内部（标题+大封面+底部文字）不溢出', (tester) async {
     const size = Size(844, 390);
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
