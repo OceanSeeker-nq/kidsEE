@@ -790,6 +790,17 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     if (completer != null && !completer.isCompleted) completer.complete();
   }
 
+  /// 轮询底层控制器是否已就绪，作为事件回调的兜底。
+  ///
+  /// 上限约 20 秒，与 [_initPlayer] 的 timeout 对齐；就绪或报错即返回。
+  Future<void> _pollUntilReady(BetterPlayerController controller) async {
+    for (var i = 0; i < 170; i++) {
+      if (!mounted) return;
+      if (controller.isReady || controller.hasErrorNow) return;
+      await Future.delayed(const Duration(milliseconds: 120));
+    }
+  }
+
   /// 释放当前 better_player：先摘事件监听，再释放底层数据源。
   Future<void> _disposeController() async {
     final controller = _controller;
@@ -892,10 +903,17 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
     final ready = Completer<void>();
     _readyCompleter = ready;
-    late final BetterPlayerController controller;
-    void onEvent(BetterPlayerEvent event) => _onBetterPlayerEvent(event, controller);
+    // 注意：better_player 在构造函数里同步派发 setupDataSource 事件，
+    // 那一刻 _controller 还没赋值。这里必须用可空读取，
+    // 否则闭包捕获未初始化的 late 变量会直接抛 LateInitializationError，
+    // 把整个数据源初始化中断掉（表现为永远加载失败）。
+    void onEvent(BetterPlayerEvent event) {
+      final current = _controller;
+      if (current == null) return;
+      _onBetterPlayerEvent(event, current);
+    }
 
-    controller = createBetterPlayerController(
+    final controller = createBetterPlayerController(
       url,
       isFile: useLocalFile,
       autoPlay: false,
@@ -907,10 +925,18 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     try {
       // better_player 的构造是异步初始化的：等 initialized / exception 事件，
       // 之后再做 seek、倍速和播放，避免对未就绪的底层控制器下指令。
-      await ready.future.timeout(const Duration(seconds: 20));
+      // 同时轮询底层状态兜底：万一事件因时序问题漏接，也不会永远卡在加载中。
+      await Future.any<void>([
+        ready.future,
+        _pollUntilReady(controller),
+      ]).timeout(const Duration(seconds: 20));
       if (!mounted) return;
       if (_playerError != null || controller.hasErrorNow) {
         throw StateError(_playerError ?? controller.errorDescription ?? '媒体加载失败');
+      }
+      // 事件可能没带上时长，这里再对齐一次。
+      if (_playerDurationMs <= 0) {
+        _playerDurationMs = controller.totalDuration.inMilliseconds;
       }
 
       await controller.setSpeed(_speed);
@@ -1906,11 +1932,18 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     if (_exiting) return;
     _autoNextTimer?.cancel();
     setState(() => _exiting = true);
-    await _controller?.pause();
-    await _endCurrentSession();
+    // 退出流程一定要走完：以前 pause 在「数据源没初始化」时会抛
+    // StateError("The data source has not been initialized")，
+    // 直接中断后面的结算和 pop，页面就卡在 _exiting = true 退不出去。
+    try {
+      await _controller?.pause();
+    } catch (_) {}
+    try {
+      await _endCurrentSession();
+    } catch (_) {}
     if (!mounted) return;
-    setState(() => _allowPop = true);
     _ticker?.cancel();
+    setState(() => _allowPop = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) Navigator.of(context).pop();
     });
