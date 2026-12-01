@@ -22,17 +22,94 @@ import 'package:flutter/material.dart';
 import '../models.dart';
 import '../ukids_child_theme.dart';
 
+/// 今日页的一张卡 = 一个**分类**，不是一集内容。
+///
+/// 原版就是这样：Today 上固定四张卡（成长计划 / 拓展动画 / 熏听复习 /
+/// 开口挑战），每张卡代表一组视频；点标题进列表，点内容才开始播。
+/// 以前我们把每个 task 各画一张卡，于是出现三张一模一样的「成长计划」。
+class PlanGroup {
+  const PlanGroup({
+    required this.kind,
+    required this.title,
+    required this.tasks,
+  });
+
+  final String kind;
+  final String title;
+  final List<PlanTask> tasks;
+
+  /// 代表这一组出现在 Today 卡上的那一条（优先取没看完的）。
+  PlanTask get lead {
+    for (final t in tasks) {
+      if (!t.done) return t;
+    }
+    return tasks.first;
+  }
+
+  int get count => tasks.length;
+
+  /// 按分类把任务分组，顺序与原版一致。
+  static List<PlanGroup> fromTasks(List<PlanTask> tasks) {
+    final buckets = <String, List<PlanTask>>{};
+    for (final t in tasks) {
+      buckets.putIfAbsent(kindOfTask(t), () => <PlanTask>[]).add(t);
+    }
+    const order = ['growth', 'expand', 'listen', 'speak', 'word'];
+    final groups = <PlanGroup>[];
+    for (final kind in order) {
+      final list = buckets.remove(kind);
+      if (list == null || list.isEmpty) continue;
+      groups.add(PlanGroup(kind: kind, title: titleOfKind(kind), tasks: list));
+    }
+    buckets.forEach((kind, list) {
+      groups.add(PlanGroup(kind: kind, title: titleOfKind(kind), tasks: list));
+    });
+    return groups;
+  }
+}
+
+/// 任务归属哪一类。
+String kindOfTask(PlanTask task) {
+  if (task.isWordTask) return 'word';
+  if (task.isSpeakTask) return 'speak';
+  if (task.taskKind == 'listen') return 'listen';
+  if (task.role == 'expand') return 'expand';
+  return 'growth';
+}
+
+/// 分类中文名。
+String titleOfKind(String kind) {
+  switch (kind) {
+    case 'word':
+      return '词汇练习';
+    case 'speak':
+      return '开口挑战';
+    case 'listen':
+      return '熏听复习';
+    case 'expand':
+      return '拓展动画';
+    default:
+      return '成长计划';
+  }
+}
+
 class TodayPlanMosaic extends StatelessWidget {
   const TodayPlanMosaic({
     super.key,
-    required this.tasks,
-    required this.onPlay,
+    required this.groups,
+    required this.onOpenGroup,
+    required this.onPlayGroup,
     this.onSwap,
     this.busy = false,
   });
 
-  final List<PlanTask> tasks;
-  final Future<void> Function(PlanTask) onPlay;
+  final List<PlanGroup> groups;
+
+  /// 点标题行：进入该分类的列表页。
+  final Future<void> Function(PlanGroup) onOpenGroup;
+
+  /// 点卡片内容：直接开始播这一组（从第一条起，顺序播放）。
+  final Future<void> Function(PlanGroup) onPlayGroup;
 
   /// 长按卡片换一个内容。
   final Future<void> Function(PlanTask)? onSwap;
@@ -40,7 +117,7 @@ class TodayPlanMosaic extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (tasks.isEmpty) return const SizedBox.shrink();
+    if (groups.isEmpty) return const SizedBox.shrink();
 
     // 卡片固定尺寸（不随屏幕伸缩）。
     final cardW = UkidsChildSize.cardWidth;
@@ -58,24 +135,26 @@ class TodayPlanMosaic extends StatelessWidget {
         padding: EdgeInsets.only(
           left: MediaQuery.sizeOf(context).width * UkidsChildRatio.cardRowLeft,
         ),
-        itemCount: tasks.length,
+        itemCount: groups.length,
         separatorBuilder: (_, _) => SizedBox(
           width: cardW * UkidsChildRatio.cardGap,
         ),
         itemBuilder: (context, index) {
-          final task = tasks[index];
+          final group = groups[index];
           return Padding(
             padding: const EdgeInsets.only(
               bottom: UkidsChildSize.cardShadowRoom,
             ),
             child: TodayCard(
-              task: task,
+              group: group,
               width: cardW,
               height: cardH,
               busy: busy,
-              onTap: () => onPlay(task),
-              onLongPress:
-                  (busy || onSwap == null) ? null : () => onSwap!(task),
+              onOpenGroup: () => onOpenGroup(group),
+              onTap: () => onPlayGroup(group),
+              onLongPress: (busy || onSwap == null)
+                  ? null
+                  : () => onSwap!(group.lead),
             ),
           );
         },
@@ -94,17 +173,23 @@ class TodayPlanMosaic extends StatelessWidget {
 class TodayCard extends StatefulWidget {
   const TodayCard({
     super.key,
-    required this.task,
+    required this.group,
     required this.busy,
     required this.onTap,
+    required this.onOpenGroup,
     this.onLongPress,
     this.width,
     this.height,
   });
 
-  final PlanTask task;
+  final PlanGroup group;
   final bool busy;
+
+  /// 点卡片内容：直接播这一组。
   final VoidCallback onTap;
+
+  /// 点标题行：进这一组的列表页。
+  final VoidCallback onOpenGroup;
   final VoidCallback? onLongPress;
   final double? width;
   final double? height;
@@ -118,7 +203,8 @@ class _TodayCardState extends State<TodayCard> {
 
   @override
   Widget build(BuildContext context) {
-    final task = widget.task;
+    final group = widget.group;
+    final task = group.lead;
     final w = widget.width ?? UkidsChildSize.cardWidth;
     final h = widget.height ?? UkidsChildSize.cardHeight;
     final tone = _toneOf(task);
@@ -182,29 +268,33 @@ class _TodayCardState extends State<TodayCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // ── 标题行「成长计划 ›」─────────────────
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            _titleOf(task),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: UkidsChildType.cardHeader,
-                              fontWeight: FontWeight.w800,
-                              fontFamily: UkidsChildFont.bold,
-                              color: tone.fg,
-                              height: 1.15,
+                    // ── 标题行「成长计划 ›」：点这里进分类列表 ──────
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: widget.busy ? null : widget.onOpenGroup,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              _titleOf(task),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: UkidsChildType.cardHeader,
+                                fontWeight: FontWeight.w800,
+                                fontFamily: UkidsChildFont.bold,
+                                color: tone.fg,
+                                height: 1.15,
+                              ),
                             ),
                           ),
-                        ),
-                        Icon(
-                          Icons.chevron_right_rounded,
-                          size: 20,
-                          color: tone.fg.withValues(alpha: 0.9),
-                        ),
-                      ],
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 20,
+                            color: tone.fg.withValues(alpha: 0.9),
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 6),
 

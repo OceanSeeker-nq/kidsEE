@@ -188,8 +188,11 @@ abstract final class UkidsChildSize {
   /// 卡片宽度 207dp（实测）。
   static const cardWidth = 207.0;
 
-  /// 卡片总高 220dp（标题 + 大封面）。
-  static const cardHeight = 220.0;
+  /// 卡片总高 191dp。
+  ///
+  /// 按原版真机比例定：卡片宽高比约 1.08:1（横向略宽的矩形），
+  /// 以前写成 220 偏高，一屏被卡片塞满、底下没有留白。
+  static const cardHeight = 191.0;
 
   /// 卡片下方留给投影的空白（不占卡片本体高度）。
   ///

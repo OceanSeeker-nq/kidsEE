@@ -144,8 +144,11 @@ class ChildHomeTopBar extends StatelessWidget {
           ),
 
           // ── 中：Tab 胶囊（实测 y=18..68，水平居中）──────────
+          // 86 高的顶栏里 50 高的胶囊要垂直居中：(86-50)/2 = 18。
+          // 之前用的是 topBarContentTop(13.4)，胶囊整体偏上 4.6dp，
+          // 和左边头像、右边按钮都不在一条中线上。
           Positioned(
-            top: UkidsChildSize.topBarContentTop,
+            top: (UkidsChildSize.topBarHeight - UkidsChildSize.tabBarHeight) / 2,
             left: 0,
             right: 0,
             child: Center(
@@ -374,6 +377,7 @@ class _TabCell extends StatelessWidget {
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             UkidsIcon(asset, size: UkidsChildSize.tabIcon),
             const SizedBox(width: 4),
@@ -387,7 +391,8 @@ class _TabCell extends StatelessWidget {
                 color: selected
                     ? UkidsChildColors.ink
                     : UkidsChildColors.tabUnselected,
-                height: 1.0,
+                // 不写死 height: 1.0 —— 那会把文字盒压到刚好字号高，
+                // 中英文基线一偏移就显得"文字吊在图标下面"，不居中。
               ),
             ),
           ],

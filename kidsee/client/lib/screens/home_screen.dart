@@ -12,6 +12,7 @@ import '../widgets.dart';
 import '../widgets/today_plan_mosaic.dart';
 import '../widgets/ukids_loading.dart';
 import 'challenge_dialog.dart';
+import 'plan_group_screen.dart';
 import 'player_screen.dart';
 import 'words_screen.dart';
 
@@ -129,6 +130,81 @@ class _HomeScreenState extends State<HomeScreen> {
       taskId: task.id,
       mediaType: task.mediaType,
       title: task.title,
+    );
+    if (mounted) {
+      try {
+        await state.loadHome(silent: true);
+      } catch (_) {}
+    }
+  }
+
+  /// 点卡片内容：把这一组从第一条开始按顺序播。
+  Future<void> _playGroup(PlanGroup group) => _playGroupFrom(group, group.lead);
+
+  /// 从组里指定的那一条开始播，队列 = 整组。
+  ///
+  /// 队列交给播放器后，播完会自动接下一集；退出播放回到列表页
+  /// （因为播放页是从列表页 push 上去的）。
+  Future<void> _playGroupFrom(PlanGroup group, PlanTask start) async {
+    final state = AppScope.read(context);
+    final profile = state.activeProfile;
+    if (profile == null) return;
+
+    // 词汇 / 开口有自己的练习页，不排进观影队列。
+    if (start.isWordTask || start.isSpeakTask) {
+      await _playTask(start);
+      return;
+    }
+
+    final queue = <Episode>[
+      for (final t in group.tasks)
+        if (t.episodeId.isNotEmpty)
+          Episode(
+            id: t.episodeId,
+            title: t.title,
+            durationSec: t.targetSec,
+            coverUrl: t.coverUrl,
+            progressSec: t.progressSec,
+            completed: t.done,
+            mediaType: t.mediaType,
+          ),
+    ];
+    if (queue.isEmpty) return;
+    await openPlayer(
+      context,
+      profileId: profile.id,
+      episodeId: start.episodeId.isNotEmpty ? start.episodeId : queue.first.id,
+      taskId: start.id,
+      mediaType: start.mediaType,
+      title: start.title,
+      queue: queue,
+    );
+    if (mounted) {
+      try {
+        await state.loadHome(silent: true);
+      } catch (_) {}
+    }
+  }
+
+  /// 点标题行：进这一组的列表页。
+  Future<void> _openGroup(PlanGroup group) async {
+    final state = AppScope.read(context);
+    final profile = state.activeProfile;
+    if (profile == null) return;
+    final lead = group.lead;
+    // 词汇 / 开口没有"列表"，直接进练习页。
+    if (lead.isWordTask || lead.isSpeakTask) {
+      await _playTask(lead);
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PlanGroupScreen(
+          profileId: profile.id,
+          group: group,
+          onPlay: (task) => _playGroupFrom(group, task),
+        ),
+      ),
     );
     if (mounted) {
       try {
@@ -323,9 +399,10 @@ class _HomeScreenState extends State<HomeScreen> {
             // 卡片是固定尺寸（206.6×182.2），不是铺满剩余高度。
             if (home.plan.tasks.isNotEmpty)
               TodayPlanMosaic(
-                tasks: home.plan.tasks,
+                groups: PlanGroup.fromTasks(home.plan.tasks),
                 busy: _busyTask,
-                onPlay: _playTask,
+                onOpenGroup: _openGroup,
+                onPlayGroup: _playGroup,
                 onSwap: _swapTask,
               ),
           ],

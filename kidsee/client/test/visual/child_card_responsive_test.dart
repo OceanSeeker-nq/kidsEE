@@ -35,8 +35,13 @@ void main() {
               body: Align(
                 alignment: Alignment.topLeft,
                 child: TodayPlanMosaic(
-                  tasks: [task('t1'), task('t2'), task('t3')],
-                  onPlay: (_) async {},
+                  groups: PlanGroup.fromTasks([
+                    task('t1'),
+                    task('t2'),
+                    task('t3'),
+                  ]),
+                  onOpenGroup: (_) async {},
+                  onPlayGroup: (_) async {},
                 ),
               ),
             ),
