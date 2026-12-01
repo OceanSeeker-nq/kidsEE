@@ -82,19 +82,22 @@ class _ParentShellState extends State<ParentShell> {
                       color: context.palette.brandPrimary,
                     ),
                     const SizedBox(height: 16),
+                    // 单机版没有「过期」这个概念（没有 token）。
+                    // 这里只会因为「直接路由到家长页、没经过乘法验证」而出现，
+                    // 文案改成「需要验证」更贴实际。
                     Text(
-                      '家长验证已过期',
+                      '需要家长验证',
                       style: Theme.of(context).textTheme.headlineSmall,
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      '为了安全，需要重新输入家长密码。',
+                      '请完成下面的乘法题，和家长一起管理今天的屏幕时间。',
                       style: Theme.of(context).textTheme.bodySmall,
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 20),
                     AsyncActionButton(
-                      label: '重新验证',
+                      label: '开始验证',
                       icon: Icons.lock_open_rounded,
                       expand: true,
                       onPressed: () async {

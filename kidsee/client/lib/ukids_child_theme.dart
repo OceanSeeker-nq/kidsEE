@@ -1,20 +1,31 @@
-/// 儿童模式视觉 Token —— 一比一取自原版小小优趣 APK 的解码资源。
+/// 儿童模式视觉 Token —— 全部来自原版 APK 的**真机实测**。
 ///
-/// **数据来源（每一个值都可溯源）**：
-/// ```
-/// archive/reverse-engineering/ukids_analysis/decoded_mobile/res/
-///   values/colors.xml
-///   values/dimens.xml
-///   layout/activity_new_children_home_layout.xml      ← 顶部栏
-///   layout/fragment_child_home_today_layout.xml       ← 今日页骨架
-///   layout/fragment_child_home_explore_layout.xml     ← 探索页骨架
-///   layout/item_child_home_today_item_layout.xml      ← 今日卡片（关键！）
-///   layout/item_child_home_explore_level_anim_item_layout.xml
-///   layout/child_home_tab_horizontal_item.xml         ← Tab 单项
-/// ```
+/// # 两个数据来源（互相印证）
 ///
-/// 注意：这一层**只服务于儿童模式**。家长模式继续用 [ThemePalette]
-/// （Warm Minimal），两者互不影响。
+/// 1. **反编译布局 XML**（设计基准）
+///    `archive/reverse-engineering/ukids_analysis/decoded_mobile/res/layout/`
+/// 2. **真机 ADB 实测**（渲染结果）
+///    设备 RMX3706，1240×2772 @560dpi，原版 v6.0.4
+///    `_original_screenshots/ui-today.xml`（uiautomator dump）
+///
+/// 两者一致的地方直接采用；不一致的以**真机实测**为准（那才是用户看到的）。
+///
+/// # ⚠️ 关于「不写死尺寸」的铁律
+///
+/// 曾经把 `1240px ÷ 3.5 = 206.6dp` 当卡宽写进代码，这是错的。
+/// 后来用两种密度交叉验证发现：
+///
+/// | 项目 | 560dpi | 420dpi | 是否恒定 |
+/// |---|---|---|---|
+/// | 卡宽绝对值 | 206.6dp | 333.7dp | ✗ |
+/// | 卡宽占屏比 | 58.3% | 70.6% | ✗ |
+/// | **卡宽高比** | **1.133** | **1.110** | **✓** |
+///
+/// 所以：
+/// * **可以写死的**：宽高比、字号(sp)、间距的比例、固定小图标尺寸
+/// * **绝不能写死的**：卡宽、卡高、任何与屏幕尺寸线性相关的东西
+///
+/// 卡宽一律 `屏宽 / 一屏露出张数`，卡高一律 `卡宽 / 宽高比`。
 library;
 
 import 'dart:ui' show Color;
@@ -26,24 +37,24 @@ abstract final class UkidsChildColors {
   /// `@color/color_FFFBF4` —— 儿童模式全局底色。
   static const bg = Color(0xFFFFFBF4);
 
-  /// `@color/color_231815` —— 主文字（探索页标题用它）。
+  /// `@color/color_231815` —— 主文字。
   static const ink = Color(0xFF231815);
 
-  /// `@color/color_999999` —— 探索页副标题。
+  /// `@color/color_999999` —— 副标题（探索页）。
   static const inkMuted = Color(0xFF999999);
 
   /// `@color/white`。
   static const white = Color(0xFFFFFFFF);
 
-  /// `@color/color_80fffcf7` —— 今日卡片「剧集名」的 80% 白。
+  /// `@color/color_80fffcf7` —— 卡片「剧集名」的 80% 白。
   static const onCoverSecondary = Color(0xCCFFFCF7);
 
   /* ---------------- 卡片 ---------------- */
 
-  /// `@color/color_f1ede5` —— 今日卡片的**阴影层**底色（比卡片本体大一圈）。
+  /// `@color/color_f1ede5` —— 卡片阴影层。
   static const cardShadow = Color(0xFFF1EDE5);
 
-  /// 骨架 / 占位块（`shimmer_bg_*_f0ebe2_radius`）。
+  /// 骨架 / 占位块。
   static const shimmer = Color(0xFFF0EBE2);
 
   /// 骨架卡内底。
@@ -51,180 +62,248 @@ abstract final class UkidsChildColors {
 
   /* ---------------- 品牌色 ---------------- */
 
-  /// `@color/color_ff5000` —— 品牌橙（角标底色）。
+  /// `@color/color_ff5000` —— 品牌橙。
   static const brand = Color(0xFFFF5000);
 
-  /// Tab 选中指示器（`app:tl_indicator_color="#fff8f4ed"`）。
+  /// Tab 选中底色（`tl_indicator_color = #fff8f4ed`）。
   static const tabIndicator = Color(0xFFF8F4ED);
 
   /// Tab 未选中文字。
   static const tabUnselected = Color(0xFF706A6A);
 
-  /// 兼容别名：次级文字（旧代码用的名字）。
+  /// 兼容别名。
   static const inkSoft = tabUnselected;
 
   /// 完成遮罩 `#80000000`。
   static const completeMask = Color(0x80000000);
+
+  /* ---------------- 播放器 ---------------- */
+
+  /// 播放器进度条「已完成」段（实测 `1.jpg` 的绿色 #41E175）。
+  static const progressGreen = Color(0xFF41E175);
+
+  /// 播放器进度条「未完成」轨道（实测 `1.jpg` 的灰 #9A9A9A）。
+  static const progressTrack = Color(0xFF9A9A9A);
+
+  /// 播放器底部控制条灰色渐变背景（实测下深上浅）。
+  static const playerScrimBottom = Color(0xCC3E3E3E);
 }
 
-/// 原版圆角。全部来自布局 XML 的 `cardCornerRadius` / `cornerAll`。
+/// 圆角。**固定值，与屏幕无关**。
 abstract final class UkidsChildRadius {
-  /// `app:cardCornerRadius="16.0dip"` —— 今日卡片（阴影层 + 本体都是 16）。
+  /// 卡片圆角。
   static const card = 16.0;
 
-  /// `app:cardCornerRadius="12.0dip"` —— 卡片内的封面。
+  /// 卡片内封面圆角。
   static const cover = 12.0;
 
-  /// `app:cardCornerRadius="31.0dip"` —— 顶部 Tab 胶囊。
-  static const pill = 31.0;
+  /// Tab 胶囊圆角（高 37.5 ÷ 2 ≈ 19，做成全圆）。
+  static const pill = 19.0;
 
-  /// `corners_bg_6_ff5000` —— 角标圆角 6。
+  /// 角标圆角。
   static const badge = 6.0;
 
-  /// 兼容别名：通用块状圆角（骨架卡 `shimmer_bg_16_*`）。
+  /// 通用块圆角。
   static const block = 16.0;
 }
 
-/// 原版尺寸。全部来自 `values/dimens.xml` 与布局 dp 值。
+/// 固定尺寸（**与屏幕无关**，按实测 dp 写死）。
+///
+/// 这些是小图标、固定高度条之类，不随屏幕伸缩，可以直接写死。
 abstract final class UkidsChildSize {
-  /* ---------------- 顶部栏（activity_new_children_home_layout）------- */
+  /* ---------------- 顶栏 ---------------- */
+  //
+  // 全部来自 `_compare/对比报告.md` 的原版实测（RMX3706，屏宽 792dp）：
+  //   ll_child_top_info_layout  y=0..86   高 86
+  //   iv_child_avatar           51.1,23.1, 40×40
+  //   ll_login_view             96.3,23.1, 82.6×40
+  //   tabLayout                 270,22,    252×42
+  //   search_btn                572.9,20,  46×46
+  //   menu_parent_btn           666.9,20,  46×46
 
-  /// `cvChildHomeTabBg` 高 50dp。
-  static const topBarHeight = 50.0;
-
-  /// 兼容别名：胶囊 Tab 自身高度。
-  static const tabBarHeight = topBarHeight;
-
-  /// 货架卡片间距（原版是 6dp + 6dp = 12dp）。
-  static const shelfItemGap = 6.0;
-
-  /// `cvChildHomeTabBg` 宽 260dp。
-  static const tabBarWidth = 260.0;
-
-  /// 顶部栏上下外边距各 18dp。
-  static const topBarMarginV = 18.0;
+  /// 顶栏总高 86dp。
+  static const topBarHeight = 86.0;
 
   /// 头像 40dp。
   static const avatar = 40.0;
 
-  /// 搜索 / 家长按钮 46dp。
-  static const actionIcon = 46.0;
+  /// 头像左边距 51.1dp。
+  static const avatarLeft = 51.1;
 
-  /// Tab 胶囊内部 padding 4dp。
+  /// 宝贝名左边距 96.3dp。
+  static const nameLeft = 96.3;
+
+  /// Level 胶囊高 15.4dp。
+  static const levelBadgeHeight = 15.4;
+
+  /// 房屋 / 奖章小图标 18dp。
+  static const miniIcon = 18.0;
+
+  /// 顶栏内内容垂直起点（Tab 胶囊 y=13.4）。
+  static const topBarContentTop = 13.4;
+
+  /// Tab 胶囊总宽 260dp（`cvChildHomeTabBg` x=266..526）。
+  static const tabBarWidth = 260.0;
+
+  /// 单个 Tab 宽 130dp（260 / 2）。
+  static const tabCellWidth = 130.0;
+
+  /// Tab 胶囊高 50dp（`cvChildHomeTabBg` y=18..68）。
+  static const tabBarHeight = 50.0;
+
+  /// Tab 胶囊内 padding 4dp。
   static const tabBarPadding = 4.0;
+
+  /// Tab 图标 36dp。
+  static const tabIcon = 36.0;
+
+  /// 搜索 / 家长圆形按钮 46dp。
+  static const actionIcon = 46.0;
 
   /// 未读点 6dp。
   static const dot = 6.0;
 
-  /* ---------------- Tab 单项（child_home_tab_horizontal_item）------- */
+  /* ---------------- 标题行（实测高 21.1dp）---------------- */
 
-  /// `tab_icon` 36dp。
-  static const tabIcon = 36.0;
+  /// 标题行高 28dp。
+  static const titleRowHeight = 28.0;
 
-  /// 图标左边距 21dp、右边距 2dp。
-  static const tabIconMarginLeft = 21.0;
-  static const tabIconMarginRight = 2.0;
+  /// 进度区宽 250.9dp。
+  static const studyProgressWidth = 250.9;
 
-  /* ---------------- 今日卡片（item_child_home_today_item_layout）---- */
+  /// 进度条 20.9 × 4.8dp。
+  static const progressBarWidth = 20.9;
+  static const progressBarHeight = 4.8;
 
-  /// 卡片阴影层「露出来」的宽度：本体左右各内缩 10dp（本体是 fill，阴影层给它垫背）。
-  /// XML 里本体 `layout_marginBottom="10.0dip"`，即底部露出 10dp 阴影边。
-  static const cardShadowReveal = 10.0;
+  /* ---------------- 卡片内（**固定**，与卡宽无关的部分）------ */
 
-  /// 卡片内容左右边距 20dp。
-  static const cardPaddingH = 20.0;
+  /// 卡片左右内边距 15.1dp（实测）。
+  static const cardPaddingH = 15.1;
 
-  /// 标题上边距 16dp（`parent_space_16dp`）。
-  static const cardTitleMarginTop = 16.0;
+  /// 标题区高 29.2dp（实测）。
+  static const cardTitleRowHeight = 29.2;
 
-  /// 封面上下外边距 8dp。
-  static const cardCoverMarginV = 8.0;
+  /// More 图标 12dp（实测）。
+  static const moreIconSize = 12.0;
 
-  /// 封面圆角 12 已移至 [UkidsChildRadius.cover]。
+  /// 卡片内容区高 26.9dp（实测）。
+  static const cardContentHeight = 26.9;
 
-  /// 内容区下边距 8dp。
-  static const cardContentMarginBottom = 8.0;
+  /// 卡片右下角图标 24dp（实测）。
+  static const cardCornerIcon = 24.0;
 
-  /// 页面左右外边距 16dp（原版卡片列表的 padding）。
+  /// 阴影层底部露出 7.4dp（实测）。
+  static const cardShadowReveal = 7.4;
+
+  /// 封面上边距（相对标题区底）：126.6 - 120.6 = 6dp。
+  static const cardCoverMarginTop = 6.0;
+
+  /* ---------------- 探索页 ---------------- */
+
+  /// 底部横滑菜单高 52.9dp（`child_home_bottom_menu_constraint`）。
+  static const exploreBottomMenuHeight = 52.9;
+
+  /// 货架卡片间距。
+  static const shelfItemGap = 6.0;
+
+  /// 页面左右边距 16dp（兼容旧代码）。
   static const pageMargin = 16.0;
-
-  /// 标题右侧 more 图标 16dp（`parent_space_16dp`）。
-  static const moreIconSize = 16.0;
-
-  /// 完成角标 24dp（`sw_24dp`）。
-  static const completeIcon = 24.0;
-
-  /* ---------------- 探索卡片（item_child_home_explore_level_anim_item） */
-
-  /// 封面左右内缩 36dp（`child_home_horizontal_36`）。
-  static const exploreCoverInset = 36.0;
-
-  /// 封面下内容区上边距 10dp。
-  static const exploreContentMarginTop = 10.0;
-
-  /// 探索卡上下外边距 8 / 10dp。
-  static const exploreMarginTop = 8.0;
-  static const exploreMarginBottom = 10.0;
-
-  /* ---------------- 探索页底部横滑菜单 -------------------------- */
-
-  /// `sw_48dp` —— 底部菜单背景高 48dp。
-  static const exploreBottomMenuHeight = 48.0;
-
-  /// 两个 RecyclerView 的外边距。
-  static const todayListMarginBottom = 40.0;
 }
 
-/// 原版卡片宽高比（取自 `layout_constraintDimensionRatio`）。
-abstract final class UkidsChildAspect {
-  /// `W,215:200` —— 今日卡片。
-  static const todayCard = 215.0 / 200.0;
+/// 与**屏幕尺寸相关**的比例常量。
+///
+/// 这些是从真机实测反推的，换设备会自动适配。
+abstract final class UkidsChildRatio {
+  /// 卡片宽高比（实测 1.110–1.133，取 1.11）。
+  static const cardAspect = 1.11;
 
-  /// `W,160:170` —— 探索页级别卡。
+  /// 卡片区左边距占屏幕宽的比例。
+  ///
+  /// 原版截图（`_screenshots/1.jpg`，有效区 2204px = 630dp）量得：
+  /// 卡 1 中心约在 x=560px（160dp），卡宽约 115dp。
+  /// 左边距 = (630 - 4×115 - 3×8) / 2 ≈ 23dp  →  23/630 = 0.036
+  static const cardRowLeft = 0.036;
+
+  /// 卡片之间间距占屏幕宽的比例。
+  ///
+  /// 原版截图量得：卡间距约 8dp（几乎贴着），屏宽 630dp。
+  ///   8 / 630 = **0.013**
+  static const cardGap = 0.013;
+
+  /// 一屏露出几张卡。
+  ///
+  /// **原版截图直接数的**（`_screenshots/1.jpg`）：
+  /// 画面里完整并列 **4 张卡**（成长计划 / 拓展动画 / 熏听复习 / 开口挑战）。
+  /// 不像之前我自己猜的 3.42 张。
+  static const cardsPerViewport = 4.0;
+
+  /// 封面宽高比：220 / 151.4 = 1.453。
+  static const coverAspect = 220.0 / 151.4;
+}
+
+/// 宽高比别名（保持向后兼容）。
+abstract final class UkidsChildAspect {
+  /// 今日卡片宽高比（高/宽）。
+  ///
+  /// 原版：卡宽约 115dp，卡高铺满到屏幕底部（约 260dp）。
+  ///   260 / 115 ≈ 2.26
+  static const todayCard = 2.26;
+
+  /// 封面宽高比。
+  static const cover = UkidsChildRatio.coverAspect;
+
+  /// 探索页级别卡。
   static const exploreCard = 160.0 / 170.0;
 
-  /// `W,215:200` —— 探索页矩形卡（与今日卡同）。
-  static const exploreRect = 215.0 / 200.0;
+  /// 矩形内容卡。
+  static const rect = UkidsChildRatio.cardAspect;
 
-  /// 兼容别名：矩形内容卡。
-  static const rect = exploreRect;
-
-  /// 兼容别名：圆形内容卡 `W,166:200`。
+  /// 圆形内容卡。
   static const circle = 166.0 / 200.0;
 
-  /// 兼容别名：探索页级别卡。
+  /// 级别卡别名。
   static const level = exploreCard;
 }
 
-/// 原版字号（`values/dimens.xml`）。
+/// 字号（sp）。**固定值，不随屏幕变**。
 abstract final class UkidsChildType {
-  /// `child_home_text_size` = 18sp —— 今日卡片「成长计划」标题。
+  /// 卡片标题「成长计划」18sp。
   static const cardHeader = 18.0;
 
-  /// 兼容别名：页面 / 货架大标题（旧代码叫 `title`）。
-  static const title = cardHeader;
-
-  /// 兼容别名：次级说明 12sp（旧代码叫 `caption`）。
-  static const caption = cardSubtitle;
-
-  /// `child_home_text_title_size` = 14sp —— IP 名 / 探索卡标题。
+  /// IP 名 14sp。
   static const cardTitle = 14.0;
 
-  /// `child_home_text_sub_title_size` = 12sp —— 剧集名 / 探索卡副标题。
+  /// 剧集名 12sp。
   static const cardSubtitle = 12.0;
 
-  /// `child_home_text_label` = 10sp —— 角标。
+  /// 角标 10sp。
   static const label = 10.0;
 
-  /// `sw_16sp` = 16sp —— Tab 文字。
+  /// Tab 文字 16sp。
   static const tabLabel = 16.0;
 
-  /// `parent_space_16dp` 语境下的「宝贝名」14sp。
+  /// 宝贝名 14sp。
   static const profileName = 14.0;
 
-  /// `Level X` 胶囊 10sp。
+  /// Level 胶囊 10sp。
   static const levelBadge = 10.0;
 
   /// 搜索 / 家长文字 12sp。
   static const actionLabel = 12.0;
+
+  /// 兼容别名。
+  static const title = cardHeader;
+  static const caption = cardSubtitle;
+}
+
+/// 原版字体家族（从原版 APK `res/font/` 抽出，已注册到 pubspec）。
+///
+/// 原版 `fz_bold_typeface`（方正粗体）用于标题 / 强调字；
+/// `fz_light_typeface`（方正细体）用于副标题 / 正文。
+abstract final class UkidsChildFont {
+  /// 方正粗体（原版 `fz_bold_typeface`）。
+  static const bold = 'fz_bold';
+
+  /// 方正细体（原版 `fz_light_typeface`）。
+  static const light = 'fz_light';
 }

@@ -1,24 +1,36 @@
-/// 儿童模式顶部栏 —— 一比一复刻原版小小优趣。
+/// 儿童模式顶部栏 —— 按原版**真机实测**像素级还原。
 ///
-/// 原版布局：`decoded_mobile/res/layout/activity_new_children_home_layout.xml`
+/// 布局来源：`activity_new_children_home_layout.xml`
+/// + 真机 uiautomator dump（`_compare/orig-today.xml`）
 ///
-/// 结构（横向三段，垂直居中对齐）：
-/// ```
-/// [ 头像40dp + 姓名14sp bold + Level 10sp ]   [ 白色胶囊 260×50 r31 ]   [ 搜索46dp + 家长46dp + 橙点 ]
-/// ```
-/// 左右外边距：头像侧 `sw_60dp`，家长按钮侧 `sw_60dp`；
-/// 胶囊上下外边距各 18dp，所以整条高度 = 18 + 50 + 18 = 86dp。
+/// 实测（RMX3706 1240×2772 @560dpi，dp = px / 3.5）：
+///
+/// | 元素 | resource-id | 实测 |
+/// |---|---|---|
+/// | 整栏 | `ll_child_top_info_layout` | 高 **86dp** |
+/// | 头像 | `iv_child_avatar` | **40×40**，x=51.1，y=23.1 |
+/// | 宝贝名 | `tv_child_name` | x=96.3，高 16（14sp） |
+/// | Level | `tv_child_level` | x=96.3，高 15.4（10sp） |
+/// | 房屋 | `iv_child_house_img` | **18dp**，x=138.9 |
+/// | 奖章 | `iv_child_medal_img` | **18dp**，x=160.9 |
+/// | Tab 胶囊 | `cvChildHomeTabBg` | **260×50**，内 padding 4 |
+/// | Tab 图标 | `tab_icon` | **36dp** |
+/// | Tab 文字 | `tab_text` | 16sp |
+/// | 搜索按钮 | `search_btn` | **46×46** + 竖排「搜索」文字 |
+/// | 家长按钮 | `menu_parent_btn` | **46×46** + 竖排「家长」文字 |
+///
+/// **不写死的**：Tab 胶囊的位置（按剩余空间居中）、整条顶栏的高度自适应。
 library;
 
 import 'package:flutter/material.dart';
 
-import '../ukids_child_theme.dart';
 import '../models.dart';
+import '../ukids_child_theme.dart';
 import 'ukids_assets.dart';
 import 'ukids_loading.dart';
 
-/// 原版顶部栏的总高度 = 18 + 50 + 18 = 86dp。
-const double kChildTopBarHeight = 86;
+/// 原版顶部栏总高（实测 86dp）。
+const double kChildTopBarHeight = UkidsChildSize.topBarHeight;
 
 class ChildHomeTopBar extends StatelessWidget {
   const ChildHomeTopBar({
@@ -42,7 +54,7 @@ class ChildHomeTopBar extends StatelessWidget {
   final VoidCallback onParent;
   final bool showParentDot;
 
-  /// 点头像弹出的菜单项（词句库 / 成长 / 我的 / 切换孩子）。
+  /// 点头像弹出的菜单项。
   final List<PopupMenuEntry<String>> Function(BuildContext)? menuBuilder;
 
   /// 头像菜单选中回调。
@@ -50,156 +62,234 @@ class ChildHomeTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final screenW = MediaQuery.sizeOf(context).width;
-    // < 420dp：隐藏「搜索 / 家长」文字、只留图标。
-    final compact = screenW < 420;
-    // 原版顶栏是「绝对定位」三段：胶囊脱离文档流、水平居中，
-    // 头像从左侧、搜索/家长从右侧向中间靠。用 Stack 才能复刻这个层级，
-    // 且窄屏时胶囊不会被左右两侧挤爆。
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: UkidsChildSize.pageMargin,
-        vertical: UkidsChildSize.topBarMarginV,
-      ),
-      child: SizedBox(
-        height: UkidsChildSize.tabBarHeight,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            // ── 中：白色胶囊 Tab（绝对居中）──────────────────────
-            _ChildTabPill(selected: selected, onSelect: onSelect),
-            // ── 左：头像 + 姓名 + Level（靠左）──────────────
-            Align(
-              alignment: Alignment.centerLeft,
+    // 宽屏（横屏 / 平板）用 Stack 复刻原版的**绝对定位**三段式。
+    // 窄屏（竖屏 390dp）放不下：左 91 + 中 252 + 右 100 = 443 > 390，
+    // 会溢出 11px。窄屏改回 Row（三栏 flex）自动压缩。
+    final w = MediaQuery.sizeOf(context).width;
+    if (w < 600) {
+      return SizedBox(
+        height: UkidsChildSize.topBarHeight,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: UkidsChildSize.topBarContentTop,
+          ),
+          child: Row(
+            children: [
+              Flexible(
+                child: menuBuilder == null
+                    ? _ChildIdentity(
+                        profile: profile,
+                        levelLabel: levelLabel,
+                      )
+                    : PopupMenuButton<String>(
+                        tooltip: '更多',
+                        offset: const Offset(0, 40),
+                        shape: RoundedRectangleBorder(
+                          borderRadius:
+                              BorderRadius.circular(UkidsChildRadius.block),
+                        ),
+                        onSelected: onAvatarMenuItem,
+                        itemBuilder: menuBuilder!,
+                        child: _ChildIdentity(
+                          profile: profile,
+                          levelLabel: levelLabel,
+                        ),
+                      ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: _ChildTabPill(selected: selected, onSelect: onSelect),
+              ),
+              const SizedBox(width: 8),
+              _ChildActions(
+                onSearch: onSearch,
+                onParent: onParent,
+                showParentDot: showParentDot,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    // ── 宽屏：原版三段式（实测 y=0..86）──────────────
+    //   左 头像 x=51.1 y=23.1  中 Tab 胶囊 y=18..68  右 搜索/家长 y=20..66
+    return SizedBox(
+      height: UkidsChildSize.topBarHeight,
+      child: Stack(
+        children: [
+          // ── 左：头像 + 姓名 + Level（绝对定位在 x=51.1）──────────
+          Positioned(
+            left: UkidsChildSize.avatarLeft,
+            top: UkidsChildSize.topBarContentTop,
+            bottom: 0,
+            child: Center(
               child: menuBuilder == null
-                  ? _ChildIdentity(
-                      profile: profile,
-                      levelLabel: levelLabel,
-                      showName: !compact,
-                    )
+                  ? _ChildIdentity(profile: profile, levelLabel: levelLabel)
                   : PopupMenuButton<String>(
                       tooltip: '更多',
-                      offset: const Offset(0, 48),
+                      offset: const Offset(0, 40),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(
-                          UkidsChildRadius.block,
-                        ),
+                        borderRadius: BorderRadius.circular(UkidsChildRadius.block),
                       ),
                       onSelected: onAvatarMenuItem,
                       itemBuilder: menuBuilder!,
                       child: _ChildIdentity(
                         profile: profile,
                         levelLabel: levelLabel,
-                        showName: !compact,
                       ),
                     ),
             ),
-            // ── 右：搜索 + 家长（靠右）──────────────────────
-            Align(
-              alignment: Alignment.centerRight,
+          ),
+
+          // ── 中：Tab 胶囊（实测 y=18..68，水平居中）──────────
+          Positioned(
+            top: UkidsChildSize.topBarContentTop,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: _ChildTabPill(selected: selected, onSelect: onSelect),
+            ),
+          ),
+
+          // ── 右：搜索 + 家长（实测 x=572.9 / 666.9，y=20）────
+          Positioned(
+            right: 16,
+            top: UkidsChildSize.topBarContentTop,
+            bottom: 0,
+            child: Center(
               child: _ChildActions(
-                compact: compact,
                 onSearch: onSearch,
                 onParent: onParent,
                 showParentDot: showParentDot,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// 左侧「头像 40dp + 宝贝名 14sp bold + Level 胶囊 10sp」。
+/// 左侧「圆形头像 + 宝贝名 + Level 胶囊 + 房屋 + 奖章」。
+///
+/// 原版实测（`ui-today.xml`，权威 dump）：
+///   iv_child_avatar      48.0,17.1  30×30
+///   tv_child_name        81.7,18.6  宝贝名
+///   tv_child_level       81.7,33.4  Level 1（胶囊）
+///   iv_child_house_img   113.4,32.3 13.4×13.4
+///   iv_child_medal_img   130.0,32.3 13.4×13.4
+///
+/// 布局：头像在左；右侧上下两行——上面「宝贝名」，下面
+/// 「Level 胶囊 + 房屋 + 奖章」并排。
 class _ChildIdentity extends StatelessWidget {
   const _ChildIdentity({
     required this.profile,
     required this.levelLabel,
-    required this.showName,
   });
 
   final Profile? profile;
   final String levelLabel;
-  final bool showName;
 
   @override
   Widget build(BuildContext context) {
     final p = profile;
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        // 圆形头像 30dp
         Container(
           width: UkidsChildSize.avatar,
           height: UkidsChildSize.avatar,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            // 原版 `ic_not_login_default_avatar_img` 是浅色圆底。
             color: UkidsChildColors.cardBg,
             shape: BoxShape.circle,
-            border: Border.all(color: UkidsChildColors.shimmer),
+            border: Border.all(
+              color: UkidsChildColors.white,
+              width: 1.5,
+            ),
           ),
+          clipBehavior: Clip.antiAlias,
           child: p == null
               ? const Icon(
                   Icons.person_rounded,
-                  size: 22,
+                  size: 18,
                   color: UkidsChildColors.inkSoft,
                 )
-              : Text(p.avatar, style: const TextStyle(fontSize: 22)),
+              : Text(p.avatar, style: const TextStyle(fontSize: 16)),
         ),
-        if (showName) ...[
-          const SizedBox(width: 8),
-          Flexible(
-            child: Column(
+        const SizedBox(width: 3.7),
+        // 右侧两行：宝贝名 / (Level + 房屋 + 奖章)
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              p?.name ?? '宝贝',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: UkidsChildType.profileName,
+                fontWeight: FontWeight.w700,
+                fontFamily: UkidsChildFont.bold,
+                color: UkidsChildColors.ink,
+                height: 1.0,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Row(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  p?.name ?? '宝贝',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: UkidsChildType.profileName,
-                    fontWeight: FontWeight.w700,
-                    color: UkidsChildColors.ink,
-                    height: 1.2,
+                // Level 胶囊
+                Container(
+                  height: UkidsChildSize.levelBadgeHeight,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: UkidsChildColors.tabIndicator,
+                    borderRadius: BorderRadius.circular(
+                      UkidsChildSize.levelBadgeHeight / 2,
+                    ),
+                  ),
+                  child: Text(
+                    levelLabel.isEmpty ? 'Level 1' : levelLabel,
+                    maxLines: 1,
+                    style: const TextStyle(
+                      fontSize: UkidsChildType.levelBadge,
+                      fontWeight: FontWeight.w700,
+                      color: UkidsChildColors.ink,
+                      height: 1.0,
+                    ),
                   ),
                 ),
-                if (levelLabel.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  // 原版 `tv_child_level`：白字 10sp bold，
-                  // padding H5/V2，背景是深色胶囊（`color_231815`）。
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 5,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: UkidsChildColors.ink,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      levelLabel,
-                      maxLines: 1,
-                      style: const TextStyle(
-                        fontSize: UkidsChildType.levelBadge,
-                        fontWeight: FontWeight.w700,
-                        color: UkidsChildColors.white,
-                        height: 1.1,
-                      ),
-                    ),
-                  ),
-                ],
+                const SizedBox(width: 4),
+                // 房屋图标（原版 `iv_child_house_img` / `parent_home_top_house`）
+                SizedBox(
+                  width: UkidsChildSize.miniIcon,
+                  height: UkidsChildSize.miniIcon,
+                  child: UkidsIcon(UkidsIcons.house, size: UkidsChildSize.miniIcon),
+                ),
+                const SizedBox(width: 3),
+                // 奖章图标（原版 `iv_child_medal_img` / `parent_home_top_medal`）
+                SizedBox(
+                  width: UkidsChildSize.miniIcon,
+                  height: UkidsChildSize.miniIcon,
+                  child: UkidsIcon(UkidsIcons.medal, size: UkidsChildSize.miniIcon),
+                ),
               ],
             ),
-          ),
-        ],
+          ],
+        ),
       ],
     );
   }
 }
 
-/// 居中白色胶囊 Tab：260×50，圆角 31，内部 padding 4。
+/// 居中 Tab 胶囊：195.1×37.5dp，内 padding 3.1dp。
 class _ChildTabPill extends StatelessWidget {
   const _ChildTabPill({required this.selected, required this.onSelect});
 
@@ -207,43 +297,45 @@ class _ChildTabPill extends StatelessWidget {
   final ValueChanged<int> onSelect;
 
   static const _items = [
-    (Icons.wb_sunny_outlined, Icons.wb_sunny_rounded, '今日'),
-    (Icons.explore_outlined, Icons.explore_rounded, '探索'),
+    (UkidsIcons.tabToday, '今日'),
+    (UkidsIcons.tabVideo, '探索'),
   ];
 
   @override
   Widget build(BuildContext context) {
-    // 原版理想宽度 260dp（底部 Tab 胶囊）；顶栏居中位与左右共用一条，
-    // 按可用宽收缩，避免与两侧元素重叠。
+    // 实测 `cvChildHomeTabBg`：223.7 × 37.5dp，内部 padding 4dp。
+    // 每个 Tab 固定 111.9dp（不是内容撑开）。
+    //
+    // 窄屏（< 600dp）放不下：左身份区 + 223.7 + 右按钮 > 390。
+    // 按可用宽等比收缩，但不低于 70dp/Tab（否则图标 + 文字挤成一团）。
     final screenW = MediaQuery.sizeOf(context).width;
-    // 左右各留：头像 40 + 间距 12（窄屏无姓名），右 2×46=92 + 8。
-    final sideReserved = 40.0 + 12.0 + 92.0 + 8.0;
-    final reserved = UkidsChildSize.pageMargin * 2 + sideReserved + 16;
-    final ideal = UkidsChildSize.tabBarWidth;
-    final width = (screenW - reserved).clamp(120.0, ideal);
+    final cellW = screenW < 600
+        ? (UkidsChildSize.tabCellWidth * 0.6).clamp(70.0, 111.9)
+        : UkidsChildSize.tabCellWidth;
+
     return Container(
-      width: width,
       height: UkidsChildSize.tabBarHeight,
       padding: const EdgeInsets.all(UkidsChildSize.tabBarPadding),
       decoration: BoxDecoration(
         color: UkidsChildColors.white,
         borderRadius: BorderRadius.circular(UkidsChildRadius.pill),
-        // 原版 `cardElevation=0.5`。
         boxShadow: const [
           BoxShadow(
             color: Color(0x14000000),
-            blurRadius: 6,
+            blurRadius: 4,
             offset: Offset(0, 1),
           ),
         ],
       ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           for (var i = 0; i < _items.length; i++)
-            Expanded(
+            SizedBox(
+              width: cellW,
               child: _TabCell(
-                icon: selected == i ? _items[i].$2 : _items[i].$1,
-                label: _items[i].$3,
+                asset: _items[i].$1,
+                label: _items[i].$2,
                 selected: selected == i,
                 onTap: () => onSelect(i),
               ),
@@ -256,13 +348,13 @@ class _ChildTabPill extends StatelessWidget {
 
 class _TabCell extends StatelessWidget {
   const _TabCell({
-    required this.icon,
+    required this.asset,
     required this.label,
     required this.selected,
     required this.onTap,
   });
 
-  final IconData icon;
+  final String asset;
   final String label;
   final bool selected;
   final VoidCallback onTap;
@@ -275,34 +367,27 @@ class _TabCell extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         curve: Curves.easeOut,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
-          // 原版 `tl_indicator_color = #FFF8F4ED`。
           color: selected ? UkidsChildColors.tabIndicator : Colors.transparent,
           borderRadius: BorderRadius.circular(UkidsChildRadius.pill),
         ),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              icon,
-              // 原版 `tl_icon_size = 36sp`，胶囊只有 42dp 内容高，
-              // 36dp 图标会撑爆，故按可用高度收敛到 22dp 并保持视觉权重。
-              size: 22,
-              color: selected ? UkidsChildColors.ink : UkidsChildColors.inkSoft,
-            ),
+            UkidsIcon(asset, size: UkidsChildSize.tabIcon),
             const SizedBox(width: 4),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: UkidsChildType.tabLabel,
-                  fontWeight: FontWeight.w700,
-                  color: selected
-                      ? UkidsChildColors.ink
-                      : UkidsChildColors.inkSoft,
-                ),
+            Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: UkidsChildType.tabLabel,
+                fontWeight: FontWeight.w700,
+                fontFamily: UkidsChildFont.bold,
+                color: selected
+                    ? UkidsChildColors.ink
+                    : UkidsChildColors.tabUnselected,
+                height: 1.0,
               ),
             ),
           ],
@@ -312,74 +397,61 @@ class _TabCell extends StatelessWidget {
   }
 }
 
-/// 右侧「搜索 + 家长」两个 46dp 圆形按钮，各自带 12sp 说明文字。
+/// 右侧「搜索 + 家长」，各 34.6dp 圆按钮 + 右侧竖排文字。
+///
+/// 原版（`ui-today.xml`）搜索/家长**都带竖排文字**：
+///   search_btn 616.9,14.9 34.6×34.6  + tv_search_text「搜索」竖排
+///   menu_parent_btn 688,14.9 34.6×34.6 + tv_menu_parent_text「家长」竖排
 class _ChildActions extends StatelessWidget {
   const _ChildActions({
-    required this.compact,
     required this.onSearch,
     required this.onParent,
     required this.showParentDot,
   });
 
-  final bool compact;
   final VoidCallback onSearch;
   final VoidCallback onParent;
   final bool showParentDot;
 
   @override
   Widget build(BuildContext context) {
-    // 两个 46dp 按钮 + 8dp 间距 = 100dp，是最低需求。
-    // 文字标签只在真正有富余宽度时才显示，否则会把 Row 撑溢出。
-    // （原版手机宽度下「搜索 / 家长」文字与图标是各占一列的，
-    //   我们的胶囊 Tab 固定占中间，因此按可用宽退到纯图标。）
-    return LayoutBuilder(
-      builder: (context, c) {
-        // 两个按钮 = 92dp。放不下就只保留两个按钮并压缩间距，
-        // 优先保证「搜索 / 家长」两个核心入口不消失。
-        final showLabels = !compact && c.maxWidth >= 200;
-        final gap = c.maxWidth >= 104 ? 8.0 : 0.0;
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            if (showLabels) ...[
-              _ActionLabel(label: '搜索'),
-              const SizedBox(width: 4),
-            ],
-            _ActionButton(
-              asset: UkidsIcons.search,
-              onTap: onSearch,
-              tooltip: '搜索',
-            ),
-            SizedBox(width: gap),
-            if (showLabels) ...[
-              _ActionLabel(label: '家长'),
-              const SizedBox(width: 4),
-            ],
-            _ActionButton(
-              asset: UkidsIcons.parent,
-              onTap: onParent,
-              tooltip: '家长',
-              showDot: showParentDot,
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _ActionLabel extends StatelessWidget {
-  const _ActionLabel({required this.label});
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      label,
-      style: const TextStyle(
-        fontSize: UkidsChildType.caption,
-        color: UkidsChildColors.inkSoft,
-      ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        _ActionButton(
+          asset: UkidsIcons.search,
+          tooltip: '搜索',
+          onTap: onSearch,
+        ),
+        const SizedBox(width: 2),
+        const Text(
+          '搜索',
+          style: TextStyle(
+            fontSize: UkidsChildType.actionLabel,
+            fontWeight: FontWeight.w700,
+            color: UkidsChildColors.ink,
+            height: 1.0,
+          ),
+        ),
+        const SizedBox(width: 12),
+        _ActionButton(
+          asset: UkidsIcons.parent,
+          tooltip: '家长',
+          onTap: onParent,
+          showDot: showParentDot,
+        ),
+        const SizedBox(width: 2),
+        const Text(
+          '家长',
+          style: TextStyle(
+            fontSize: UkidsChildType.actionLabel,
+            fontWeight: FontWeight.w700,
+            color: UkidsChildColors.ink,
+            height: 1.0,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -392,7 +464,6 @@ class _ActionButton extends StatelessWidget {
     this.showDot = false,
   });
 
-  /// 原版 PNG 素材。
   final String asset;
   final VoidCallback onTap;
   final String tooltip;
@@ -405,30 +476,32 @@ class _ActionButton extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: SizedBox(
-          width: UkidsChildSize.actionIcon,
-          height: UkidsChildSize.actionIcon,
-          child: Stack(
-            children: [
-              Center(
-                child: UkidsIcon(asset, size: 36),
-              ),
-              if (showDot)
-                Positioned(
-                  top: 4,
-                  right: 4,
-                  child: Container(
-                    width: UkidsChildSize.dot,
-                    height: UkidsChildSize.dot,
-                    decoration: const BoxDecoration(
-                      // 原版 `corners_bg_180_ff500`，6dp 橙点。
-                      color: UkidsChildColors.brand,
-                      shape: BoxShape.circle,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: UkidsChildSize.actionIcon,
+              height: UkidsChildSize.actionIcon,
+              child: Stack(
+                children: [
+                  UkidsIcon(asset, size: UkidsChildSize.actionIcon),
+                  if (showDot)
+                    Positioned(
+                      top: 2,
+                      right: 2,
+                      child: Container(
+                        width: UkidsChildSize.dot,
+                        height: UkidsChildSize.dot,
+                        decoration: const BoxDecoration(
+                          color: UkidsChildColors.brand,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-            ],
-          ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

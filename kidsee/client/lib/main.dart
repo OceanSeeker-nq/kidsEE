@@ -452,17 +452,22 @@ class _ChildShellState extends State<ChildShell> with WidgetsBindingObserver {
     ]);
   }
 
-  @override
-  void dispose() {
-    HardwareKeyboard.instance.removeHandler(_handleKey);
-    WidgetsBinding.instance.removeObserver(this);
-    // 释放横屏锁：回到 App 根（选人页 / 家长端）时应恢复可旋转。
+  /// 释放方向锁，恢复四方向可旋转（离开儿童模式、回到 App 根时用）。
+  void _unlockLandscape() {
     SystemChrome.setPreferredOrientations(const [
       DeviceOrientation.portraitUp,
       DeviceOrientation.portraitDown,
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleKey);
+    WidgetsBinding.instance.removeObserver(this);
+    // 释放横屏锁：回到 App 根（选人页 / 家长端）时应恢复可旋转。
+    _unlockLandscape();
     super.dispose();
   }
 
@@ -488,9 +493,17 @@ class _ChildShellState extends State<ChildShell> with WidgetsBindingObserver {
   Future<void> _openParent(BuildContext context) async {
     final allowed = await ensureParentAccess(context);
     if (!allowed || !context.mounted) return;
+    // 家长端原版是强制竖屏（`ParentClientHomeActivity` 的
+    // `screenOrientation="portrait"`）。从横屏的儿童模式进入前，
+    // 必须先把方向切成竖屏，否则家长端会被迫横屏、布局错乱。
+    SystemChrome.setPreferredOrientations(const [
+      DeviceOrientation.portraitUp,
+    ]);
     await Navigator.of(
       context,
     ).push(MaterialPageRoute(builder: (_) => const ParentShell()));
+    // 返回儿童模式时重新锁横屏。
+    if (mounted) _lockLandscape();
     if (context.mounted) {
       AppScope.read(context).refreshHomeSilently();
     }
@@ -554,9 +567,14 @@ class _ChildShellState extends State<ChildShell> with WidgetsBindingObserver {
     // 原版 `activity_new_children_home_layout.xml`：
     // 全屏 #FFFBF4，顶部悬浮栏（头像 / 胶囊 Tab / 搜索+家长），
     // 下面是内容区。没有底部导航、没有侧栏。
+    // 不给顶部加 SafeArea：原版是**全屏绘制 + 沉浸式**，
+    // 顶栏直接贴在 y=0（状态栏叠在上面）——
+    // 实测原版 Tab 胶囊 y=18，如果套 SafeArea 会被推到 y=58。
+    // 只保留左右（刘海屏横屏时两侧有安全区）。
     return Scaffold(
       backgroundColor: UkidsChildColors.bg,
       body: SafeArea(
+        top: false,
         bottom: false,
         child: Column(
           children: [

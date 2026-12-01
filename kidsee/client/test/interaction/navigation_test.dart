@@ -73,8 +73,19 @@ void main() {
       expect(find.textContaining('成长计划'), findsWidgets);
 
       // 滑到末尾，让词汇 / 开口任务进入可见范围。
-      final scrollable = find.byType(Scrollable).first;
-      await tester.drag(scrollable, const Offset(-1200, 0));
+      // 必须用**横向**的 Scrollable：页面上还有外层纵向滚动，
+      // `byType(Scrollable).first` 会抓错，滑不动卡片行。
+      final horizontal = find.byWidgetPredicate(
+        (w) => w is Scrollable && w.axisDirection == AxisDirection.right,
+      );
+      expect(horizontal, findsWidgets, reason: '今日卡片行应是横滑列表');
+
+      await tester.scrollUntilVisible(
+        find.textContaining('开口挑战'),
+        200,
+        scrollable: horizontal.first,
+        maxScrolls: 40,
+      );
       await settle(tester);
 
       expect(find.textContaining('词汇练习'), findsWidgets);

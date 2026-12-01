@@ -441,6 +441,9 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
                   _kv('剧集', '${stats['episodes'] ?? 0}'),
                   _kv('词卡', '${stats['words'] ?? 0}'),
                   _kv('排课', '${stats['schedule'] ?? 0}'),
+                  // 字幕单独列一行：导入后播放器不显示字幕时，
+                  // 第一个要确认的就是“字幕到底有没有进来”。
+                  _kv('字幕', '${stats['subtitles'] ?? 0}'),
                   if (preview.baseUrl.isNotEmpty) ...[
                     const SizedBox(height: 10),
                     Text(

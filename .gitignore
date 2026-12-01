@@ -56,6 +56,12 @@ kidsee/client/shot_*.png
 /_original_assets/
 /_screenshots/
 
+# 儿童模式复刻的其它临时工作产物（对比产物 / 原始截图 dump / 截图）
+/_compare/
+/_original_screenshots/
+/_shots/
+/HANDOFF-*.md
+
 # golden 截图产物：每次 UI 改动都会重新生成，不进仓库
 kidsee/docs/screenshots/
 

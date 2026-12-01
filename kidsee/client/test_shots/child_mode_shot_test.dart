@@ -28,8 +28,9 @@ void main() {
   });
 
   const sizes = <String, Size>{
-    'phone': Size(390, 844),
-    'tablet': Size(834, 1112),
+    // 儿童模式**强制横屏**，所以手机 / 平板都用横屏尺寸。
+    'phone': Size(844, 390),
+    'tablet': Size(1112, 834),
     'tv': Size(1280, 720),
   };
 

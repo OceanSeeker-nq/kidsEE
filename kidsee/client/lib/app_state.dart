@@ -68,11 +68,18 @@ class AppState extends ChangeNotifier {
     try {
       // 整体加超时兜底：插件（SharedPreferences / 通知）在个别机型
       // 可能 hang，绝不能让启动图永久卡死。
+      //
+      // 30s 而不是 12s：导入大资源包（如 P1 包 400MB+）后，
+      // 首次 `ensurePlan` 要扫排课 + 选词，很容易超过 12s。
+      // 超时后 `home` 仍为 null，首页会显示「还没有加载到今天的计划」，
+      // 用户看起来就是「有内容但没有任务」。
       await _runBoot().timeout(
-        const Duration(seconds: 12),
+        const Duration(seconds: 30),
         onTimeout: () {
           debugPrint('[boot] 超时，强制进入下一屏');
           bootError = null;
+          // 后台继续把首页数据拉完，不阻断首屏。
+          unawaited(_loadHomeAfterBootTimeout());
         },
       );
     } catch (error) {
@@ -81,6 +88,19 @@ class AppState extends ChangeNotifier {
     } finally {
       booting = false;
       notifyListeners();
+    }
+  }
+
+  /// boot 超时后，在后台继续把首页数据补上。
+  ///
+  /// 不这么做的话，超时那一刻 `home` 还是 null，
+  /// 用户会一直卡在「还没有加载到今天的计划」，直到手动点刷新。
+  Future<void> _loadHomeAfterBootTimeout() async {
+    if (activeProfile == null) return;
+    try {
+      await loadHome(silent: true);
+    } catch (error) {
+      debugPrint('[boot] 后台补拉首页失败: $error');
     }
   }
 
@@ -429,6 +449,19 @@ class AppState extends ChangeNotifier {
     final data = await LocalApp.instance();
     await data.settings.forceParentPin(newPin);
     parentPinConfigured = true;
+    parentVerified = true;
+    notifyListeners();
+  }
+
+  /// 标记家长已验证（乘法题通过后调用）。
+  ///
+  /// 以前只有 [unlockParent]（PIN 校验）会置位 `parentVerified`。
+  /// 改成乘法验证后，如果这里不置位，就会：
+  ///   1. 乘法通过了但 `parentVerified` 仍是 false
+  ///   2. 下次任何需要家长的入口又重新弹窗
+  ///   3. `recoverParentAccess` 反复触发 → “家长验证已过期”死循环
+  void markParentVerified() {
+    if (parentVerified) return;
     parentVerified = true;
     notifyListeners();
   }

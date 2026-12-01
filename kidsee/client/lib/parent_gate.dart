@@ -7,6 +7,7 @@ import 'config.dart';
 import 'errors.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'widgets/math_parent_gate.dart';
 
 /// Asks for the family parent PIN and verifies it with the server.
 /// Returns true when a parent token is available.
@@ -355,24 +356,36 @@ Future<bool> showResetParentPinDialog(BuildContext context) async {
   return result == true;
 }
 
-/// Uses an existing parent token when [force] is false, otherwise asks for the PIN.
+/// 进入家长模式的统一入口。
+///
+/// **只用乘法题**（复刻原版小小优趣）：孩子会按数字键但不会乘法，
+/// 既能挡住孩子，家长又不用记密码。
+///
+/// [force] 为 false 且已验证过 → 直接放行（同一次会话不重复问）。
 Future<bool> ensureParentAccess(
   BuildContext context, {
   bool force = false,
 }) async {
   final state = AppScope.read(context);
   if (!force && state.parentVerified) return true;
-  return requestParentPin(context);
+
+  final ok = await showMathParentGate(context, title: '家长确认');
+  // 乘法通过后**必须置位 parentVerified**，否则：
+  //   下次进家长区又弹一次，而且 recoverParentAccess 会反复报“已过期”。
+  if (ok) state.markParentVerified();
+  return ok;
 }
 
-/// A helper used by parent screens when an API call reports an expired token.
+/// 家长凭证失效时的重新验证。
+///
+/// 单机版没有「家长 token」这个概念（全部数据都在本机），
+/// 但历史代码里还留着这个分支。仍然用**乘法题**，和主入口保持一致；
+/// 不再回退到 PIN（用户明确要求去掉 PIN）。
 Future<bool> recoverParentAccess(BuildContext context, Object error) async {
   if (error is ApiException && error.isParentRequired) {
-    return requestParentPin(
-      context,
-      title: '家长验证已过期',
-      message: '为了安全，请重新输入家长密码。',
-    );
+    final ok = await showMathParentGate(context, title: '家长验证已过期');
+    if (ok) AppScope.read(context).markParentVerified();
+    return ok;
   }
   showAppSnack(context, friendlyError(error), error: true);
   return false;

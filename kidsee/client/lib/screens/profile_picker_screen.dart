@@ -43,7 +43,7 @@ class _ProfilePickerScreenState extends State<ProfilePickerScreen> {
   }
 
   Future<void> _openParent(BuildContext context) async {
-    final allowed = await requestParentPin(context);
+    final allowed = await ensureParentAccess(context, force: true);
     if (!allowed || !context.mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const ParentShell()),

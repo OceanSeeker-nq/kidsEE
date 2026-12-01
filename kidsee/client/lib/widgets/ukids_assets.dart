@@ -23,6 +23,12 @@ abstract final class UkidsIcons {
   /// 家长入口（顶栏右侧）。
   static const parent = 'assets/ukids/icons/ic_child_home_menu_parent_btn.png';
 
+  /// 顶栏房屋图标（原版 `parent_home_top_house`）。
+  static const house = 'assets/ukids/icons/ic_child_home_house.png';
+
+  /// 顶栏奖章图标（原版 `parent_home_top_medal`）。
+  static const medal = 'assets/ukids/icons/ic_child_home_medal.png';
+
   /// 卡片「更多」箭头（原版 `ic_more_today`）。
   static const more = 'assets/ukids/icons/ic_more_today.png';
 

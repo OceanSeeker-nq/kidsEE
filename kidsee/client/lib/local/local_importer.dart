@@ -69,25 +69,26 @@ class LocalImporter {
         ? packageFileUri(resourceRoot, path)
         : resolveUrl(baseUrl, path);
 
-    // 媒体地址的额外两道保险：
+    // 媒体地址统一成**可直接交给播放器的绝对地址**。
     //
-    //   1. **HLS 分片跟着 m3u8 走**。m3u8 里写的是 `seg_00000.ts` 这种
-    //      相对分片名，播放器按「相对播放列表的地址」去拼。只要入库的
-    //      是相对路径，播放器就无从下手 —— 所以网络清单必须拼成绝对地址，
-    //      离线包则反过来要保留相对路径（否则 Android 上 file:// 的
-    //      相对解析同样不可靠），由 `.kidsee` 播放前的预处理处理。
-    //   2. **清单里漏了 `.m3u8` 时兜底**。有的资源站把 video 写成集目录
-    //      （`hls/x/index` 或 `hls/x`），按规范应该补成 `index.m3u8`，
-    //      否则播放器当成未知文件类型，直接报错。
+    // 三种来源都要能跑：
+    //
+    //   | 来源             | manifest 里写的    | 入库后的形态                      |
+    //   |------------------|-------------------|-----------------------------------|
+    //   | 网络清单（URL）    | `hls/x/index.m3u8` | `https://host/path/hls/x/index.m3u8` |
+    //   | 资源包（.kidsee）  | `hls/x/index.m3u8` | `file:///<解压目录>/hls/x/index.m3u8` |
+    //   | 绝对地址          | `https://...`      | 原样                                |
+    //
+    // 以前离包包把 HLS **保留成相对路径**（`return path.trim()`），
+    // 结果播放器拿到 `hls/x/index.m3u8` 不知道相对谁，视频/字幕全部加载不到。
+    //
+    // HLS 的 `.ts` 分片不用特殊处理：m3u8 里写的是相对名字，
+    // 播放器会基于**完整的 m3u8 URI** 自己拼（video_player 支持）。
+    //
+    // 另外一道保险：清单里漏了 `.m3u8` 时兜底补上（有的资源站把 video
+    // 写成集目录 `hls/x/index` 或 `hls/x`，不补的话播放器当未知类型报错）。
     String resolveMedia(String path) {
-      final resolved = resolve(path);
-      final isHls = looksLikeHlsPath(path);
-      if (isPackage && isHls) {
-        // 离线包：保留相对路径不拼 file://（同 `resource_package.dart`
-        // 的约定，m3u8 与分片在同一目录，相对引用才不会碎）。
-        return path.trim();
-      }
-      return resolved;
+      return resolve(path);
     }
 
     final levelRows = await _db.query('levels', columns: ['id', 'code']);

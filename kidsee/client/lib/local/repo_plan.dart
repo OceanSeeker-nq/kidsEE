@@ -123,7 +123,29 @@ class PlanRepo {
     int levelId,
   ) async {
     final existing = await _planRow(profileId, date);
-    if (existing != null) return _serializePlan(existing);
+    if (existing != null) {
+      final existingTasks = await _db.query(
+        'daily_tasks',
+        columns: const <String>['id'],
+        where: 'plan_id = ?',
+        whereArgs: <Object?>[existing['id']],
+        limit: 1,
+      );
+      // 已有计划且**有任务** → 直接复用。
+      if (existingTasks.isNotEmpty) return _serializePlan(existing);
+
+      // 已有计划但**一条任务都没有** → 丢掉重建。
+      //
+      // 这会发生于：先导入了内容包但没排课 / 排课导入失败，
+      // 生成了一次空计划；之后补导资源也永远读到那个空计划。
+      // 不清理的话「今日页永远没有任务」，用户无法自愈。
+      await _db.transaction((txn) async {
+        await txn.delete('daily_tasks',
+            where: 'plan_id = ?', whereArgs: <Object?>[existing['id']]);
+        await txn.delete('daily_plans',
+            where: 'id = ?', whereArgs: <Object?>[existing['id']]);
+      });
+    }
 
     // 选词必须在事务**外**做：`WordRepo.pickForTask` 自己拿 `_db` 查询，
     // sqflite 的同一连接不允许多个事务，嵌套会死锁。

@@ -1,4 +1,4 @@
-import 'package:flutter_test/flutter_test.dart';
+﻿import 'package:flutter_test/flutter_test.dart';
 import 'package:kidsee/screens/parent_screens.dart';
 import 'package:kidsee/screens/parent_tabs_screens.dart';
 
@@ -41,7 +41,7 @@ void main() {
   testWidgets('ParentShell 能渲染（已验证）', (tester) async {
     final state = loggedInState(parentVerified: true);
     // 单机版没有 parentToken，家长区只看 parentVerified：
-    // 已验证 → 直接进四个 Tab；未验证 → 显示「家长验证已过期」。
+    // 已验证 → 直接进四个 Tab；未验证 → 显示「需要家长验证」。
     await tester.pumpWidget(wrapWithScope(state, const ParentShell()));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -55,6 +55,7 @@ void main() {
     await tester.pumpWidget(wrapWithScope(state, const ParentShell()));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('家长验证已过期'), findsOneWidget);
+    expect(find.text('需要家长验证'), findsOneWidget);
   });
 }
+

@@ -3,13 +3,10 @@ import 'package:flutter/material.dart';
 import '../app_scope.dart';
 import '../local/local_app.dart';
 import '../models.dart';
-import '../responsive.dart';
-import '../theme.dart';
 import '../ukids_child_theme.dart';
 import '../widgets.dart';
-import '../widgets/child_shelf.dart';
+import '../widgets/child_explore_layout.dart';
 import '../widgets/ukids_loading.dart';
-import 'collection_screen.dart';
 import 'content_detail_screen.dart';
 import 'film_zone_screen.dart';
 import 'library_screen.dart';
@@ -33,13 +30,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
   List<ContentItem> _albums = [];
   List<ContentItem> _nursery = [];
   List<ContentItem> _english = [];
-  List<Map<String, dynamic>> _scenes = [];
   List<CollectionSummary> _collections = [];
   bool _loading = true;
   String? _error;
-
-  /// 英文货架是否真的是「纯英文内容」（否则是级别回退，标题要如实改）。
-  bool _englishIsReal = false;
   bool _started = false;
   int _seenContentVersion = -1;
 
@@ -117,15 +110,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
       var english = allVideos
           .where((c) => c.language.toLowerCase().contains('en'))
           .toList();
-      final englishIsReal = english.isNotEmpty;
       if (english.isEmpty) {
         english = allVideos.where((c) => c.levelId <= levelMax).toList();
       }
       english = english.take(12).toList();
-      final rawScenes = (results[5]['audioScenes'] as List? ?? [])
-          .map((e) => Map<String, dynamic>.from(e as Map))
-          .where((e) => (e['audio_scene']?.toString() ?? '').isNotEmpty)
-          .toList();
       final cols = (results[6]['items'] as List? ?? [])
           .map(
             (e) =>
@@ -141,8 +129,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
         _albums = parse(results[2]);
         _nursery = parse(results[3]);
         _english = english;
-        _englishIsReal = englishIsReal;
-        _scenes = rawScenes;
         _collections = cols;
         _loading = false;
       });
@@ -198,23 +184,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
     ).push(MaterialPageRoute(builder: (_) => const FilmZoneScreen()));
   }
 
-  void _openCollection(CollectionSummary collection) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => CollectionScreen(
-          collectionId: collection.id,
-          initialSummary: collection,
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    // 页面边距改由统一自适应体系给出，不再用 `width >= 900 ? 34 : 18` 的魔法数字。
-    final pad = Responsive.of(context).pagePadding;
-
     if (_loading) {
       // 原版加载动画。
       return Container(
@@ -248,344 +219,45 @@ class _ExploreScreenState extends State<ExploreScreen> {
       );
     }
 
+    // 原版探索页：左右两栏 + 底部横滑菜单（见 child_explore_layout.dart）。
     return Container(
       color: UkidsChildColors.bg,
-      child: RefreshIndicator(
-        onRefresh: _load,
-        color: UkidsChildColors.brand,
-        child: ListView(
-          padding: EdgeInsets.only(top: 8, bottom: 40 + pad),
-          children: [
-            // 词句库入口卡片（原版作为第一个入口单元）
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: UkidsChildSize.pageMargin,
-              ),
-              child: TvFocus(
-                borderRadius: 20,
-                onTap: _openWords,
-                child: Builder(
-                  builder: (context) {
-                    final p = context.palette;
-                    return Container(
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        // 浅紫 → 浅绿的主题渐变：深色下换成深紫 → 品牌浅底。
-                        gradient: LinearGradient(
-                          colors: p.isDark
-                              ? [const Color(0xFF2E2A44), p.brandSubtle]
-                              : [
-                                  AppColors.softLilac,
-                                  context.palette.brandSubtle,
-                                ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: p.borderDefault),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 50,
-                            height: 50,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: p.surfacePrimary.withValues(alpha: 0.7),
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            child: Icon(
-                              Icons.abc_rounded,
-                              color: p.categoryPurple,
-                              size: 28,
-                            ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('词句库', style: theme.textTheme.titleMedium),
-                                const SizedBox(height: 3),
-                                Text(
-                                  '复习单词、跟读录音、看今天的新收获',
-                                  style: theme.textTheme.labelSmall,
-                                ),
-                              ],
-                            ),
-                          ),
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            color: p.textSecondary,
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
-
-            // 空货架不显示：demo/新部署时没有电影或听听内容，
-            // 显示“这里还没有内容”会让页面显得残缺。
-            if (_series.isNotEmpty)
-              ChildShelf(
-                title: '动画',
-                items: _series,
-                onOpenAll: () =>
-                    _openList(form: 'series', type: 'video', title: '动画'),
-                onTapItem: _open,
-              ),
-            if (_films.isNotEmpty)
-              ChildShelf(
-                title: '电影',
-                items: _films,
-                onOpenAll: _openFilmZone,
-                onTapItem: _open,
-              ),
-            if (_albums.isNotEmpty)
-              ChildShelf(
-                title: '听听',
-                items: _albums,
-                onOpenAll: () =>
-                    _openList(form: 'audio_album', type: 'audio', title: '听听'),
-                onTapItem: _open,
-                headerExtra: _sceneChips(),
-              ),
-            if (_nursery.isNotEmpty)
-              ChildShelf(
-                title: '儿歌',
-                shape: ChildShelfShape.circle,
-                items: _nursery,
-                onOpenAll: () =>
-                    _openList(form: 'nursery', type: 'audio', title: '儿歌'),
-                onTapItem: _open,
-              ),
-            if (_english.isNotEmpty)
-              ChildShelf(
-                title: _englishIsReal ? '英文分级' : '按级别推荐',
-                shape: ChildShelfShape.level,
-                items: _english,
-                onOpenAll: () => _openList(
-                  type: 'video',
-                  title: _englishIsReal ? '英文分级' : '按级别推荐',
-                ),
-                onTapItem: _open,
-              ),
-            if (_collections.isNotEmpty)
-              _CollectionShelf(
-                collections: _collections,
-                onTap: _openCollection,
-              ),
-          ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: ChildExploreLayout(
+          recommended: _series.isNotEmpty ? _series : _english,
+          levelItems: _english.isNotEmpty ? _english : _series,
+          collections: _collections,
+          onTapItem: _open,
+          onOpenAll: (form, title) =>
+              _openList(form: form, type: 'video', title: title),
+          onTapMenu: _onMenu,
         ),
       ),
     );
   }
 
-  /// 听听场景快捷入口：点一下直接进只含这个场景的列表页。
-  Widget? _sceneChips() {
-    if (_scenes.isEmpty) return null;
-    final codes = _scenes
-        .map((e) => e['audio_scene']?.toString() ?? '')
-        .toSet();
-    final shown = audioSceneOptions
-        .where((o) => codes.contains(o.code))
-        .toList();
-    if (shown.isEmpty) return null;
-    return Wrap(
-      spacing: 7,
-      runSpacing: 7,
-      children: [
-        for (final o in shown)
-          _SceneChip(
-            label: o.label,
-            icon: o.icon,
-            onTap: () => _openList(
-              form: 'audio_album',
-              type: 'audio',
-              audioScene: o.code,
-              title: '听听 · ${o.label}',
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-/// 听听场景快捷入口胶囊。
-class _SceneChip extends StatelessWidget {
-  const _SceneChip({
-    required this.label,
-    required this.icon,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return TvFocus(
-      borderRadius: 99,
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: p.surfacePrimary,
-          borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: p.borderDefault),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 14, color: p.brandPrimary),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: p.brandPrimary,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// 主题货架：横向排列的主题卡片。
-class _CollectionShelf extends StatelessWidget {
-  const _CollectionShelf({required this.collections, required this.onTap});
-
-  final List<CollectionSummary> collections;
-  final void Function(CollectionSummary) onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 26),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.collections_bookmark_rounded,
-                size: 20,
-                color: AppColors.lilac,
-              ),
-              const SizedBox(width: 9),
-              Text('主题', style: theme.textTheme.headlineSmall),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  '按场景或兴趣挑的一套内容',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 108,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: collections.length,
-              separatorBuilder: (_, __) => SizedBox(width: 12),
-              itemBuilder: (context, index) {
-                final c = collections[index];
-                return SizedBox(
-                  width: 240,
-                  child: TvFocus(
-                    borderRadius: 18,
-                    onTap: () => onTap(c),
-                    child: Builder(
-                      builder: (context) {
-                        final p = context.palette;
-                        return Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: p.isDark
-                                  ? [const Color(0xFF2E2A44), p.brandSubtle]
-                                  : [
-                                      AppColors.softLilac,
-                                      context.palette.brandSubtle,
-                                    ],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: p.borderDefault),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 46,
-                                height: 46,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: p.surfacePrimary.withValues(
-                                    alpha: 0.7,
-                                  ),
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                child: c.icon.isNotEmpty
-                                    ? Text(
-                                        c.icon,
-                                        style: TextStyle(fontSize: 22),
-                                      )
-                                    : Icon(
-                                        Icons.auto_stories_rounded,
-                                        color: p.categoryPurple,
-                                        size: 22,
-                                      ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      c.title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.titleSmall,
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      c.subtitle.isNotEmpty
-                                          ? c.subtitle
-                                          : '${c.itemCount} 个内容',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.labelSmall,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
+  /// 底部菜单点击：跳到对应的内容列表。
+  void _onMenu(String key) {
+    switch (key) {
+      case 'video':
+        _openList(form: 'series', type: 'video', title: '动画');
+        break;
+      case 'film':
+        _openFilmZone();
+        break;
+      case 'audio':
+        _openList(form: 'audio_album', type: 'audio', title: '熏听');
+        break;
+      case 'playlist':
+        _openList(type: 'video', title: '播单');
+        break;
+      case 'plan':
+        _openWords();
+        break;
+      case 'expand':
+        _openList(type: 'video', title: '拓展');
+        break;
+    }
   }
 }

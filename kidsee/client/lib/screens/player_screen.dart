@@ -5,6 +5,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:video_player/video_player.dart';
 
 import '../adaptive_overlays.dart';
@@ -24,6 +25,7 @@ import '../playback_error.dart';
 import '../speech.dart';
 import '../subtitles.dart';
 import '../theme.dart';
+import '../ukids_child_theme.dart';
 import '../widgets.dart';
 import 'badge_unlock.dart';
 import 'dubbing_screen.dart';
@@ -1465,13 +1467,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   }
 
   Future<void> _unlockByParent() async {
-    final allowed = await requestParentPin(
-      context,
-      title: '家长解锁',
-      message: _lockReason == 'QUIET_HOURS'
-          ? '当前属于休息时段。输入家长密码后仍需要在家长中心调整休息时段。'
-          : '输入家长密码，为这次观看增加 15 分钟。',
-    );
+    final allowed = await ensureParentAccess(context, force: true);
     if (!allowed || !mounted) return;
     try {
       // 单机：本地把已用时长减回去（等价于补额度）。
@@ -1612,43 +1608,166 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     }
   }
 
-  /// P2：字幕菜单从「按轨道列出」改为「四档选择」。
-  /// 家长不需要理解什么是“轨道”，只需要「中文 / 英文 / 双语 / 关」。
-  Future<void> _showSubtitleMenu() async {
-    if (!_allowSubtitleToggle) return;
-    final modes = _availableSubtitleModes;
-    final selected = await showAppSheet<SubtitleMode>(
-      context: context,
-      fallbackTitle: '字幕',
+  /// 原版「播放设置」面板（`_screenshots/2.jpg` 右侧白色面板）：
+  /// 倍速 / 字幕 / 音轨 / 清晰度 / 线路统一收在这里，
+  /// 不再平铺在控制条上。
+  Future<void> _showPlaySettings() async {
+    final sheetCtx = context;
+    await showAppSheet<void>(
+      context: sheetCtx,
+      fallbackTitle: '播放设置',
       builder: (sheetContext) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const ListTile(
               dense: true,
-              title: Text('字幕', style: TextStyle(fontWeight: FontWeight.w800)),
+              title: Text('播放设置', style: TextStyle(fontWeight: FontWeight.w800)),
             ),
-            for (final mode in modes)
+
+            // ── 倍速 ────────────────────────────────
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
+              child: Text('倍速', style: TextStyle(fontSize: 12, color: Color(0xFF999999))),
+            ),
+            for (final speed in const [0.75, 1.0, 1.25, 1.5])
               ListTile(
-                leading: Icon(
-                  switch (mode) {
-                    SubtitleMode.off => Icons.subtitles_off_rounded,
-                    SubtitleMode.bilingual => Icons.translate_rounded,
-                    _ => Icons.subtitles_rounded,
+                dense: true,
+                title: Text(_speedLabel(speed)),
+                trailing: _speed == speed
+                    ? const Icon(Icons.check_rounded, size: 20, color: UkidsChildColors.progressGreen)
+                    : null,
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  _setSpeed(speed);
+                },
+              ),
+
+            // ── 字幕 ────────────────────────────────
+            if (_allowSubtitleToggle && _subtitleTracks.isNotEmpty) ...[
+              const Divider(height: 1),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: Text('字幕', style: TextStyle(fontSize: 12, color: Color(0xFF999999))),
+              ),
+              for (final mode in _availableSubtitleModes)
+                ListTile(
+                  dense: true,
+                  title: Text(_modeLabel(mode)),
+                  trailing: _subtitleMode == mode
+                      ? const Icon(Icons.check_rounded, size: 20, color: UkidsChildColors.progressGreen)
+                      : null,
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _applySubtitleMode(mode);
                   },
                 ),
-                title: Text(_modeLabel(mode)),
-                trailing: _subtitleMode == mode
-                    ? const Icon(Icons.check_rounded, size: 20)
-                    : null,
-                onTap: () => Navigator.of(sheetContext).pop(mode),
+            ],
+
+            // ── 音轨 / 清晰度 / 线路（多版本内容才显示）──
+            if (_mediaOptions.hasVariants)
+              Builder(
+                builder: (_) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_mediaOptions.audioTracks.length > 1) ...[
+                      const Divider(height: 1),
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
+                        child: Text('音轨', style: TextStyle(fontSize: 12, color: Color(0xFF999999))),
+                      ),
+                      for (final t in _mediaOptions.audioTracks)
+                        ListTile(
+                          dense: true,
+                          title: Text(t.label),
+                          trailing: _selectedTrack == t.code
+                              ? const Icon(Icons.check_rounded, size: 20, color: UkidsChildColors.progressGreen)
+                              : null,
+                          onTap: () {
+                            Navigator.of(sheetContext).pop();
+                            _selectMedia(track: t.code);
+                          },
+                        ),
+                    ],
+                    if (_mediaOptions.lines.length > 1) ...[
+                      const Divider(height: 1),
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
+                        child: Text('线路', style: TextStyle(fontSize: 12, color: Color(0xFF999999))),
+                      ),
+                      for (final line in _mediaOptions.lines)
+                        ListTile(
+                          dense: true,
+                          title: Text(line.name),
+                          trailing: _selectedLineNo == line.no
+                              ? const Icon(Icons.check_rounded, size: 20, color: UkidsChildColors.progressGreen)
+                              : null,
+                          onTap: () {
+                            Navigator.of(sheetContext).pop();
+                            _selectMedia(lineNo: line.no);
+                          },
+                        ),
+                    ],
+                    // ── 清晰度（跨线路去重）────────────
+                    Builder(builder: (_) {
+                      final qualities = <MediaQuality>[];
+                      for (final line in _mediaOptions.lines) {
+                        for (final q in line.qualities) {
+                          if (!qualities.any((e) => e.quality == q.quality)) {
+                            qualities.add(q);
+                          }
+                        }
+                      }
+                      if (qualities.length <= 1) return const SizedBox.shrink();
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Divider(height: 1),
+                          const Padding(
+                            padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
+                            child: Text('清晰度', style: TextStyle(fontSize: 12, color: Color(0xFF999999))),
+                          ),
+                          for (final q in qualities)
+                            ListTile(
+                              dense: true,
+                              title: Text(q.label),
+                              trailing: _selectedQuality == q.quality
+                                  ? const Icon(Icons.check_rounded, size: 20, color: UkidsChildColors.progressGreen)
+                                  : null,
+                              onTap: () {
+                                Navigator.of(sheetContext).pop();
+                                _selectMedia(quality: q.quality);
+                              },
+                            ),
+                        ],
+                      );
+                    }),
+                    const Divider(height: 1),
+                  ],
+                ),
               ),
+
+            const SizedBox(height: 12),
           ],
         ),
       ),
     );
-    if (!mounted || selected == null) return;
-    await _applySubtitleMode(selected);
+  }
+
+  String _speedLabel(double speed) {
+    switch (speed) {
+      case 0.75:
+        return '0.75× 慢一点';
+      case 1.0:
+        return '1.0× 正常';
+      case 1.25:
+        return '1.25× 稍快';
+      case 1.5:
+        return '1.5× 快一点';
+      default:
+        return '${speed}×';
+    }
   }
 
   Future<void> _endCurrentSession() async {
@@ -2042,13 +2161,35 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       }
     }
     final path = track.url;
-    if (path.isNotEmpty && !path.startsWith('http://') && !path.startsWith('https://')) {
+    if (path.isEmpty) return '';
+
+    // ① 网络字幕（manifest 从 URL 导入时会拼成 https://...）
+    //
+    // 这里曾经漏了 http 分支：只处理了「本地文件」和「相对路径」，
+    // 走到 http 地址时直接 return ''，于是**字幕永远不显示**。
+    if (path.startsWith('http://') || path.startsWith('https://')) {
+      try {
+        final res = await http
+            .get(Uri.parse(path))
+            .timeout(const Duration(seconds: 15));
+        if (res.statusCode == 200) {
+          // SRT 通常是 UTF-8；中文台标可能是 GBK，所以 allowMalformed。
+          return utf8.decode(res.bodyBytes, allowMalformed: true);
+        }
+      } catch (_) {
+        // 网络失败不抛，下方继续尝试本地路径
+      }
+    }
+
+    // ② 本地文件（离线包 / 已下载的字幕）
+    if (!path.startsWith('http://') && !path.startsWith('https://')) {
       try {
         return await File(path).readAsString();
       } catch (_) {
         // 读不到就当没字幕
       }
     }
+
     return '';
   }
 
@@ -2215,111 +2356,13 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                   ),
                 ),
               const SizedBox(width: 4),
-              PopupMenuButton<double>(
-                tooltip: '播放速度',
-                initialValue: _speed,
-                onSelected: _setSpeed,
-                itemBuilder: (context) => const [
-                  PopupMenuItem(value: 0.75, child: Text('0.75× 慢一点')),
-                  PopupMenuItem(value: 1.0, child: Text('1.0× 正常')),
-                  PopupMenuItem(value: 1.25, child: Text('1.25× 稍快')),
-                  PopupMenuItem(value: 1.5, child: Text('1.5× 快一点')),
-                ],
-                icon: const Icon(Icons.speed_rounded, color: Colors.white70, size: 22),
+              // 原版：倍速 / 字幕 / 音轨 / 画质统一收进「播放设置」面板，
+              // 不在控制条上平铺一堆按钮（见 `_screenshots/2.jpg` 右侧白色面板）。
+              IconButton(
+                tooltip: '播放设置',
+                onPressed: _showPlaySettings,
+                icon: const Icon(Icons.more_horiz_rounded, color: Colors.white, size: 24),
               ),
-              if (_allowSubtitleToggle && _subtitleTracks.isNotEmpty)
-                IconButton(
-                  tooltip: _subtitlesOn ? '关闭字幕' : '选择字幕',
-                  onPressed: _showSubtitleMenu,
-                  icon: Icon(
-                    _subtitlesOn ? Icons.subtitles_rounded : Icons.subtitles_off_rounded,
-                    color: _subtitlesOn ? AppColors.sun : Colors.white70,
-                    size: 22,
-                  ),
-                ),
-              // 阶段 2：多音轨 / 清晰度 / 线路切换（仅当内容有多个版本时显示）
-              if (_mediaOptions.hasVariants)
-                PopupMenuButton<String>(
-                  tooltip: '音轨与画质',
-                  icon: const Icon(Icons.tune_rounded, color: Colors.white70, size: 22),
-                  onSelected: (value) {
-                    if (value.startsWith('track:')) {
-                      _selectMedia(track: value.substring(6));
-                    } else if (value.startsWith('quality:')) {
-                      _selectMedia(quality: value.substring(8));
-                    } else if (value.startsWith('line:')) {
-                      _selectMedia(lineNo: int.tryParse(value.substring(5)));
-                    }
-                  },
-                  itemBuilder: (context) {
-                    final items = <PopupMenuEntry<String>>[];
-                    if (_mediaOptions.audioTracks.length > 1) {
-                      items.add(
-                        const PopupMenuItem<String>(
-                          enabled: false,
-                          height: 34,
-                          child: Text('音轨', style: TextStyle(fontWeight: FontWeight.w800)),
-                        ),
-                      );
-                      for (final t in _mediaOptions.audioTracks) {
-                        items.add(
-                          CheckedPopupMenuItem<String>(
-                            value: 'track:${t.code}',
-                            checked: _selectedTrack == t.code,
-                            child: Text(t.label),
-                          ),
-                        );
-                      }
-                      items.add(const PopupMenuDivider());
-                    }
-                    if (_mediaOptions.lines.length > 1) {
-                      items.add(
-                        const PopupMenuItem<String>(
-                          enabled: false,
-                          height: 34,
-                          child: Text('线路', style: TextStyle(fontWeight: FontWeight.w800)),
-                        ),
-                      );
-                      for (final line in _mediaOptions.lines) {
-                        items.add(
-                          CheckedPopupMenuItem<String>(
-                            value: 'line:${line.no}',
-                            checked: _selectedLineNo == line.no,
-                            child: Text(line.name),
-                          ),
-                        );
-                      }
-                      items.add(const PopupMenuDivider());
-                    }
-                    final qualities = <MediaQuality>[];
-                    for (final line in _mediaOptions.lines) {
-                      for (final q in line.qualities) {
-                        if (!qualities.any((e) => e.quality == q.quality)) {
-                          qualities.add(q);
-                        }
-                      }
-                    }
-                    if (qualities.length > 1) {
-                      items.add(
-                        const PopupMenuItem<String>(
-                          enabled: false,
-                          height: 34,
-                          child: Text('清晰度', style: TextStyle(fontWeight: FontWeight.w800)),
-                        ),
-                      );
-                      for (final q in qualities) {
-                        items.add(
-                          CheckedPopupMenuItem<String>(
-                            value: 'quality:${q.quality}',
-                            checked: _selectedQuality == q.quality,
-                            child: Text(q.label),
-                          ),
-                        );
-                      }
-                    }
-                    return items;
-                  },
-                ),
             ],
           ),
         ),
@@ -3011,10 +3054,10 @@ class _PlayerProgressState extends State<_PlayerProgress> {
           children: [
             SliderTheme(
               data: SliderTheme.of(context).copyWith(
-                trackHeight: 3,
-                activeTrackColor: AppColors.sun,
-                inactiveTrackColor: Colors.white.withValues(alpha: 0.24),
-                thumbColor: Colors.white,
+                trackHeight: 4.6,
+                activeTrackColor: UkidsChildColors.progressGreen,
+                inactiveTrackColor: UkidsChildColors.progressTrack,
+                thumbColor: UkidsChildColors.white,
                 thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
                 overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
               ),
@@ -3085,10 +3128,10 @@ class _HandlerProgressState extends State<_HandlerProgress> {
       children: [
         SliderTheme(
           data: SliderTheme.of(context).copyWith(
-            trackHeight: 3,
-            activeTrackColor: AppColors.sun,
-            inactiveTrackColor: Colors.white.withValues(alpha: 0.24),
-            thumbColor: Colors.white,
+            trackHeight: 4.6,
+            activeTrackColor: UkidsChildColors.progressGreen,
+            inactiveTrackColor: UkidsChildColors.progressTrack,
+            thumbColor: UkidsChildColors.white,
             thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
             overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
           ),

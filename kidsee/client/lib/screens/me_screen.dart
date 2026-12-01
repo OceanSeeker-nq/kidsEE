@@ -169,7 +169,7 @@ class _MeScreenState extends State<MeScreen> {
   }
 
   Future<void> _openParent() async {
-    final allowed = await requestParentPin(context);
+    final allowed = await ensureParentAccess(context, force: true);
     if (!allowed || !mounted) return;
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ParentShell()));
     if (mounted) {

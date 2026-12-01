@@ -6,18 +6,13 @@ import '../local/local_app.dart';
 import '../local/local_mode.dart';
 import '../local/local_time.dart';
 import '../models.dart';
-import '../responsive.dart';
 import '../theme.dart';
 import '../ukids_child_theme.dart';
 import '../widgets.dart';
 import '../widgets/today_plan_mosaic.dart';
 import '../widgets/ukids_loading.dart';
-import 'content_detail_screen.dart';
 import 'challenge_dialog.dart';
-import 'house_screen.dart';
-import 'learning_report_screen.dart';
 import 'player_screen.dart';
-import 'playlist_screen.dart';
 import 'words_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -29,7 +24,6 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   bool _busyTask = false;
-  bool _reminderDismissed = false;
   String? _challengeShownFor;
 
   /// 检测到待处理晋级挑战时弹一次（同一挑战只弹一次）。
@@ -77,35 +71,6 @@ class _HomeScreenState extends State<HomeScreen> {
         },
       ),
     );
-  }
-
-  bool get _reminderDue {
-    if (_reminderDismissed) return false;
-    final settings = AppScope.of(context).familySettings;
-    final raw = asString(settings['daily_reminder']);
-    final match = RegExp(r'^(\d{2}):(\d{2})$').firstMatch(raw);
-    if (match == null) return false;
-    final now = DateTime.now();
-    final target = DateTime(
-      now.year,
-      now.month,
-      now.day,
-      int.tryParse(match.group(1)!) ?? 19,
-      int.tryParse(match.group(2)!) ?? 30,
-    );
-    return !now.isBefore(target);
-  }
-
-  Future<void> _playFirstPending() async {
-    final home = AppScope.read(context).home;
-    if (home == null) return;
-    for (final task in home.plan.tasks) {
-      if (!task.done) {
-        await _playTask(task);
-        return;
-      }
-    }
-    await _refresh();
   }
 
   Future<void> _refresh() async {
@@ -172,23 +137,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _playContinue(ContinueItem item) async {
-    final profile = AppScope.read(context).activeProfile;
-    if (profile == null) return;
-    await openPlayer(
-      context,
-      profileId: profile.id,
-      episodeId: item.episodeId,
-      mediaType: item.mediaType,
-      title: item.episodeTitle,
-    );
-    if (mounted) {
-      try {
-        await AppScope.read(context).loadHome(silent: true);
-      } catch (_) {}
-    }
-  }
-
   Future<void> _swapTask(PlanTask task) async {
     if (_busyTask) return;
     final ok = await showConfirmDialog(
@@ -234,24 +182,6 @@ class _HomeScreenState extends State<HomeScreen> {
       if (asString(m['id']) == task.id) return PlanTask.fromJson(m);
     }
     return null;
-  }
-
-  void _openWords() {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => const WordsScreen()));
-  }
-
-  void _openHouse() {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => const HouseScreen()));
-  }
-
-  void _openLearningReport() {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => const LearningReportScreen()));
   }
 
   Future<void> _regeneratePlan() async {
@@ -328,1284 +258,194 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       );
     }
-    final r = Responsive.of(context);
-    final pendingTasks = home.plan.tasks.where((task) => !task.done).length;
-    final showReminder =
-        _reminderDue && !home.plan.completed && pendingTasks > 0;
-    final hasPlaylists = home.playlists.isNotEmpty;
-
-    // 原版：手机 / 平板 都是**锁横屏**的单栏版式，TV 另有布局。
-    //
-    // 注意：横屏后手机宽也达到 800+，**不能用宽度判平板**，
-    // 必须看短边（`isPhoneDevice`）。否则手机会被误判成平板两栏。
-    final isPhone = r.isPhoneDevice;
-    // 手机（含横屏）始终单栏；只有真正的平板 / TV 才分两栏。
-    final wide = !isPhone;
-
+    // 原版今日页：固定画布 + 横向滑动卡片，无垂直滚动、无额外卡片。
     return Container(
       color: UkidsChildColors.bg,
       child: RefreshIndicator(
         onRefresh: _refresh,
         color: UkidsChildColors.brand,
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.only(bottom: 36),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (showReminder)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    UkidsChildSize.pageMargin,
-                    0,
-                    UkidsChildSize.pageMargin,
-                    14,
-                  ),
-                  child: _DailyReminderBanner(
-                    pendingTasks: pendingTasks,
-                    onStart: _playFirstPending,
-                    onDismiss: () => setState(() => _reminderDismissed = true),
-                  ),
-                ),
-              // ── 原版 `tvTitle`：18sp bold，上 24 / 下 16 / 左右 16 ──
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  UkidsChildSize.pageMargin,
-                  24,
-                  UkidsChildSize.pageMargin,
-                  16,
-                ),
+        // 原版今日页是**固定画布**，没有垂直滚动，只有卡片区横向滑动。
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // ── 原版 `childHomeItemTitleLayout`（Today + 进度）────
+            // 真机实测（px ÷ 3.5 = dp）：
+            //   Today  x=51.1..88.3  y=92..108
+            //   进度   x=95.1..346   宽 250.9
+            Padding(
+              padding: const EdgeInsets.only(
+                left: UkidsChildSize.avatarLeft,
+                bottom: 4,
+              ),
+              child: SizedBox(
+                height: UkidsChildSize.titleRowHeight,
                 child: Row(
                   children: [
+                    const Text(
+                      'Today',
+                      style: TextStyle(
+                        fontSize: UkidsChildType.cardTitle,
+                        fontWeight: FontWeight.w700,
+                        fontFamily: UkidsChildFont.bold,
+                        color: UkidsChildColors.ink,
+                        height: 1.0,
+                      ),
+                    ),
+                    const SizedBox(width: 6.8),
                     Expanded(
-                      child: Text(
-                        _todayTitle(home),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: UkidsChildType.title,
-                          fontWeight: FontWeight.w700,
-                          color: UkidsChildColors.ink,
-                          height: 1.15,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            maxWidth: UkidsChildSize.studyProgressWidth,
+                          ),
+                          child: _StudyProgress(
+                            quota: home.quota,
+                            plan: home.plan,
+                          ),
                         ),
                       ),
                     ),
-                    _PlanProgressBadge(plan: home.plan),
-                    IconButton(
+                    // 刷新 / 重新生成：原版没有，单机版保留用于拉取/换内容。
+                    _TitleRowButton(
                       tooltip: '刷新',
-                      onPressed: () => _refresh(),
-                      icon: const Icon(Icons.refresh_rounded, size: 20),
-                      color: UkidsChildColors.inkSoft,
+                      icon: Icons.refresh_rounded,
+                      onTap: () => _refresh(),
                     ),
-                    IconButton(
+                    _TitleRowButton(
                       tooltip: '重新生成',
-                      onPressed: _busyTask ? null : _regeneratePlan,
-                      icon: const Icon(Icons.autorenew_rounded, size: 20),
-                      color: UkidsChildColors.inkSoft,
+                      icon: Icons.autorenew_rounded,
+                      onTap: _busyTask ? null : _regeneratePlan,
                     ),
                   ],
                 ),
               ),
+            ),
 
-              // ── 今日计划卡片（横滑）──────────────────────────────
-              // 原版：`item_child_home_today_item_layout`，卡片比例 215:200。
-              if (home.plan.tasks.isNotEmpty)
-                SizedBox(
-                  height: _cardHeight(context),
-                  child: TodayPlanMosaic(
-                    tasks: home.plan.tasks,
-                    busy: _busyTask,
-                    onPlay: _playTask,
-                    onSwap: _swapTask,
-                  ),
-                ),
-              const SizedBox(height: 24),
-              if (wide)
-                // 平板 / TV：内容区左右分欄，左主内容，右辅助信息。
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: UkidsChildSize.pageMargin,
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        flex: 3,
-                        child: Column(
-                          children: [
-                            if (home.continueItem != null) ...[
-                              _ContinueCard(
-                                item: home.continueItem!,
-                                onPlay: () => _playContinue(home.continueItem!),
-                              ),
-                              const SizedBox(height: 16),
-                            ],
-                            if (hasPlaylists) ...[
-                              _PlaylistSection(
-                                playlists: home.playlists,
-                                homePlaylist: home.homePlaylist,
-                                onOpen: _openPlaylist,
-                              ),
-                              const SizedBox(height: 16),
-                            ],
-                            _RecommendationSection(
-                              items: home.recommendations,
-                              onOpen: (item) => _openContent(context, item),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        flex: 2,
-                        child: Column(
-                          children: [
-                            _QuotaCard(pair: home.quota),
-                            const SizedBox(height: 16),
-                            _GrowthEntryCard(
-                              onOpenHouse: _openHouse,
-                              onOpenReport: _openLearningReport,
-                            ),
-                            if (home.wordStats != null) ...[
-                              const SizedBox(height: 16),
-                              _WordStatsCard(
-                                stats: home.wordStats!,
-                                onOpen: _openWords,
-                              ),
-                            ],
-                            const SizedBox(height: 16),
-                            _LevelProgressCard(home: home),
-                            const SizedBox(height: 16),
-                            _RhythmCard(home: home),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              else ...[
-                // 手机：单列，靠前的是「继续观看 / 今日推荐」，与原版一致。
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: UkidsChildSize.pageMargin,
-                  ),
-                  child: Column(
-                    children: [
-                      if (home.continueItem != null) ...[
-                        _ContinueCard(
-                          item: home.continueItem!,
-                          onPlay: () => _playContinue(home.continueItem!),
-                        ),
-                        const SizedBox(height: 16),
-                      ],
-                      _QuotaCard(pair: home.quota),
-                      const SizedBox(height: 16),
-                      _GrowthEntryCard(
-                        onOpenHouse: _openHouse,
-                        onOpenReport: _openLearningReport,
-                      ),
-                      if (home.wordStats != null) ...[
-                        const SizedBox(height: 16),
-                        _WordStatsCard(
-                          stats: home.wordStats!,
-                          onOpen: _openWords,
-                        ),
-                      ],
-                      if (hasPlaylists) ...[
-                        const SizedBox(height: 16),
-                        _PlaylistSection(
-                          playlists: home.playlists,
-                          homePlaylist: home.homePlaylist,
-                          onOpen: _openPlaylist,
-                        ),
-                      ],
-                      const SizedBox(height: 16),
-                      _LevelProgressCard(home: home),
-                      const SizedBox(height: 16),
-                      _RhythmCard(home: home),
-                      const SizedBox(height: 20),
-                      _RecommendationSection(
-                        items: home.recommendations,
-                        onOpen: (item) => _openContent(context, item),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ),
+            // ── 今日计划卡片（固定高度，横向滑动）───────────────
+            // 原版 `childHomeItemRecycle`：RecyclerView 横向，
+            // 卡片区占满标题行到屏幕底部的剩余高度，无垂直滚动。
+            Expanded(
+              child: home.plan.tasks.isNotEmpty
+                  ? TodayPlanMosaic(
+                      tasks: home.plan.tasks,
+                      busy: _busyTask,
+                      onPlay: _playTask,
+                      onSwap: _swapTask,
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ],
         ),
       ),
     );
-  }
-
-  /// 原版 `tvTitle`（`\ 25565656566`）是服务端下发的标题；
-  /// 单机版由本地计划合成一个等价文案（带日期，孩子能看出「今天是哪天」）。
-  String _todayTitle(HomeData home) => '今天的成长计划 · ${dateLabel(home.plan.date)}';
-
-  /// 今日卡片行高。
-  ///
-  /// 原版卡片比例 `W,215:200`，且每个 item 有 `layout_marginTop=8dp`。
-  /// 宽度按屏幕可用宽给一个稳定的值（手机上一屏露出 ≈1.6 张卡，引导横滑）。
-  double _cardHeight(BuildContext context) {
-    final w = MediaQuery.sizeOf(context).width;
-    final cardW = (w * 0.62).clamp(180.0, 320.0);
-    return cardW / UkidsChildAspect.todayCard +
-        UkidsChildSize.cardShadowReveal;
-  }
-
-  void _openContent(BuildContext context, ContentItem item) {
-    final profile = AppScope.read(context).activeProfile;
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => ContentDetailScreen(
-          contentId: item.id,
-          profileId: profile?.id,
-          initial: item,
-        ),
-      ),
-    );
-  }
-
-  Future<void> _openPlaylist(PlaylistSummary playlist) async {
-    final state = AppScope.read(context);
-    final profile = state.activeProfile;
-    if (profile == null) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => PlaylistDetailScreen(
-          playlistId: playlist.id,
-          profileId: profile.id,
-          initial: playlist,
-        ),
-      ),
-    );
-    if (mounted) {
-      try {
-        await state.loadHome(silent: true);
-      } catch (_) {}
-    }
   }
 }
 
-class _DailyReminderBanner extends StatelessWidget {
-  const _DailyReminderBanner({
-    required this.pendingTasks,
-    required this.onStart,
-    required this.onDismiss,
+/// 标题行右侧的紧凑图标按钮。
+///
+/// 标题行只有 21.1dp 高，不能用 `IconButton`（最小 48dp 会撑破）。
+class _TitleRowButton extends StatelessWidget {
+  const _TitleRowButton({
+    required this.tooltip,
+    required this.icon,
+    required this.onTap,
   });
 
-  final int pendingTasks;
-  final VoidCallback onStart;
-  final VoidCallback onDismiss;
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return SoftCard(
-      // 提醒卡底色/描边走色板：写死浅黄会在深色主题下变成刺眼的白卡。
-      color: context.palette.warningSurface,
-      border: Border.all(color: context.palette.warningBorder),
-      padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: context.palette.accent.withValues(alpha: 0.20),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(
-              Icons.notifications_active_rounded,
-              color: context.palette.brandPrimary,
-              size: 21,
-            ),
+    return Tooltip(
+      message: tooltip,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          width: UkidsChildSize.titleRowHeight,
+          height: UkidsChildSize.titleRowHeight,
+          child: Icon(
+            icon,
+            size: 15,
+            color: UkidsChildColors.inkSoft,
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('今天的计划还没完成', style: theme.textTheme.titleSmall),
-                const SizedBox(height: 2),
-                Text(
-                  '还剩 $pendingTasks 项。和孩子一起完成，比追进度更重要。',
-                  style: theme.textTheme.labelSmall,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          FilledButton(onPressed: onStart, child: const Text('继续')),
-          IconButton(
-            tooltip: '今天先不提醒',
-            onPressed: onDismiss,
-            icon: Icon(
-              Icons.close_rounded,
-              size: 19,
-              color: context.palette.textSecondary,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _PlaylistSection extends StatelessWidget {
-  const _PlaylistSection({
-    required this.playlists,
-    required this.homePlaylist,
-    required this.onOpen,
-  });
+/// 今日页标题行右侧的学习进度。
+///
+/// 原版结构（`childTodayStudyProgress`）：
+/// ```
+/// [今日有效看0/15分钟，有效听0/30分钟]  [进度条 20.9×4.8]  [0%]
+/// ```
+class _StudyProgress extends StatelessWidget {
+  const _StudyProgress({required this.quota, required this.plan});
 
-  final List<PlaylistSummary> playlists;
-  final PlaylistSummary? homePlaylist;
-  final Future<void> Function(PlaylistSummary playlist) onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final homeId = homePlaylist?.id ?? '';
-    final others = playlists.where((p) => p.id != homeId).toList();
-    return SoftCard(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: context.palette.brandPrimary,
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Icon(
-                  Icons.queue_music_rounded,
-                  color: context.palette.accent,
-                  size: 19,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('家庭播单', style: theme.textTheme.titleLarge),
-                    Text('家长整理好的连续播放清单', style: theme.textTheme.labelSmall),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          if (homePlaylist != null) ...[
-            const SizedBox(height: 12),
-            TvFocus(
-              borderRadius: 18,
-              onTap: () => onOpen(homePlaylist!),
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color(0xFF244E3B), Color(0xFF3F7059)],
-                  ),
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Row(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: SizedBox(
-                        width: 88,
-                        height: 62,
-                        child: NetworkCover(
-                          url: homePlaylist!.coverUrl,
-                          radius: 12,
-                          icon: Icons.queue_music_rounded,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '今天的固定播单',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: context.palette.accent,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            homePlaylist!.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: Colors.white,
-                            ),
-                          ),
-                          Text(
-                            '${homePlaylist!.itemCount} 集 · ${durationLabel(homePlaylist!.totalDurationSec)}',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: Colors.white70,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Icon(
-                      Icons.play_circle_fill_rounded,
-                      color: context.palette.accent,
-                      size: 34,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-          if (others.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final cardWidth = constraints.maxWidth >= 620
-                    ? (constraints.maxWidth - 12) / 2
-                    : constraints.maxWidth;
-                return Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
-                  children: [
-                    for (final playlist in others)
-                      SizedBox(
-                        width: cardWidth,
-                        child: TvFocus(
-                          borderRadius: 16,
-                          onTap: () => onOpen(playlist),
-                          child: Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: context.palette.surfaceSecondary,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: context.palette.borderDefault,
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                SizedBox(
-                                  width: 64,
-                                  height: 48,
-                                  child: NetworkCover(
-                                    url: playlist.coverUrl,
-                                    radius: 10,
-                                    icon: Icons.queue_music_rounded,
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        playlist.name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.titleSmall,
-                                      ),
-                                      Text(
-                                        '${playlist.itemCount} 集 · ${durationLabel(playlist.totalDurationSec)}',
-                                        style: theme.textTheme.labelSmall,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Icon(
-                                  Icons.chevron_right_rounded,
-                                  color: context.palette.textSecondary,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                );
-              },
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// 「3/5 已完成」小胶囊，跟在今日标题后面。
-/// 原版没这个元素（服务端直接下发标题），但不显示进度孩子就不知道还剩多少，
-/// 因此以最轻的形式补上：12sp / 无底 / 仅文字 + 进度点。
-class _PlanProgressBadge extends StatelessWidget {
-  const _PlanProgressBadge({required this.plan});
-
+  final QuotaPair quota;
   final DailyPlan plan;
 
   @override
   Widget build(BuildContext context) {
-    final done = plan.requiredDone;
-    final total = plan.requiredCount;
-    final complete = plan.completed;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: complete
-            ? UkidsChildColors.brand.withValues(alpha: 0.10)
-            : UkidsChildColors.cardBg,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            complete ? Icons.check_circle_rounded : Icons.timelapse_rounded,
-            size: 13,
-            color: complete ? UkidsChildColors.brand : UkidsChildColors.inkSoft,
-          ),
-          const SizedBox(width: 4),
-          Text(
-            complete ? '今日完成' : '$done/$total',
-            style: TextStyle(
-              fontSize: UkidsChildType.caption,
-              fontWeight: FontWeight.w700,
-              color: complete
-                  ? UkidsChildColors.brand
-                  : UkidsChildColors.inkSoft,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+    // 百分比：优先用计划的完成度。
+    final pct = plan.requiredCount == 0
+        ? 0
+        : (plan.requiredDone * 100 / plan.requiredCount).round();
 
-/// 今日页的成长入口：小屋 + 启蒙报告。
-/// 孩子每天开首页就能看到，比藏在「我的」里更容易形成习惯。
-class _GrowthEntryCard extends StatelessWidget {
-  const _GrowthEntryCard({
-    required this.onOpenHouse,
-    required this.onOpenReport,
-  });
+    // Quota 的字段：`usedSec`（已用秒）/ `dailyMin`（每日额度分钟）
+    final videoUsed = (quota.video.usedSec / 60).floor();
+    final videoLimit = quota.video.dailyMin;
+    final audioUsed = (quota.audio.usedSec / 60).floor();
+    final audioLimit = quota.audio.dailyMin;
 
-  final VoidCallback onOpenHouse;
-  final VoidCallback onOpenReport;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return SoftCard(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('我的成长', style: theme.textTheme.titleLarge),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _EntryButton(
-                  icon: Icons.park_rounded,
-                  label: '成长小屋',
-                  color: context.palette.brandPrimary,
-                  onTap: onOpenHouse,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _EntryButton(
-                  icon: Icons.insights_rounded,
-                  label: '启蒙报告',
-                  color: context.palette.categoryPurple,
-                  onTap: onOpenReport,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _EntryButton extends StatelessWidget {
-  const _EntryButton({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return TvFocus(
-      borderRadius: 14,
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: color.withValues(alpha: 0.20)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: color, size: 22),
-            const SizedBox(height: 6),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-                color: color,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _WordStatsCard extends StatelessWidget {
-  const _WordStatsCard({required this.stats, required this.onOpen});
-  final WordStats stats;
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return SoftCard(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text('我的词汇', style: theme.textTheme.titleLarge),
-              const Spacer(),
-              TextButton(onPressed: onOpen, child: const Text('词句库')),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _MiniStat(
-                  value: '${stats.learning}',
-                  label: '学习中',
-                  color: context.palette.categoryPurple,
-                ),
-              ),
-              Expanded(
-                child: _MiniStat(
-                  value: '${stats.mastered}',
-                  label: '已掌握',
-                  color: context.palette.brandPrimary,
-                ),
-              ),
-              Expanded(
-                child: _MiniStat(
-                  value: '${stats.due}',
-                  label: '待复习',
-                  color: context.palette.error,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          AppProgressBar(value: stats.masteredPct, height: 8),
-          const SizedBox(height: 6),
-          Text(
-            stats.due > 0
-                ? '今天有 ${stats.due} 个词等你复习'
-                : '当前级别共 ${stats.total} 个词',
-            style: theme.textTheme.labelSmall,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MiniStat extends StatelessWidget {
-  const _MiniStat({
-    required this.value,
-    required this.label,
-    required this.color,
-  });
-  final String value;
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
       children: [
-        Text(
-          value,
-          style: theme.textTheme.headlineSmall?.copyWith(
-            color: color,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-        Text(label, style: theme.textTheme.labelSmall),
-      ],
-    );
-  }
-}
-
-class _QuotaCard extends StatelessWidget {
-  const _QuotaCard({required this.pair});
-  final QuotaPair pair;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return SoftCard(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text('今天的时间额度', style: theme.textTheme.titleLarge),
-              const Spacer(),
-              Pill(
-                label: '按有效观看计时',
-                color: context.palette.textSecondary,
-                compact: true,
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          _QuotaRow(quota: pair.video),
-          const SizedBox(height: 14),
-          _QuotaRow(quota: pair.audio),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(11),
-            decoration: BoxDecoration(
-              color: context.palette.surfaceSecondary,
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.info_outline_rounded,
-                  size: 16,
-                  color: context.palette.textSecondary,
-                ),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: Text(
-                    '视频和音频分开计算。暂停或切到后台不会继续计时。',
-                    style: theme.textTheme.labelSmall,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _QuotaRow extends StatelessWidget {
-  const _QuotaRow({required this.quota});
-  final Quota quota;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = mediaColor(quota.mediaType);
-    final unlimited = quota.unlimited;
-    final usedMin = quota.usedSec / 60;
-    final allowanceMin = (quota.dailySec + quota.bonusSec) / 60;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.22),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                mediaIcon(quota.mediaType),
-                size: 17,
-                color: context.palette.textPrimary,
-              ),
-            ),
-            const SizedBox(width: 9),
-            Text(quota.label, style: theme.textTheme.titleSmall),
-            const Spacer(),
-            Text(
-              unlimited
-                  ? '不限时'
-                  : '还剩 ${quotaRemainingLabel(quota.remainingSec)}',
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: unlimited || quota.remainingSec > 0
-                    ? context.palette.brandPrimary
-                    : context.palette.error,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 7),
-        AppProgressBar(value: quota.progress, color: color, height: 7),
-        const SizedBox(height: 5),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                unlimited
-                    ? '已用 ${minutesLabel(usedMin)}'
-                    : '已用 ${minutesLabel(usedMin)} / ${minutesLabel(allowanceMin)}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall,
-              ),
-            ),
-            if (!unlimited)
-              Text(
-                '单次 ${(quota.sessionSec / 60).round()} 分钟',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall,
-              ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _LevelProgressCard extends StatelessWidget {
-  const _LevelProgressCard({required this.home});
-  final HomeData home;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final progress = home.progress;
-    final level = home.level;
-    return SoftCard(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text('本级别成长', style: theme.textTheme.titleLarge),
-              const Spacer(),
-              Pill(
-                label: level.code,
-                color: stageColor(level.stage),
-                compact: true,
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              ProgressRing(
-                value: progress.percent / 100,
-                size: 92,
-                stroke: 9,
-                color: stageColor(level.stage),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '${progress.percent}%',
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    Text('完成度', style: theme.textTheme.labelSmall),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 18),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(level.name, style: theme.textTheme.titleMedium),
-                    const SizedBox(height: 4),
-                    Text(
-                      '核心内容每部看/听 3 次计为熟练。当前 ${progress.views}/${progress.targetViews} 次。',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: 9),
-                    Text(
-                      level.description,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          if (home.nextLevel != null) ...[
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Icon(
-                  Icons.flag_rounded,
-                  size: 16,
-                  color: stageColor(home.nextLevel!.stage),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    '下一站 ${home.nextLevel!.code} · ${home.nextLevel!.name}',
-                    style: theme.textTheme.labelSmall,
-                  ),
-                ),
-                Text(
-                  '${progress.percent >= 100 ? '已达标' : '还差 ${progress.targetViews - progress.views} 次'}',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: context.palette.success,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _RhythmCard extends StatelessWidget {
-  const _RhythmCard({required this.home});
-  final HomeData home;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final level = home.level;
-    return SoftCard(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('这个阶段的小目标', style: theme.textTheme.titleLarge),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: StatTile(
-                  value: '${level.targetVideoMin}′',
-                  label: '每日动画参考',
-                  icon: Icons.ondemand_video_rounded,
-                  color: AppColors.chartVideo,
-                  compact: true,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: StatTile(
-                  value: '${level.targetAudioMin}′',
-                  label: '每日熏听参考',
-                  icon: Icons.headphones_rounded,
-                  color: context.palette.categoryPurple,
-                  compact: true,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: StatTile(
-                  value: '${level.wordTarget}',
-                  label: '阶段词量',
-                  icon: Icons.abc_rounded,
-                  color: context.palette.brandPrimary,
-                  compact: true,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: StatTile(
-                  value: '${level.hoursTarget}h',
-                  label: '累计输入',
-                  icon: Icons.schedule_rounded,
-                  color: context.palette.success,
-                  compact: true,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            '参考目标来自公开分级信息，仅作家庭节奏参考；以孩子的状态为准，不追进度。',
-            style: theme.textTheme.labelSmall,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ContinueCard extends StatelessWidget {
-  const _ContinueCard({required this.item, required this.onPlay});
-  final ContinueItem item;
-  final VoidCallback onPlay;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return TvFocus(
-      borderRadius: 24,
-      onTap: onPlay,
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF244E3B), Color(0xFF3F7059)],
-          ),
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: [
-            BoxShadow(
-              color: context.palette.brandPrimary.withValues(alpha: 0.25),
-              blurRadius: 24,
-              offset: const Offset(0, 12),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: SizedBox(
-                width: 108,
-                height: 74,
-                child: NetworkCover(
-                  url: item.coverUrl,
-                  radius: 16,
-                  icon: mediaIcon(item.mediaType),
-                ),
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '接着上次继续',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: context.palette.accent,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    item.episodeTitle,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: Colors.white,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 5),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: AppProgressBar(
-                          value: item.progress,
-                          height: 4,
-                          color: context.palette.accent,
-                          background: Colors.white.withValues(alpha: 0.18),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        '${minutesLabel(item.positionSec / 60)} / ${minutesLabel(item.durationSec / 60)}',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: Colors.white70,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 10),
-            Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                color: context.palette.accent,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.play_arrow_rounded,
-                color: context.palette.textPrimary,
-                size: 28,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _RecommendationSection extends StatelessWidget {
-  const _RecommendationSection({required this.items, required this.onOpen});
-  final List<ContentItem> items;
-  final ValueChanged<ContentItem> onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    if (items.isEmpty) return const SizedBox.shrink();
-    return SoftCard(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SectionHeader(
-            title: '也许你会喜欢',
-            subtitle: '按当前级别和最近观看挑的，今天看过的不会重复出现',
-            icon: Icons.auto_awesome_rounded,
-            action: Text(
-              '${items.length} 个',
-              style: Theme.of(context).textTheme.labelSmall,
-            ),
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            height: 214,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: items.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 12),
-              itemBuilder: (context, index) => SizedBox(
-                width: 158,
-                child: _MiniContentCard(
-                  item: items[index],
-                  onTap: () => onOpen(items[index]),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MiniContentCard extends StatelessWidget {
-  const _MiniContentCard({required this.item, required this.onTap});
-  final ContentItem item;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return TvFocus(
-      borderRadius: 18,
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AspectRatio(
-            aspectRatio: 1.35,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                NetworkCover(
-                  url: item.coverUrl,
-                  radius: 16,
-                  icon: mediaIcon(item.type),
-                ),
-                Positioned(
-                  left: 8,
-                  top: 8,
-                  child: Pill(
-                    label: item.levelCode,
-                    color: item.isVideo
-                        ? context.palette.dataGoldStrong
-                        : context.palette.categoryPurple,
-                    // 封面浮标：底色必须是不透明表面色。
-                    background: context.palette.surfaceRaised.withValues(
-                      alpha: 0.9,
-                    ),
-                    compact: true,
-                  ),
-                ),
-                Positioned(
-                  right: 8,
-                  bottom: 8,
-                  child: Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.38),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      mediaIcon(item.type),
-                      size: 18,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            item.title,
+        Expanded(
+          child: Text(
+            '今日有效看$videoUsed/$videoLimit分钟，有效听$audioUsed/$audioLimit分钟',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleSmall,
+            style: const TextStyle(
+              fontSize: UkidsChildType.cardSubtitle,
+              color: UkidsChildColors.inkSoft,
+              height: 1.0,
+            ),
           ),
-          const SizedBox(height: 3),
-          Text(
-            '${item.isVideo ? '动画' : '音频'} · ${item.episodeCount} 集',
-            style: theme.textTheme.labelSmall,
+        ),
+        const SizedBox(width: 8),
+        // 进度条 20.9×4.8dp（轨道灰 #D9D9D9，实测 `todayStudyProgressView`）
+        Container(
+          width: UkidsChildSize.progressBarWidth,
+          height: UkidsChildSize.progressBarHeight,
+          decoration: BoxDecoration(
+            color: const Color(0xFFD9D9D9),
+            borderRadius: BorderRadius.circular(3),
           ),
-        ],
-      ),
+          child: FractionallySizedBox(
+            alignment: Alignment.centerLeft,
+            widthFactor: (pct / 100).clamp(0.0, 1.0),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: UkidsChildColors.brand,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          '$pct%',
+          style: const TextStyle(
+            fontSize: UkidsChildType.cardSubtitle,
+            color: UkidsChildColors.inkSoft,
+            height: 1.0,
+          ),
+        ),
+      ],
     );
   }
 }
