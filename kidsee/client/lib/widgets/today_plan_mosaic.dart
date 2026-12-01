@@ -54,50 +54,42 @@ class TodayPlanMosaic extends StatelessWidget {
   Widget build(BuildContext context) {
     if (tasks.isEmpty) return const SizedBox.shrink();
 
-    // 原版卡片尺寸（实测，dp）：
-    //   宽 250.3 / 高 225.4，卡间距 9.7。
-    // 但「宽高」随屏幕密度变，只有**宽高比恒定**（踩坑记录 §七）。
-    // 这里按可用高度反推卡宽，保证卡片高度铺满内容区、比例不变。
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final availW = constraints.maxWidth;
-        final availH = constraints.maxHeight.isFinite
-            ? constraints.maxHeight
-            : MediaQuery.sizeOf(context).height;
+    // 原版卡片是**固定尺寸**（不随屏幕伸缩）：
+    //   卡片宽 206.6 = 封面(84×1.984) + 内缩 20×2
+    //   卡片高 182.3 = 标题 39.1 + 间隙 8 + 封面 84 + 间隙 8 + 内容 35.1 + 底部 8
+    final cardW = UkidsChildSize.cardCoverHeight * UkidsChildRatio.coverAspect + UkidsChildSize.cardPaddingH * 2;
+    final cardH = UkidsChildSize.cardTitleRowHeight +
+        UkidsChildSize.cardCoverMarginTop +
+        UkidsChildSize.cardCoverHeight +
+        UkidsChildSize.cardCoverMarginTop +
+        UkidsChildSize.cardContentHeight +
+        UkidsChildSize.cardCoverMarginTop;
 
-        // 原版卡宽高比 = 250.3 / 225.4 = 1.110。
-        final cardW = availH * UkidsChildRatio.cardAspect;
-
-        // 卡片取「按高反推的宽」和「可用宽」的较小者，防止超宽。
-        final w = cardW < availW ? cardW : availW;
-        final cardH = w / UkidsChildRatio.cardAspect;
-
-        return SizedBox(
-          height: cardH,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            // 原版：第一张卡左边距 ~15dp，卡间距 9.7dp。
-            padding: const EdgeInsets.symmetric(
-              horizontal: UkidsChildSize.cardPaddingH,
-            ),
-            itemCount: tasks.length,
-            separatorBuilder: (_, _) =>
-                const SizedBox(width: UkidsChildSize.shelfItemGap + 4),
-            itemBuilder: (context, index) {
-              final task = tasks[index];
-              return TodayCard(
-                task: task,
-                width: w,
-                height: cardH,
-                busy: busy,
-                onTap: () => onPlay(task),
-                onLongPress:
-                    (busy || onSwap == null) ? null : () => onSwap!(task),
-              );
-            },
-          ),
-        );
-      },
+    return SizedBox(
+      height: cardH,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        // 原版：卡片区左边距 44.3dp，卡间隙 10.3dp。
+        padding: EdgeInsets.only(
+          left: MediaQuery.sizeOf(context).width * UkidsChildRatio.cardRowLeft,
+        ),
+        itemCount: tasks.length,
+        separatorBuilder: (_, _) => SizedBox(
+          width: cardW * UkidsChildRatio.cardGap,
+        ),
+        itemBuilder: (context, index) {
+          final task = tasks[index];
+          return TodayCard(
+            task: task,
+            width: cardW,
+            height: cardH,
+            busy: busy,
+            onTap: () => onPlay(task),
+            onLongPress:
+                (busy || onSwap == null) ? null : () => onSwap!(task),
+          );
+        },
+      ),
     );
   }
 }
@@ -126,8 +118,17 @@ class TodayCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final w = width ?? UkidsChildSize.tabBarWidth;
-    final h = height ?? w / UkidsChildRatio.cardAspect;
+    // 卡片是「内容驱动」的固定尺寸（与屏幕密度无关），内部各段都是固定 dp：
+    //   标题行 39.1 + 间隙 8 + 封面 84 + 间隙 8 + 内容 35.1 + 底部留白 8 = 182.2
+    //   封面宽 = 高 84 × 宽高比 1.984 = 166.6，卡片宽 = 封面宽 + 内缩 20×2。
+    final w = width ?? (UkidsChildSize.cardCoverHeight * UkidsChildRatio.coverAspect + UkidsChildSize.cardPaddingH * 2);
+    final h = height ??
+        (UkidsChildSize.cardTitleRowHeight +
+            UkidsChildSize.cardCoverMarginTop +
+            UkidsChildSize.cardCoverHeight +
+            UkidsChildSize.cardCoverMarginTop +
+            UkidsChildSize.cardContentHeight +
+            UkidsChildSize.cardCoverMarginTop);
 
     return SizedBox(
       width: w,
@@ -138,52 +139,61 @@ class TodayCard extends StatelessWidget {
           onTap: busy ? null : onTap,
           onLongPress: busy ? null : onLongPress,
           borderRadius: BorderRadius.circular(UkidsChildRadius.card),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // ── 1. 标题行「成长计划 ›」（实测高 29.1dp）────────
-              SizedBox(
-                height: UkidsChildSize.cardTitleRowHeight,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        _titleOf(task),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: UkidsChildType.cardHeader,
-                          fontWeight: FontWeight.w700,
-                          fontFamily: UkidsChildFont.bold,
-                          color: UkidsChildColors.ink,
-                          height: 1.0,
+          // 内容区左右内缩 20dp（原版 69.4 - 49.4）。
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: UkidsChildSize.cardPaddingH,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // ── 1. 标题行「成长计划 ›」（实测高 39.1dp）────
+                SizedBox(
+                  height: UkidsChildSize.cardTitleRowHeight,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            _titleOf(task),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: UkidsChildType.cardHeader,
+                              fontWeight: FontWeight.w700,
+                              fontFamily: UkidsChildFont.bold,
+                              color: UkidsChildColors.ink,
+                              height: 1.0,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 4),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      size: UkidsChildSize.moreIconSize + 4,
-                      color: UkidsChildColors.inkMuted,
-                    ),
-                  ],
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: UkidsChildSize.moreIconSize,
+                        color: UkidsChildColors.inkMuted,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
 
-              // ── 2. 圆角封面图（距标题 6dp）──────────────────
-              const SizedBox(height: UkidsChildSize.cardCoverMarginTop),
-              Expanded(child: _Cover(task: task)),
+                // ── 2. 圆角封面图（距标题 8dp，固定高 84dp）────
+                const SizedBox(height: UkidsChildSize.cardCoverMarginTop),
+                AspectRatio(
+                  aspectRatio: UkidsChildRatio.coverAspect,
+                  child: _Cover(task: task),
+                ),
 
-              // ── 3. 底部文字（距封面 6dp）────────────────────
-              const SizedBox(height: UkidsChildSize.cardCoverMarginTop),
-              SizedBox(
-                height: UkidsChildSize.cardContentHeight,
-                child: _CardText(task: task),
-              ),
-
-              // ── 完成遮罩（覆盖在封面区）────────────────────
-              // 完成遮罩单独用 Stack 叠在封面上，见下方。
-            ],
+                // ── 3. 底部文字（距封面 8dp，高 35.1dp）───────
+                const SizedBox(height: UkidsChildSize.cardCoverMarginTop),
+                SizedBox(
+                  height: UkidsChildSize.cardContentHeight,
+                  child: _CardText(task: task),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -201,17 +211,15 @@ class _Cover extends StatelessWidget {
   Widget build(BuildContext context) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(UkidsChildRadius.cover),
-      child: SizedBox.expand(
-        child: task.coverUrl.isNotEmpty
-            ? Image.network(
-                task.coverUrl,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => _placeholder(),
-                loadingBuilder: (context, child, progress) =>
-                    progress == null ? child : _placeholder(),
-              )
-            : _placeholder(),
-      ),
+      child: task.coverUrl.isNotEmpty
+          ? Image.network(
+              task.coverUrl,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => _placeholder(),
+              loadingBuilder: (context, child, progress) =>
+                  progress == null ? child : _placeholder(),
+            )
+          : _placeholder(),
     );
   }
 

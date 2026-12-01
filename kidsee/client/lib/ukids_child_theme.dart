@@ -176,27 +176,37 @@ abstract final class UkidsChildSize {
   static const progressBarHeight = 4.8;
 
   /* ---------------- 卡片内（**固定**，与卡宽无关的部分）------ */
+  //
+  // 全部来自 `_compare/_orig_today_check.xml`（真机 uiautomator dump，最权威）：
+  //   卡片本体 BgView  w=206.6 h=182.3（宽高比 1.133）
+  //   标题行 TitleBtn   内缩 20，高 39.1
+  //   封面 CoverView     内缩 20，高 84.0（宽高比 166.6/84 = 1.984）
+  //   内容 ContentLayout 内缩 20，高 35.1
+  //   播放图标 ItemIcon  32×32
 
-  /// 卡片左右内边距 15.1dp（实测）。
-  static const cardPaddingH = 15.1;
+  /// 卡片内容左右内边距 20dp（69.4 - 49.4）。
+  static const cardPaddingH = 20.0;
 
-  /// 标题区高 29.2dp（实测）。
-  static const cardTitleRowHeight = 29.2;
+  /// 标题区高 39.1dp（`itemChildTodayTitleBtn`）。
+  static const cardTitleRowHeight = 39.1;
 
-  /// More 图标 12dp（实测）。
-  static const moreIconSize = 12.0;
+  /// More 图标 16dp（`itemChildTodayMoreIcon`）。
+  static const moreIconSize = 16.0;
 
-  /// 卡片内容区高 26.9dp（实测）。
-  static const cardContentHeight = 26.9;
+  /// 卡片内容区高 35.1dp（`itemChildTodayContentLayout`）。
+  static const cardContentHeight = 35.1;
 
-  /// 卡片右下角图标 24dp（实测）。
-  static const cardCornerIcon = 24.0;
+  /// 封面高 84dp（`itemChildTodayCoverView`）。
+  static const cardCoverHeight = 84.0;
 
-  /// 阴影层底部露出 7.4dp（实测）。
-  static const cardShadowReveal = 7.4;
+  /// 卡片右下角图标 32dp（`itemChildTodayItemIcon`）。
+  static const cardCornerIcon = 32.0;
 
-  /// 封面上边距（相对标题区底）：126.6 - 120.6 = 6dp。
-  static const cardCoverMarginTop = 6.0;
+  /// 阴影层底部露出 10dp（192.3 - 182.3）。
+  static const cardShadowReveal = 10.0;
+
+  /// 标题行底到封面顶的间隙 8dp（169.1 - 161.1）。
+  static const cardCoverMarginTop = 8.0;
 
   /* ---------------- 探索页 ---------------- */
 
@@ -214,31 +224,30 @@ abstract final class UkidsChildSize {
 ///
 /// 这些是从真机实测反推的，换设备会自动适配。
 abstract final class UkidsChildRatio {
-  /// 卡片宽高比（实测 1.110–1.133，取 1.11）。
-  static const cardAspect = 1.11;
+  /// 卡片宽高比 = 宽 / 高（实测 206.6 / 182.3 = 1.133）。
+  static const cardAspect = 206.6 / 182.3;
 
-  /// 卡片区左边距占屏幕宽的比例。
+  /// 第一张卡片的左边距占屏幕宽的比例。
   ///
-  /// 原版截图（`_screenshots/1.jpg`，有效区 2204px = 630dp）量得：
-  /// 卡 1 中心约在 x=560px（160dp），卡宽约 115dp。
-  /// 左边距 = (630 - 4×115 - 3×8) / 2 ≈ 23dp  →  23/630 = 0.036
-  static const cardRowLeft = 0.036;
+  /// 实测（792dp 横屏）：卡片 ShadowView x=49.4。
+  ///   49.4 / 792 = 0.0624。
+  static const cardRowLeft = 49.4 / 792.0;
 
-  /// 卡片之间间距占屏幕宽的比例。
+  /// 卡片之间间距（卡间隙 10.3dp，占卡片宽的比例）。
   ///
-  /// 原版截图量得：卡间距约 8dp（几乎贴着），屏宽 630dp。
-  ///   8 / 630 = **0.013**
-  static const cardGap = 0.013;
+  /// 实测：卡 1 x=49.4，卡 2 x=266.3，卡片宽 206.6。
+  ///   间隙 = 266.3 - 49.4 - 206.6 = 10.3dp。
+  ///   相对卡片宽：10.3 / 206.6 = 0.0498。
+  static const cardGap = 10.3 / 206.6;
 
-  /// 一屏露出几张卡。
+  /// 一屏露出约 3.7 张卡（实测：完整 3 张 + 第 4 张露 92dp）。
   ///
-  /// **原版截图直接数的**（`_screenshots/1.jpg`）：
-  /// 画面里完整并列 **4 张卡**（成长计划 / 拓展动画 / 熏听复习 / 开口挑战）。
-  /// 不像之前我自己猜的 3.42 张。
-  static const cardsPerViewport = 4.0;
+  /// 卡片区宽 747.7，卡片宽 206.6，间隙 10.3：
+  ///   747.7 = 3 × 206.6 + 3 × 10.3 + 92（第 4 张露出部分）。
+  static const cardsPerViewport = 3.7;
 
-  /// 封面宽高比：220 / 151.4 = 1.453。
-  static const coverAspect = 220.0 / 151.4;
+  /// 封面宽高比 = 宽 / 高（实测 166.6 / 84.0 = 1.984）。
+  static const coverAspect = 166.6 / 84.0;
 }
 
 /// 宽高比别名（保持向后兼容）。

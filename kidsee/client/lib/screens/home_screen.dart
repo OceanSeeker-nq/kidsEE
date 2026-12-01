@@ -324,17 +324,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
             // ── 今日计划卡片（固定高度，横向滑动）───────────────
             // 原版 `childHomeItemRecycle`：RecyclerView 横向，
-            // 卡片区占满标题行到屏幕底部的剩余高度，无垂直滚动。
-            Expanded(
-              child: home.plan.tasks.isNotEmpty
-                  ? TodayPlanMosaic(
-                      tasks: home.plan.tasks,
-                      busy: _busyTask,
-                      onPlay: _playTask,
-                      onSwap: _swapTask,
-                    )
-                  : const SizedBox.shrink(),
-            ),
+            // 卡片是固定尺寸（206.6×182.2），不是铺满剩余高度。
+            if (home.plan.tasks.isNotEmpty)
+              TodayPlanMosaic(
+                tasks: home.plan.tasks,
+                busy: _busyTask,
+                onPlay: _playTask,
+                onSwap: _swapTask,
+              ),
           ],
         ),
       ),

@@ -573,30 +573,25 @@ class _ChildShellState extends State<ChildShell> with WidgetsBindingObserver {
     // 原版 `activity_new_children_home_layout.xml`：
     // 全屏 #FFFBF4，顶部悬浮栏（头像 / 胶囊 Tab / 搜索+家长），
     // 下面是内容区。没有底部导航、没有侧栏。
-    // 不给顶部加 SafeArea：原版是**全屏绘制 + 沉浸式**，
-    // 顶栏直接贴在 y=0（状态栏叠在上面）——
-    // 实测原版 Tab 胶囊 y=18，如果套 SafeArea 会被推到 y=58。
-    // 只保留左右（刘海屏横屏时两侧有安全区）。
+    // 原版是**沉浸式全屏**：状态栏隐藏，内容顶到屏幕边缘，
+    // 没有任何 SafeArea 边距（见 `_compare/orig-today.png`，
+    // 卡片区 x=44.3 就是从屏幕左边缘算的）。所以四边都不套 SafeArea。
     return Scaffold(
       backgroundColor: UkidsChildColors.bg,
-      body: SafeArea(
-        top: false,
-        bottom: false,
-        child: Column(
-          children: [
-            ChildHomeTopBar(
-              profile: state.activeProfile,
-              levelLabel: levelLabel,
-              selected: state.childTab,
-              onSelect: state.setChildTab,
-              onSearch: _openSearch,
-              onParent: () => _openParent(context),
-              menuBuilder: _avatarMenuItems,
-              onAvatarMenuItem: _handleAvatarMenu,
-            ),
-            Expanded(child: body),
-          ],
-        ),
+      body: Column(
+        children: [
+          ChildHomeTopBar(
+            profile: state.activeProfile,
+            levelLabel: levelLabel,
+            selected: state.childTab,
+            onSelect: state.setChildTab,
+            onSearch: _openSearch,
+            onParent: () => _openParent(context),
+            menuBuilder: _avatarMenuItems,
+            onAvatarMenuItem: _handleAvatarMenu,
+          ),
+          Expanded(child: body),
+        ],
       ),
     );
   }
