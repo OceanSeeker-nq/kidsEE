@@ -141,26 +141,27 @@ class _TodayCardState extends State<TodayCard> {
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                Color.lerp(tone.bg, Colors.white, 0.06)!,
+                Color.lerp(tone.bg, Colors.white, 0.04)!,
                 tone.bg,
-                Color.lerp(tone.bg, Colors.black, 0.04)!,
+                Color.lerp(tone.bg, Colors.black, 0.03)!,
               ],
               stops: const [0, 0.55, 1],
             ),
             boxShadow: [
-              // 悬浮感靠「一层很淡的彩色柔光 + 一层极浅的贴地影」。
-              // 设计规范里卡片阴影是 E1：blur 20–30、offset 8–12、透明度 ≤8%，
-              // 阴影一重就脏，反而不高级。
+              // 原版最关键的立体结构：卡片下面垫一层"同色更深"的实体边，
+              // 像一块有厚度的积木浮在米色背景上。这一层必须接近锐边
+              //（blur 很小），做成大模糊就变成普通投影、立刻变平庸。
               BoxShadow(
-                color: tone.shadow.withValues(alpha: 0.16),
-                blurRadius: 24,
-                offset: const Offset(0, 10),
-                spreadRadius: -6,
+                color: tone.shadow,
+                blurRadius: 1.5,
+                offset: const Offset(0, 7),
               ),
+              // 真正的落地柔影，很淡，只负责把卡片和背景分开。
               BoxShadow(
-                color: const Color(0x0D000000),
-                blurRadius: 3,
-                offset: const Offset(0, 1),
+                color: tone.shadow.withValues(alpha: 0.20),
+                blurRadius: 18,
+                offset: const Offset(0, 16),
+                spreadRadius: -4,
               ),
             ],
           ),
@@ -175,9 +176,9 @@ class _TodayCardState extends State<TodayCard> {
                 if (_pressed != value) setState(() => _pressed = value);
               },
               child: Padding(
-                // 参考图里图区左右各缩进约 5% 卡宽，留白比常见卡片小，
-                // 图片才是主角。
-                padding: const EdgeInsets.fromLTRB(12, 11, 12, 12),
+                // 按参考图量出来的比例：左右缩进约占卡宽 8%，
+                // 标题上方留白约 6%，底部留白约 7%。
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -205,7 +206,7 @@ class _TodayCardState extends State<TodayCard> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 6),
 
                     // ── 内嵌图区：纯圆角，不加投影。
                     // 参考图里图片是平贴在卡色上的，多一层影反而把卡切碎了。
@@ -215,7 +216,7 @@ class _TodayCardState extends State<TodayCard> {
                         child: SizedBox.expand(child: _Cover(task: task)),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
 
                     // ── IP 名 / 剧集名 + 右下角图标 ─────────────
                     Row(
@@ -347,22 +348,22 @@ class _CardTone {
 }
 
 const _toneGrowth = _CardTone(
-  Color(0xFF8AC53E),
+  Color(0xFF7DC242),
   UkidsChildColors.white,
   Color(0xF2FFFFFF),
 );
 const _toneExpand = _CardTone(
-  Color(0xFF1FC3A3),
+  Color(0xFF22C3A3),
   UkidsChildColors.white,
   Color(0xF2FFFFFF),
 );
 const _toneListen = _CardTone(
-  Color(0xFF4A6AD8),
+  Color(0xFF4A63D8),
   UkidsChildColors.white,
   Color(0xF2FFFFFF),
 );
 const _toneSpeak = _CardTone(
-  Color(0xFF79C6F0),
+  Color(0xFF5CB8EF),
   UkidsChildColors.white,
   Color(0xF2FFFFFF),
 );
