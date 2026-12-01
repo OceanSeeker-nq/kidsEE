@@ -47,9 +47,13 @@ class TodayPlanMosaic extends StatelessWidget {
     final cardH = UkidsChildSize.cardHeight;
 
     return SizedBox(
-      height: cardH,
+      // 高度 = 卡片本体 + 底部投影留白，否则列表会把卡片下方的阴影裁掉，
+      // 悬浮感就没了。
+      height: cardH + UkidsChildSize.cardShadowRoom,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
+        // 阴影要能画到卡片边界外，不能被滚动视口裁掉。
+        clipBehavior: Clip.none,
         // 第一张卡左边距按屏宽比例，卡间隙同比例。
         padding: EdgeInsets.only(
           left: MediaQuery.sizeOf(context).width * UkidsChildRatio.cardRowLeft,
@@ -60,14 +64,19 @@ class TodayPlanMosaic extends StatelessWidget {
         ),
         itemBuilder: (context, index) {
           final task = tasks[index];
-          return TodayCard(
-            task: task,
-            width: cardW,
-            height: cardH,
-            busy: busy,
-            onTap: () => onPlay(task),
-            onLongPress:
-                (busy || onSwap == null) ? null : () => onSwap!(task),
+          return Padding(
+            padding: const EdgeInsets.only(
+              bottom: UkidsChildSize.cardShadowRoom,
+            ),
+            child: TodayCard(
+              task: task,
+              width: cardW,
+              height: cardH,
+              busy: busy,
+              onTap: () => onPlay(task),
+              onLongPress:
+                  (busy || onSwap == null) ? null : () => onSwap!(task),
+            ),
           );
         },
       ),
@@ -75,8 +84,14 @@ class TodayPlanMosaic extends StatelessWidget {
   }
 }
 
-/// 单张今日卡片：整卡纯色 + 内嵌图区 + 白字。
-class TodayCard extends StatelessWidget {
+/// 单张今日卡片：整卡纯色 + 内嵌图区 + 白字，并做「悬浮」质感。
+///
+/// 立体感是叠出来的，不是一块平铺色：
+/// 1. 左上偏亮 → 右下偏暗的轻微渐变，模拟一束光照在卡面上
+/// 2. 卡片本色的柔和彩色投影，让卡「浮」在米色背景上
+/// 3. 贴地处一圈更实的中性阴影，制造接触感（否则像飘在空中）
+/// 4. 按下时整体缩一点再回弹，手指按下去有回应
+class TodayCard extends StatefulWidget {
   const TodayCard({
     super.key,
     required this.task,
@@ -95,102 +110,176 @@ class TodayCard extends StatelessWidget {
   final double? height;
 
   @override
+  State<TodayCard> createState() => _TodayCardState();
+}
+
+class _TodayCardState extends State<TodayCard> {
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
-    final w = width ?? UkidsChildSize.cardWidth;
-    final h = height ?? UkidsChildSize.cardHeight;
+    final task = widget.task;
+    final w = widget.width ?? UkidsChildSize.cardWidth;
+    final h = widget.height ?? UkidsChildSize.cardHeight;
     final tone = _toneOf(task);
     final (line1, line2) = _linesOf(task);
+    final radius = BorderRadius.circular(UkidsChildRadius.card);
 
     return SizedBox(
       width: w,
       height: h,
-      child: Material(
-        color: tone.bg,
-        borderRadius: BorderRadius.circular(UkidsChildRadius.card),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: busy ? null : onTap,
-          onLongPress: busy ? null : onLongPress,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 12, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // ── 标题行「成长计划 ›」─────────────────────
-                Row(
+      child: AnimatedScale(
+        scale: _pressed ? 0.965 : 1,
+        duration: const Duration(milliseconds: 130),
+        curve: Curves.easeOut,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color.lerp(tone.bg, Colors.white, 0.13)!,
+                tone.bg,
+                Color.lerp(tone.bg, Colors.black, 0.07)!,
+              ],
+              stops: const [0, 0.52, 1],
+            ),
+            boxShadow: [
+              // 彩色投影：用卡片本色压深，比纯黑柔和，儿童向更好看。
+              BoxShadow(
+                color: tone.shadow.withValues(alpha: 0.42),
+                blurRadius: 18,
+                offset: const Offset(0, 9),
+                spreadRadius: -4,
+              ),
+              // 贴地阴影：让卡「坐」在背景上。
+              BoxShadow(
+                color: const Color(0x1F000000),
+                blurRadius: 5,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: radius,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: widget.busy ? null : widget.onTap,
+              onLongPress: widget.busy ? null : widget.onLongPress,
+              onHighlightChanged: (value) {
+                if (_pressed != value) setState(() => _pressed = value);
+              },
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 12, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(
-                        _titleOf(task),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: UkidsChildType.cardHeader,
-                          fontWeight: FontWeight.w800,
-                          fontFamily: UkidsChildFont.bold,
-                          color: tone.fg,
-                          height: 1.15,
-                        ),
-                      ),
-                    ),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      size: 20,
-                      color: tone.fg.withValues(alpha: 0.9),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-
-                // ── 内嵌图区 ────────────────────────────
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: SizedBox.expand(child: _Cover(task: task)),
-                  ),
-                ),
-                const SizedBox(height: 8),
-
-                // ── IP 名 / 剧集名 + 右下角图标 ─────────────
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            line1,
+                    // ── 标题行「成长计划 ›」─────────────────
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _titleOf(task),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: UkidsChildType.cardTitle,
+                              fontSize: UkidsChildType.cardHeader,
                               fontWeight: FontWeight.w800,
                               fontFamily: UkidsChildFont.bold,
                               color: tone.fg,
                               height: 1.15,
+                              shadows: [
+                                Shadow(
+                                  color: Colors.black.withValues(alpha: 0.14),
+                                  blurRadius: 2,
+                                  offset: const Offset(0, 1),
+                                ),
+                              ],
                             ),
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            line2,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: UkidsChildType.cardSubtitle,
-                              color: tone.subFg,
-                              height: 1.15,
+                        ),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 20,
+                          color: tone.fg.withValues(alpha: 0.9),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+
+                    // ── 内嵌图区：外圈描边 + 自身投影，做出「嵌进去」的层次 ──
+                    Expanded(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(10),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x26000000),
+                              blurRadius: 8,
+                              offset: Offset(0, 3),
+                              spreadRadius: -2,
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: SizedBox.expand(child: _Cover(task: task)),
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 4),
-                    _CornerIcon(task: task, tone: tone),
+                    const SizedBox(height: 8),
+
+                    // ── IP 名 / 剧集名 + 右下角图标 ─────────────
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                line1,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: UkidsChildType.cardTitle,
+                                  fontWeight: FontWeight.w800,
+                                  fontFamily: UkidsChildFont.bold,
+                                  color: tone.fg,
+                                  height: 1.15,
+                                  shadows: [
+                                    Shadow(
+                                      color: Colors.black.withValues(alpha: 0.14),
+                                      blurRadius: 2,
+                                      offset: const Offset(0, 1),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                line2,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: UkidsChildType.cardSubtitle,
+                                  color: tone.subFg,
+                                  height: 1.15,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        _CornerIcon(task: task, tone: tone),
+                      ],
+                    ),
                   ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -266,6 +355,9 @@ class _CardTone {
   final Color bg;
   final Color fg;
   final Color subFg;
+
+  /// 投影色：卡片本色压深，做彩色阴影。纯黑投影在米色背景上会发灰发脏。
+  Color get shadow => Color.lerp(bg, const Color(0xFF20241C), 0.42)!;
 }
 
 const _toneGrowth = _CardTone(

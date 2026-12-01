@@ -191,6 +191,12 @@ abstract final class UkidsChildSize {
   /// 卡片总高 220dp（标题 + 大封面）。
   static const cardHeight = 220.0;
 
+  /// 卡片下方留给投影的空白（不占卡片本体高度）。
+  ///
+  /// 今日卡片是「悬浮」的：卡片底下有一层柔和投影。滚动列表默认按
+  /// 卡片外框裁剪，不留出来这块空间，阴影就会被切掉，看着变成平面方块。
+  static const cardShadowRoom = 18.0;
+
   /// 标题行高 13.4dp（一行小字「成长计划 ›」）。
   static const cardTitleRowHeight = 13.4;
 
