@@ -54,22 +54,15 @@ class TodayPlanMosaic extends StatelessWidget {
   Widget build(BuildContext context) {
     if (tasks.isEmpty) return const SizedBox.shrink();
 
-    // 原版卡片是**固定尺寸**（不随屏幕伸缩）：
-    //   卡片宽 206.6 = 封面(84×1.984) + 内缩 20×2
-    //   卡片高 182.3 = 标题 39.1 + 间隙 8 + 封面 84 + 间隙 8 + 内容 35.1 + 底部 8
-    final cardW = UkidsChildSize.cardCoverHeight * UkidsChildRatio.coverAspect + UkidsChildSize.cardPaddingH * 2;
-    final cardH = UkidsChildSize.cardTitleRowHeight +
-        UkidsChildSize.cardCoverMarginTop +
-        UkidsChildSize.cardCoverHeight +
-        UkidsChildSize.cardCoverMarginTop +
-        UkidsChildSize.cardContentHeight +
-        UkidsChildSize.cardCoverMarginTop;
+    // 原版「大封面卡片」固定尺寸（不随屏幕伸缩）：宽 207，高 220。
+    final cardW = UkidsChildSize.cardWidth;
+    final cardH = UkidsChildSize.cardHeight;
 
     return SizedBox(
       height: cardH,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        // 原版：卡片区左边距 44.3dp，卡间隙 10.3dp。
+        // 原版：第一张卡左边距 ~49dp，卡间隙 ~10dp。
         padding: EdgeInsets.only(
           left: MediaQuery.sizeOf(context).width * UkidsChildRatio.cardRowLeft,
         ),
@@ -94,10 +87,10 @@ class TodayPlanMosaic extends StatelessWidget {
   }
 }
 
-/// 单张今日卡片：**标题行 + 圆角封面图 + 底部文字**（无白色底）。
+/// 单张今日卡片：**大封面卡片**（原版 `_screenshots/1.jpg` 的真机设计）。
 ///
-/// 这是原版的真实样子（`ui-today.xml` / `10-child-today.png`）：
-/// 卡片直接叠在 `#FFFBF4` 背景上，封面图内缩 15.1dp。
+/// 这是原版的真实设计语言：**图片是绝对主角**，封面铺满整卡（约 90%），
+/// 标题只是一行小字在卡片顶部，IP 名 / 剧集名作为白字压在封面底部。
 class TodayCard extends StatelessWidget {
   const TodayCard({
     super.key,
@@ -118,83 +111,88 @@ class TodayCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 卡片是「内容驱动」的固定尺寸（与屏幕密度无关），内部各段都是固定 dp：
-    //   标题行 39.1 + 间隙 8 + 封面 84 + 间隙 8 + 内容 35.1 + 底部留白 8 = 182.2
-    //   封面宽 = 高 84 × 宽高比 1.984 = 166.6，卡片宽 = 封面宽 + 内缩 20×2。
-    final w = width ?? (UkidsChildSize.cardCoverHeight * UkidsChildRatio.coverAspect + UkidsChildSize.cardPaddingH * 2);
-    final h = height ??
-        (UkidsChildSize.cardTitleRowHeight +
-            UkidsChildSize.cardCoverMarginTop +
-            UkidsChildSize.cardCoverHeight +
-            UkidsChildSize.cardCoverMarginTop +
-            UkidsChildSize.cardContentHeight +
-            UkidsChildSize.cardCoverMarginTop);
+    final w = width ?? UkidsChildSize.cardWidth;
+    final h = height ?? UkidsChildSize.cardHeight;
 
     return SizedBox(
       width: w,
       height: h,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: busy ? null : onTap,
-          onLongPress: busy ? null : onLongPress,
-          borderRadius: BorderRadius.circular(UkidsChildRadius.card),
-          // 内容区左右内缩 20dp（原版 69.4 - 49.4）。
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: UkidsChildSize.cardPaddingH,
+      child: InkWell(
+        onTap: busy ? null : onTap,
+        onLongPress: busy ? null : onLongPress,
+        borderRadius: BorderRadius.circular(UkidsChildRadius.card),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // ── 1. 标题行「成长计划 ›」（卡片顶部，一行小字）──
+            SizedBox(
+              height: UkidsChildSize.cardTitleRowHeight,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _titleOf(task),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: UkidsChildType.cardHeader,
+                        fontWeight: FontWeight.w700,
+                        fontFamily: UkidsChildFont.bold,
+                        color: UkidsChildColors.ink,
+                        height: 1.0,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: UkidsChildSize.moreIconSize,
+                    color: UkidsChildColors.inkMuted,
+                  ),
+                ],
+              ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // ── 1. 标题行「成长计划 ›」（实测高 39.1dp）────
-                SizedBox(
-                  height: UkidsChildSize.cardTitleRowHeight,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            _titleOf(task),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: UkidsChildType.cardHeader,
-                              fontWeight: FontWeight.w700,
-                              fontFamily: UkidsChildFont.bold,
-                              color: UkidsChildColors.ink,
-                              height: 1.0,
-                            ),
+
+            // ── 2. 大封面（铺满剩余空间，底部文字压层）──────
+            const SizedBox(height: UkidsChildSize.cardCoverMarginTop),
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(UkidsChildRadius.cover),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    _Cover(task: task),
+                    // 底部黑渐变，保证白字可读
+                    const Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      height: 64,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Color(0x00000000),
+                              Color(0xCC000000),
+                            ],
                           ),
                         ),
                       ),
-                      const SizedBox(width: 4),
-                      Icon(
-                        Icons.chevron_right_rounded,
-                        size: UkidsChildSize.moreIconSize,
-                        color: UkidsChildColors.inkMuted,
-                      ),
-                    ],
-                  ),
+                    ),
+                    // IP 名 + 剧集名 + 播放图标（白字压层）
+                    Positioned(
+                      left: 12,
+                      right: 10,
+                      bottom: 10,
+                      child: _CardText(task: task),
+                    ),
+                  ],
                 ),
-
-                // ── 2. 圆角封面图（距标题 8dp，固定高 84dp）────
-                const SizedBox(height: UkidsChildSize.cardCoverMarginTop),
-                AspectRatio(
-                  aspectRatio: UkidsChildRatio.coverAspect,
-                  child: _Cover(task: task),
-                ),
-
-                // ── 3. 底部文字（距封面 8dp，高 35.1dp）───────
-                const SizedBox(height: UkidsChildSize.cardCoverMarginTop),
-                SizedBox(
-                  height: UkidsChildSize.cardContentHeight,
-                  child: _CardText(task: task),
-                ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -245,7 +243,7 @@ class _Cover extends StatelessWidget {
   }
 }
 
-/// 卡片底部文字：IP 名（粗）+ 剧集名（细）+ 右侧图标。
+/// 卡片底部文字：IP 名（粗）+ 剧集名（细）+ 右侧图标，白字压封面。
 class _CardText extends StatelessWidget {
   const _CardText({required this.task});
 
@@ -271,17 +269,18 @@ class _CardText extends StatelessWidget {
                   fontSize: UkidsChildType.cardTitle,
                   fontWeight: FontWeight.w700,
                   fontFamily: UkidsChildFont.bold,
-                  color: UkidsChildColors.ink,
+                  color: UkidsChildColors.white,
                   height: 1.0,
                 ),
               ),
+              const SizedBox(height: 2),
               Text(
                 line2,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: UkidsChildType.cardSubtitle,
-                  color: UkidsChildColors.inkMuted,
+                  color: UkidsChildColors.onCoverSecondary,
                   height: 1.0,
                 ),
               ),
@@ -289,14 +288,10 @@ class _CardText extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 6),
-        SizedBox(
-          width: UkidsChildSize.cardCornerIcon,
-          height: UkidsChildSize.cardCornerIcon,
-          child: Icon(
-            _iconOf(task),
-            size: UkidsChildSize.cardCornerIcon,
-            color: UkidsChildColors.ink,
-          ),
+        Icon(
+          _iconOf(task),
+          size: UkidsChildSize.cardCornerIcon,
+          color: UkidsChildColors.white,
         ),
       ],
     );

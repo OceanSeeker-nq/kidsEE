@@ -175,38 +175,33 @@ abstract final class UkidsChildSize {
   static const progressBarWidth = 20.9;
   static const progressBarHeight = 4.8;
 
-  /* ---------------- 卡片内（**固定**，与卡宽无关的部分）------ */
+  /* ---------------- 卡片（大封面卡片，`_screenshots/1.jpg` 基准）------ */
   //
-  // 全部来自 `_compare/_orig_today_check.xml`（真机 uiautomator dump，最权威）：
-  //   卡片本体 BgView  w=206.6 h=182.3（宽高比 1.133）
-  //   标题行 TitleBtn   内缩 20，高 39.1
-  //   封面 CoverView     内缩 20，高 84.0（宽高比 166.6/84 = 1.984）
-  //   内容 ContentLayout 内缩 20，高 35.1
-  //   播放图标 ItemIcon  32×32
+  // 原版今日页是「大封面卡片」：**图片是绝对主角**，封面铺满整卡（约 90%），
+  // 标题只是一行小字在顶部，IP 名 / 剧集名作为白字压在封面底部。
+  //
+  // 实测（`_screenshots/1.jpg`，207dp 宽卡片）：
+  //   标题行 ≈ 13.4dp（一行「成长计划 ›」）
+  //   封面 ≈ 193dp（铺满剩余）
+  //   卡片总高 ≈ 220dp
 
-  /// 卡片内容左右内边距 20dp（69.4 - 49.4）。
-  static const cardPaddingH = 20.0;
+  /// 卡片宽度 207dp（实测）。
+  static const cardWidth = 207.0;
 
-  /// 标题区高 39.1dp（`itemChildTodayTitleBtn`）。
-  static const cardTitleRowHeight = 39.1;
+  /// 卡片总高 220dp（标题 + 大封面）。
+  static const cardHeight = 220.0;
 
-  /// More 图标 16dp（`itemChildTodayMoreIcon`）。
+  /// 标题行高 13.4dp（一行小字「成长计划 ›」）。
+  static const cardTitleRowHeight = 13.4;
+
+  /// More 图标 16dp。
   static const moreIconSize = 16.0;
 
-  /// 卡片内容区高 35.1dp（`itemChildTodayContentLayout`）。
-  static const cardContentHeight = 35.1;
+  /// 标题行底到封面的间隙。
+  static const cardCoverMarginTop = 6.0;
 
-  /// 封面高 84dp（`itemChildTodayCoverView`）。
-  static const cardCoverHeight = 84.0;
-
-  /// 卡片右下角图标 32dp（`itemChildTodayItemIcon`）。
-  static const cardCornerIcon = 32.0;
-
-  /// 阴影层底部露出 10dp（192.3 - 182.3）。
-  static const cardShadowReveal = 10.0;
-
-  /// 标题行底到封面顶的间隙 8dp（169.1 - 161.1）。
-  static const cardCoverMarginTop = 8.0;
+  /// 底部播放图标尺寸。
+  static const cardCornerIcon = 22.0;
 
   /* ---------------- 探索页 ---------------- */
 

@@ -1,0 +1,148 @@
+name: Build & Release APKs
+
+# 触发方式：
+#   1. 推送 tag（形如 v1.0.0 / v1.2.3+45）时自动构建并发布
+#   2. 在 Actions 页面手动点击 Run workflow（可指定版本号）
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '版本号（留空则使用 pubspec.yaml 中的版本）'
+        required: false
+        default: ''
+      prerelease:
+        description: '是否标记为预发布（prerelease）'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+
+permissions:
+  contents: write   # 用于创建 Release 并上传产物
+
+jobs:
+  build-and-release:
+    name: Build multi-arch APKs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.10'
+          channel: 'stable'
+          cache: true
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Flutter pub get
+        working-directory: kidsee/client
+        run: flutter pub get
+
+      # ---- 可选签名：若配置了 keystore secrets，则用正式签名；否则回退 debug 签名 ----
+      # 约定：KEYSTORE_B64 = keystore 文件 base64；KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD
+      - name: Prepare signing keystore
+        working-directory: kidsee/client/android
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 --decode > app/release.keystore
+            echo "KEYSTORE_PATH=$PWD/app/release.keystore" >> "$GITHUB_ENV"
+            echo "已写入正式签名 keystore"
+          else
+            echo "未配置 KEYSTORE_B64，将使用 debug 签名"
+          fi
+
+      - name: 计算版本号
+        id: version
+        shell: bash
+        run: |
+          # 优先用手动输入的版本 / 否则用 tag / 否则用 pubspec 里的版本
+          if [[ -n "${{ github.event.inputs.version }}" ]]; then
+            VER="${{ github.event.inputs.version }}"
+          elif [[ "${{ github.ref_type }}" == "tag" ]]; then
+            VER="${GITHUB_REF_NAME#v}"
+          else
+            VER=$(awk -F': ' '/^version:/ {print $2}' kidsee/client/pubspec.yaml | tr -d ' ')
+            VER="${VER%+*}"
+          fi
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "当前版本：$VER"
+
+      # ---- 分别构建三种架构的 APK，每个构建完立即导出并重命名 ----
+      - name: Build arm64-v8a APK
+        working-directory: kidsee/client
+        run: |
+          flutter build apk --release \
+            --build-name="${{ steps.version.outputs.version }}" \
+            --target-platform=android-arm64
+          mkdir -p ../../dist
+          APK=$(find build -name 'app-release.apk' | head -n 1)
+          cp "$APK" "../../dist/kidsee-${{ steps.version.outputs.version }}-arm64-v8a.apk"
+
+      - name: Build armeabi-v7a APK
+        working-directory: kidsee/client
+        run: |
+          flutter build apk --release \
+            --build-name="${{ steps.version.outputs.version }}" \
+            --target-platform=android-arm
+          APK=$(find build -name 'app-release.apk' | head -n 1)
+          cp "$APK" "../../dist/kidsee-${{ steps.version.outputs.version }}-armeabi-v7a.apk"
+
+      - name: Build fat (universal) APK
+        working-directory: kidsee/client
+        run: |
+          flutter build apk --release \
+            --build-name="${{ steps.version.outputs.version }}" \
+            --target-platform=android-arm,android-arm64
+          APK=$(find build -name 'app-release.apk' | head -n 1)
+          cp "$APK" "../../dist/kidsee-${{ steps.version.outputs.version }}-universal.apk"
+
+      - name: 确认产物
+        shell: bash
+        run: |
+          ls -lh dist/
+
+      - name: Upload artifacts (workflow run)
+        uses: actions/upload-artifact@v4
+        with:
+          name: kidsee-apks-${{ steps.version.outputs.version }}
+          path: dist/*.apk
+          if-no-files-found: error
+
+      # ---- 创建 Release 并把 APK 挂上去 ----
+      - name: Create Release
+        id: create_release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', steps.version.outputs.version) }}
+          name: "kidsee ${{ steps.version.outputs.version }}"
+          body: |
+            ## 变更说明
+            自动构建产物（多架构 APK）。
+
+            ### 产物
+            - `arm64-v8a`：64 位 ARM 设备（绝大多数现代手机）
+            - `armeabi-v7a`：32 位 ARM 设备（旧设备）
+            - `universal`：全架构合包（体积较大，兼容所有设备）
+
+            > 由 GitHub Actions 自动生成，对应提交 `${{ github.sha }}`。
+          files: dist/*.apk
+          draft: false
+          prerelease: ${{ github.event.inputs.prerelease == 'true' }}
+          generate_release_notes: true
