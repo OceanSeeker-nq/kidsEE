@@ -133,7 +133,11 @@ class _DubbingScreenState extends State<DubbingScreen> {
       await controller.seekTo(Duration(seconds: _start));
       setState(() => _loading = false);
     } catch (e) {
-      controller.dispose(forceDispose: true);
+      // 先摘掉引用再释放：否则界面会拿着一个已释放的控制器去建 BetterPlayer。
+      if (identical(_video, controller)) _video = null;
+      try {
+        controller.dispose(forceDispose: true);
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
         _loading = false;
