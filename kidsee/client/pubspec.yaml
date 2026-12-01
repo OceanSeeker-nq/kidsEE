@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0+1
+version: 1.0.2+2
 
 environment:
   sdk: ^3.10.9
@@ -36,7 +36,11 @@ dependencies:
   cupertino_icons: ^1.0.8
   http: ^1.6.0
   shared_preferences: ^2.5.5
-  video_player: ^2.11.1
+  # 播放器：统一换成 better_player（支持 HLS / 缓存 / 自定义控件）
+  # 当前 Flutter SDK 3.38.10 只能用 0.0.84；1.x 要求 Flutter >= 3.47。
+  # 该版本用了 Dart 3 已移除的 hashValues，故在 dependency_overrides 里
+  # 指向仓库内的最小修补副本（见 third_party/better_player）。
+  better_player: ^0.0.84
   file_picker: ^13.4.1
   record: ^6.2.1
   path_provider: ^2.1.5
@@ -63,6 +67,13 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   # 单机化：测试用内�?SQLite（不依赖任何真实设备�?
   sqflite_common_ffi: ^2.3.4
+
+# better_player 0.0.84 的上游源码在 Dart 3.10 下无法编译（hashValues 已移除），
+# 仓库内只保留 lib/android/ios 三部分并做了最小修补；Android 侧同时补了 AGP 8
+# 需要的 namespace。升级到 Flutter >= 3.47 后可直接改用官方 1.x 并删掉这段。
+dependency_overrides:
+  better_player:
+    path: third_party/better_player
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

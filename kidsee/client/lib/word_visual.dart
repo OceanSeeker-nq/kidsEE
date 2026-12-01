@@ -1,7 +1,7 @@
 ﻿import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:video_player/video_player.dart';
+import 'package:just_audio/just_audio.dart';
 
 import 'media_url.dart';
 import 'models.dart';
@@ -209,17 +209,19 @@ Future<bool> speakWordWithContext(BuildContext context, WordItem word) async {
   final audio = word.audioUrl.trim();
   if (audio.isNotEmpty) {
     final url = absoluteMediaUrl(audio);
+    final player = AudioPlayer();
     try {
-      final c = VideoPlayerController.networkUrl(Uri.parse(url));
-      await c.initialize();
-      await c.play();
-      final dur = c.value.duration;
-      Future.delayed(dur + const Duration(milliseconds: 200), () {
-        c.pause();
-        c.dispose();
+      await player.setUrl(url);
+      // 短音频播完即释放，避免连续点词时多个音轨叠在一起。
+      player.playerStateStream.listen((state) {
+        if (state.processingState == ProcessingState.completed) {
+          player.dispose();
+        }
       });
+      await player.play();
       return true;
     } catch (_) {
+      await player.dispose();
       // 素材放失败就走 TTS
     }
   }

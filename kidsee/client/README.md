@@ -26,6 +26,7 @@ lib/
 │  ├─ manifest.dart / resource_*.dart 资源导入与校验
 │  └─ local_time.dart                逻辑日（04:00 切换）
 ├─ screens/      页面
+├─ better_player_adapter.dart   播放器统一封装（better_player 初始化 / 状态读取）
 ├─ models.dart   数据模型
 ├─ widgets.dart  公共组件
 └─ theme.dart    主题

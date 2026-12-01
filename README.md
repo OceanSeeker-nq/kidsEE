@@ -31,7 +31,7 @@
 | --- | --- |
 | UI | Flutter 3.x / Dart 3.x，响应式适配手机 / 平板 / 电视横屏 |
 | 本地库 | `sqflite`（SQLite），schema 版本迁移 |
-| 媒体 | `video_player`（含 HLS）、`just_audio` + `audio_service`（后台音频） |
+| 媒体 | `better_player`（HLS / 本地文件，播放器页面）、`just_audio` + `audio_service`（后台音频与短音频） |
 | 压缩包 | `archive`（zip 解压，流式写盘） |
 | 通知 | `flutter_local_notifications` |
 

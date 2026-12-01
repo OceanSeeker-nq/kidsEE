@@ -2,14 +2,15 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:better_player/better_player.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:record/record.dart';
-import 'package:video_player/video_player.dart';
 
 import '../app_scope.dart';
+import '../better_player_adapter.dart';
 import '../local/local_mode.dart';
 import '../models.dart';
 import '../responsive.dart';
@@ -49,7 +50,7 @@ class DubbingScreen extends StatefulWidget {
 }
 
 class _DubbingScreenState extends State<DubbingScreen> {
-  VideoPlayerController? _video;
+  BetterPlayerController? _video;
   final AudioRecorder _recorder = AudioRecorder();
 
   int _start = 0;
@@ -81,29 +82,58 @@ class _DubbingScreenState extends State<DubbingScreen> {
   }
 
   Future<void> _initVideo() async {
-    final controller = VideoPlayerController.networkUrl(Uri.parse(widget.mediaUrl));
+    final ready = Completer<void>();
+    late final BetterPlayerController controller;
+    void onEvent(BetterPlayerEvent event) {
+      if (!mounted) return;
+      switch (event.betterPlayerEventType) {
+        case BetterPlayerEventType.initialized:
+          if (!ready.isCompleted) ready.complete();
+          setState(() {});
+          break;
+        case BetterPlayerEventType.progress:
+          // 播到区间末尾就停，方便反复听同一段。
+          final progress = event.parameters?['progress'];
+          if (progress is Duration &&
+              progress.inSeconds >= _end &&
+              controller.isPlayingNow) {
+            controller.pause();
+            controller.seekTo(Duration(seconds: _start));
+          }
+          setState(() {});
+          break;
+        case BetterPlayerEventType.play:
+        case BetterPlayerEventType.pause:
+          setState(() {});
+          break;
+        case BetterPlayerEventType.exception:
+          _error = event.parameters?['exception']?.toString() ?? '视频加载失败';
+          if (!ready.isCompleted) ready.complete();
+          setState(() {});
+          break;
+        default:
+          break;
+      }
+    }
+
+    controller = createBetterPlayerController(
+      widget.mediaUrl,
+      isFile: false,
+      handleLifecycle: true,
+      onEvent: onEvent,
+    );
+    _video = controller;
     try {
-      await controller.initialize();
-      if (!mounted) {
-        await controller.dispose();
-        return;
+      await ready.future.timeout(const Duration(seconds: 20));
+      if (!mounted) return;
+      if (controller.hasErrorNow) {
+        throw StateError(controller.errorDescription ?? '视频加载失败');
       }
       // 从区间起点开始
       await controller.seekTo(Duration(seconds: _start));
-      // 播到区间末尾就停，方便反复听同一段
-      controller.addListener(() {
-        if (!mounted) return;
-        final pos = controller.value.position.inSeconds;
-        if (pos >= _end && controller.value.isPlaying) {
-          controller.pause();
-          controller.seekTo(Duration(seconds: _start));
-        }
-      });
-      setState(() {
-        _video = controller;
-        _loading = false;
-      });
+      setState(() => _loading = false);
     } catch (e) {
+      controller.dispose(forceDispose: true);
       if (!mounted) return;
       setState(() {
         _loading = false;
@@ -229,7 +259,7 @@ class _DubbingScreenState extends State<DubbingScreen> {
 
   @override
   void dispose() {
-    _video?.dispose();
+    _video?.dispose(forceDispose: true);
     _recorder.dispose();
     super.dispose();
   }
@@ -270,13 +300,11 @@ class _DubbingScreenState extends State<DubbingScreen> {
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(18),
                       child: AspectRatio(
-                        aspectRatio: _video!.value.aspectRatio == 0
-                            ? 16 / 9
-                            : _video!.value.aspectRatio,
+                        aspectRatio: _video!.videoAspectRatio,
                         child: Stack(
                           alignment: Alignment.center,
                           children: [
-                            VideoPlayer(_video!),
+                            BetterPlayer(controller: _video!),
                             // 录音中显示红点
                             if (_recording)
                               Positioned(
@@ -313,7 +341,7 @@ class _DubbingScreenState extends State<DubbingScreen> {
                                 child: InkWell(
                                   customBorder: const CircleBorder(),
                                   onTap: () {
-                                    if (_video!.value.isPlaying) {
+                                    if (_video!.isPlayingNow) {
                                       _video!.pause();
                                     } else {
                                       _video!.seekTo(Duration(seconds: _start));
@@ -324,7 +352,7 @@ class _DubbingScreenState extends State<DubbingScreen> {
                                   child: Padding(
                                     padding: const EdgeInsets.all(14),
                                     child: Icon(
-                                      _video!.value.isPlaying
+                                      _video!.isPlayingNow
                                           ? Icons.pause_rounded
                                           : Icons.play_arrow_rounded,
                                       color: Colors.white,
@@ -540,7 +568,7 @@ class _WorkRow extends StatefulWidget {
 
 class _WorkRowState extends State<_WorkRow> {
   AudioPlayer? _minePlayer;
-  VideoPlayerController? _video;
+  BetterPlayerController? _video;
   bool _preparing = false;
   String? _playingMode;
 
@@ -549,7 +577,7 @@ class _WorkRowState extends State<_WorkRow> {
   @override
   void dispose() {
     _minePlayer?.dispose();
-    _video?.dispose();
+    _video?.dispose(forceDispose: true);
     super.dispose();
   }
 
@@ -656,12 +684,11 @@ class _WorkRowState extends State<_WorkRow> {
       final start = asInt(work['startSec']);
       final end = asInt(work['endSec']);
 
-      _video ??= VideoPlayerController.networkUrl(Uri.parse(url));
-      if (!_video!.value.isInitialized) await _video!.initialize();
-      await _video!.setLooping(false);
-      await _video!.setVolume(mute ? 0 : 1);
-      await _video!.seekTo(Duration(seconds: start));
-      await _video!.play();
+      final video = await _ensureOriginalVideo(url);
+      await video.setLooping(false);
+      await video.setVolume(mute ? 0 : 1);
+      await video.seekTo(Duration(seconds: start));
+      await video.play();
 
       // 「一起听」：原片静音 + 录音同步走
       if (mute) {
@@ -673,8 +700,7 @@ class _WorkRowState extends State<_WorkRow> {
         }
       }
 
-      // 到区间末尾自动停
-      _video!.addListener(_watchEnd);
+      // 到区间末尾自动停（事件监听在 _ensureOriginalVideo 里注册）
       _endSec = end;
     } catch (e) {
       if (mounted) {
@@ -688,13 +714,47 @@ class _WorkRowState extends State<_WorkRow> {
 
   int _endSec = 0;
 
-  void _watchEnd() {
-    final v = _video;
-    if (v == null || !v.value.isInitialized) return;
-    if (_endSec > 0 && v.value.position.inSeconds >= _endSec) {
-      _video?.removeListener(_watchEnd);
-      unawaited(_stopAll());
+  /// 复用同一个 better_player 控制器，事件里盯着片段末尾自动停。
+  Future<BetterPlayerController> _ensureOriginalVideo(String url) async {
+    final existing = _video;
+    if (existing != null && existing.betterPlayerDataSource?.url == url) {
+      return existing;
     }
+    existing?.dispose(forceDispose: true);
+
+    final ready = Completer<void>();
+    late final BetterPlayerController controller;
+    void onEvent(BetterPlayerEvent event) {
+      switch (event.betterPlayerEventType) {
+        case BetterPlayerEventType.initialized:
+        case BetterPlayerEventType.exception:
+          if (!ready.isCompleted) ready.complete();
+          break;
+        case BetterPlayerEventType.progress:
+          final progress = event.parameters?['progress'];
+          if (progress is Duration &&
+              _endSec > 0 &&
+              progress.inSeconds >= _endSec) {
+            unawaited(_stopAll());
+          }
+          break;
+        default:
+          break;
+      }
+    }
+
+    controller = createBetterPlayerController(
+      url,
+      isFile: false,
+      handleLifecycle: true,
+      onEvent: onEvent,
+    );
+    _video = controller;
+    await ready.future.timeout(const Duration(seconds: 20));
+    if (controller.hasErrorNow) {
+      throw StateError(controller.errorDescription ?? '视频加载失败');
+    }
+    return controller;
   }
 
   @override

@@ -3,14 +3,16 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:better_player/better_player.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
-import 'package:video_player/video_player.dart';
+import 'package:just_audio/just_audio.dart';
 
 import '../adaptive_overlays.dart';
 import '../app_scope.dart';
 import '../audio_handler.dart';
+import '../better_player_adapter.dart';
 import '../downloads.dart';
 import '../local/local_app.dart';
 import '../local/local_mode.dart';
@@ -91,7 +93,17 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   String _coverUrl = '';
   int _durationSec = 0;
 
-  VideoPlayerController? _controller;
+  BetterPlayerController? _controller;
+
+  /// better_player 的状态由事件驱动，这里缓存一份供 UI / 心跳读取。
+  /// 这样进度条、字幕、计时都不再依赖 video_player 的 value。
+  int _playerPositionMs = 0;
+  int _playerDurationMs = 0;
+  bool _playerPlaying = false;
+  bool _playerBuffering = false;
+  String? _playerError;
+  Completer<void>? _readyCompleter;
+  void Function(BetterPlayerEvent)? _eventListener;
 
   /// 阶段 C1：后台音频 handler（音频内容/只听模式用）
   SproutAudioHandler? _audioHandler;
@@ -180,18 +192,22 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
   bool get _isAudio => _mediaType == 'audio';
 
-  /// 统一播放状态：后台音频优先，否则看 video_player。
+  /// 统一播放状态：后台音频优先，否则看 better_player。
   bool get _playing {
     final handler = _audioHandler;
     if (handler != null) return handler.playing;
-    return _controller?.value.isPlaying ?? false;
+    return _playerPlaying;
   }
 
   /// 统一当前位置（秒）。
   int get _positionSec {
     final handler = _audioHandler;
     if (handler != null) return handler.position.inSeconds;
-    return _controller?.value.position.inSeconds ?? _lastKnownPosition;
+    final controller = _controller;
+    if (controller != null && controller.isReady) {
+      _lastKnownPosition = controller.currentPosition.inSeconds;
+    }
+    return _lastKnownPosition;
   }
 
   /// 统一总时长（秒）。
@@ -201,7 +217,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       final d = handler.duration?.inSeconds ?? 0;
       if (d > 0) return d;
     }
-    return _controller?.value.duration.inSeconds ?? _durationSec;
+    if (_playerDurationMs > 0) return _playerDurationMs ~/ 1000;
+    return _durationSec;
   }
 
   @override
@@ -431,7 +448,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     if (quality != null) parts.add(target.qualityLabel);
     if (lineNo != null) parts.add(target.lineName.isEmpty ? '线路 $lineNo' : target.lineName);
 
-    final resumeAt = _controller?.value.position.inSeconds ?? _lastKnownPosition;
+    final resumeAt = _positionSec;
     await _switchMedia(target, resumeAt, parts.join(' · '));
   }
 
@@ -490,19 +507,15 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       return;
     }
 
-    final wasPlaying = _controller?.value.isPlaying ?? false;
+    final wasPlaying = _playing;
     setState(() => _initializing = true);
     try {
       _ticker?.cancel();
-      _controller?.removeListener(_onControllerUpdate);
-      await _controller?.pause();
-      await _controller?.dispose();
-      _controller = null;
+      await _disposeController();
 
       _mediaUrl = absolute;
-      await _initPlayer(resumeAt);
+      await _initPlayer(resumeAt, autoPlay: wasPlaying);
       if (!mounted) return;
-      if (wasPlaying) await _controller?.play();
       showAppSnack(context, '已切换到 $label');
     } catch (e) {
       if (!mounted) return;
@@ -569,7 +582,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     _autoNextTimer?.cancel();
     _hideControlsTimer?.cancel();
     _seekHintTimer?.cancel();
-    _controller?.dispose();
+    unawaited(_disposeController());
     // 阶段 C1：离开页面必须停掉后台音频，否则会一直响。
     unawaited(_audioHandler?.stop());
     _audioHandler = null;
@@ -602,8 +615,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       _pendingSec = 0;
       _seq = 0;
       _tickCount = 0;
-      _controller?.dispose();
-      _controller = null;
+      unawaited(_disposeController());
       _sessionId = null;
       _subtitleTracks = const [];
       _cues = const [];
@@ -773,7 +785,93 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     }
   }
 
-  Future<void> _initPlayer(int resumeSec) async {
+  void _completeReady() {
+    final completer = _readyCompleter;
+    if (completer != null && !completer.isCompleted) completer.complete();
+  }
+
+  /// 释放当前 better_player：先摘事件监听，再释放底层数据源。
+  Future<void> _disposeController() async {
+    final controller = _controller;
+    _controller = null;
+    if (controller == null) return;
+    if (_eventListener != null) {
+      controller.removeEventsListener(_eventListener!);
+    }
+    _eventListener = null;
+    _completeReady();
+    _readyCompleter = null;
+    // 初始化失败/已释放时 pause 可能抛错，释放流程本身不能再抛。
+    try {
+      await controller.pause();
+    } catch (_) {}
+    try {
+      controller.dispose(forceDispose: true);
+    } catch (_) {}
+    _playerPositionMs = 0;
+    _playerDurationMs = 0;
+    _playerPlaying = false;
+    _playerBuffering = false;
+    _playerError = null;
+  }
+
+  /// better_player 的事件入口：播放/缓冲/进度/完播/异常统一在这里落地。
+  void _onBetterPlayerEvent(BetterPlayerEvent event, BetterPlayerController controller) {
+    if (!mounted) return;
+    switch (event.betterPlayerEventType) {
+      case BetterPlayerEventType.initialized:
+        _playerDurationMs = controller.totalDuration.inMilliseconds;
+        _playerPlaying = controller.isPlayingNow;
+        _playerError = null;
+        _completeReady();
+        setState(() {});
+        break;
+      case BetterPlayerEventType.progress:
+        final progress = event.parameters?['progress'];
+        final duration = event.parameters?['duration'];
+        if (progress is Duration) {
+          _playerPositionMs = progress.inMilliseconds;
+          _lastKnownPosition = progress.inSeconds;
+        }
+        if (duration is Duration) _playerDurationMs = duration.inMilliseconds;
+        setState(() {});
+        break;
+      case BetterPlayerEventType.play:
+        _playerPlaying = true;
+        _scheduleHideControls();
+        setState(() {});
+        break;
+      case BetterPlayerEventType.pause:
+        _playerPlaying = false;
+        setState(() {});
+        break;
+      case BetterPlayerEventType.bufferingStart:
+        _playerBuffering = true;
+        setState(() {});
+        break;
+      case BetterPlayerEventType.bufferingEnd:
+        _playerBuffering = false;
+        setState(() {});
+        break;
+      case BetterPlayerEventType.seekTo:
+        _playerPositionMs = controller.currentPosition.inMilliseconds;
+        _lastKnownPosition = controller.currentPosition.inSeconds;
+        setState(() {});
+        break;
+      case BetterPlayerEventType.finished:
+        _onPlaybackEnded();
+        break;
+      case BetterPlayerEventType.exception:
+        _playerError = event.parameters?['exception']?.toString();
+        _completeReady();
+        setState(() {});
+        break;
+      default:
+        break;
+    }
+  }
+
+  Future<void> _initPlayer(int resumeSec, {bool autoPlay = true}) async {
     if (_mediaUrl == null || _mediaUrl!.isEmpty) {
       setState(() => _error = '这个节目还没有可播放的媒体文件');
       return;
@@ -781,7 +879,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     setState(() => _initializing = true);
 
     // 阶段 C1：音频（或只听模式）走后台服务，
-    // 否则关屏幕/切后台系统会回收 video_player，声音就断了。
+    // 否则关屏幕/切后台系统会回收播放器，声音就断了。
     if (_shouldUseBackgroundAudio) {
       await _initBackgroundAudio(resumeSec);
       return;
@@ -789,48 +887,63 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
     // 阶段 2.1：优先本地文件（离线可播）
     final localPath = _playingLocalFile ? _localFilePath : null;
-    final controller = (localPath != null && localPath.isNotEmpty)
-        ? VideoPlayerController.file(File(localPath))
-        : VideoPlayerController.networkUrl(Uri.parse(_mediaUrl!));
+    final useLocalFile = localPath != null && localPath.isNotEmpty;
+    final url = useLocalFile ? localPath : _mediaUrl!;
+
+    final ready = Completer<void>();
+    _readyCompleter = ready;
+    late final BetterPlayerController controller;
+    void onEvent(BetterPlayerEvent event) => _onBetterPlayerEvent(event, controller);
+
+    controller = createBetterPlayerController(
+      url,
+      isFile: useLocalFile,
+      autoPlay: false,
+      onEvent: onEvent,
+    );
+    _eventListener = onEvent;
+    _controller = controller;
+
     try {
-      await controller.initialize();
-      if (!mounted) {
-        await controller.dispose();
-        return;
+      // better_player 的构造是异步初始化的：等 initialized / exception 事件，
+      // 之后再做 seek、倍速和播放，避免对未就绪的底层控制器下指令。
+      await ready.future.timeout(const Duration(seconds: 20));
+      if (!mounted) return;
+      if (_playerError != null || controller.hasErrorNow) {
+        throw StateError(_playerError ?? controller.errorDescription ?? '媒体加载失败');
       }
-      controller.addListener(_onControllerUpdate);
-      await controller.setLooping(false);
-      await controller.setPlaybackSpeed(_speed);
-      final durationSec = controller.value.duration.inSeconds;
+
+      await controller.setSpeed(_speed);
+      final durationSec = controller.totalDuration.inSeconds;
       if (resumeSec > 3 && durationSec > resumeSec + 4) {
         await controller.seekTo(Duration(seconds: resumeSec));
       }
       if (_skipIntro && _introEndSec > 3 && _introEndSec < durationSec - 5) {
-        final current = controller.value.position.inSeconds;
+        final current = controller.currentPosition.inSeconds;
         if (current < _introEndSec) {
           await controller.seekTo(Duration(seconds: _introEndSec));
         }
       }
-      setState(() {
-        _controller = controller;
-        _initializing = false;
-      });
+      setState(() => _initializing = false);
       _startTicker();
-      try {
-        await controller.play();
-        _needsGesture = false;
-      } catch (_) {
-        if (mounted) setState(() => _needsGesture = true);
+      if (autoPlay) {
+        try {
+          await controller.play();
+          _needsGesture = false;
+        } catch (_) {
+          if (mounted) setState(() => _needsGesture = true);
+        }
       }
-      if (mounted) setState(() {});
     } catch (e) {
-      await controller.dispose();
+      await _disposeController();
       if (!mounted) return;
       debugPrint('[player] 媒体加载失败: $e');
       setState(() {
         _initializing = false;
         _error = '视频加载失败，请检查资源文件或换个网络再试';
       });
+    } finally {
+      if (identical(_readyCompleter, ready)) _readyCompleter = null;
     }
   }
 
@@ -855,10 +968,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     }
     try {
       // 先把旧视频控制器拆掉，避开两路声音同时响
-      _controller?.removeListener(_onControllerUpdate);
-      await _controller?.pause();
-      await _controller?.dispose();
-      _controller = null;
+      await _disposeController();
 
       final durationSec = _durationSec;
       var startAt = resumeSec > 3 && durationSec > resumeSec + 4 ? resumeSec : 0;
@@ -1032,19 +1142,20 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   Future<bool> _playWordAudio(String url) async {
     final absolute = _absoluteMediaUrl(url);
     if (absolute.isEmpty) return false;
+    final player = AudioPlayer();
     try {
-      final c = VideoPlayerController.networkUrl(Uri.parse(absolute));
-      await c.initialize();
-      await c.setVolume(1);
-      await c.play();
-      // 单词音频通常短，播完就释放
-      final dur = c.value.duration;
-      Future.delayed(dur + const Duration(milliseconds: 200), () {
-        c.pause();
-        c.dispose();
+      await player.setUrl(absolute);
+      await player.setVolume(1);
+      // 短音频播完即释放，避免多个点读词叠在一起。
+      player.playerStateStream.listen((state) {
+        if (state.processingState == ProcessingState.completed) {
+          unawaited(player.dispose());
+        }
       });
+      await player.play();
       return true;
     } catch (_) {
+      await player.dispose();
       return false;
     }
   }
@@ -1071,34 +1182,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     }
   }
 
-  void _onControllerUpdate() {
-    final controller = _controller;
-    if (controller == null || !mounted) return;
-    final value = controller.value;
-    _lastKnownPosition = value.position.inSeconds;
-    if (value.hasError) {
-      setState(() => _error = value.errorDescription ?? '播放出错了');
-      return;
-    }
-    if (!_completionShown &&
-        !_locked &&
-        value.duration.inMilliseconds > 0 &&
-        value.position.inMilliseconds >= value.duration.inMilliseconds - 350) {
-      _onPlaybackEnded();
-      return;
-    }
-    if (!_completionShown &&
-        !_locked &&
-        _skipOutro &&
-        !_outroHandled &&
-        _outroStartSec > 0 &&
-        value.duration.inSeconds > _outroStartSec + 2 &&
-        value.position.inSeconds >= _outroStartSec) {
-      _outroHandled = true;
-      _onPlaybackEnded();
-    }
-  }
-
   void _startTicker() {
     _ticker?.cancel();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
@@ -1106,10 +1189,11 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
   void _tick() {
     if (!mounted || _locked || _completionShown || _exiting) return;
-    // 两条通道二选一：后台音频时没有 video controller
+    // 两条通道二选一：后台音频时没有视频控制器
     final controller = _controller;
     final handler = _audioHandler;
     if (controller == null && handler == null) return;
+    if (_playerError != null) return;
     if (_sleepRemainingSec > 0) {
       _sleepRemainingSec -= 1;
       if (_sleepRemainingSec <= 0) {
@@ -1125,9 +1209,16 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     if (handler != null) {
       if (handler.playing) _pendingSec += 1;
     } else {
-      final value = controller!.value;
-      if (value.isPlaying && !value.isBuffering && !value.hasError) {
+      if (_playerPlaying && !_playerBuffering && !controller!.hasErrorNow) {
         _pendingSec += 1;
+      }
+      // 片尾跳过：原来挂在 controller listener 上，现在由事件 + ticker 兜底。
+      if (!_completionShown && !_locked && _skipOutro && !_outroHandled &&
+          _outroStartSec > 0 && _durationSecSafe > _outroStartSec + 2 &&
+          _positionSec >= _outroStartSec) {
+        _outroHandled = true;
+        unawaited(_onPlaybackEnded());
+        return;
       }
     }
     _tickCount += 1;
@@ -1373,7 +1464,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     }
     final controller = _controller;
     if (controller == null) return;
-    if (controller.value.isPlaying) {
+    if (controller.isPlayingNow) {
       await controller.pause();
       await _beat(force: true, state: 'paused');
     }
@@ -1414,7 +1505,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         return;
       }
     }
-    if (controller.value.isPlaying) {
+    if (controller.isPlayingNow) {
       await _pause();
     } else {
       await controller.play();
@@ -1445,12 +1536,13 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
     final controller = _controller;
     if (controller == null) return;
-    final target = controller.value.position + Duration(seconds: seconds);
-    final duration = controller.value.duration;
+    final target = controller.currentPosition + Duration(seconds: seconds);
+    final duration = controller.totalDuration;
     final clamped = Duration(
       milliseconds: target.inMilliseconds.clamp(0, math.max(0, duration.inMilliseconds)),
     );
     await controller.seekTo(clamped);
+    _playerPositionMs = clamped.inMilliseconds;
     _lastKnownPosition = clamped.inSeconds;
     if (mounted) {
       setState(() {});
@@ -1462,7 +1554,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     setState(() {
       _speed = speed;
     });
-    await _controller?.setPlaybackSpeed(speed);
+    await _controller?.setSpeed(speed);
     await _audioHandler?.setSpeed(speed);
   }
 
@@ -1542,10 +1634,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     _autoNextTimer?.cancel();
     final next = _queue[index];
     await _endCurrentSession();
-    final oldController = _controller;
-    _controller = null;
-    await oldController?.pause();
-    await oldController?.dispose();
+    await _disposeController();
     if (!mounted) return;
     setState(() {
       _episodeId = next.id;
@@ -1570,6 +1659,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     _autoNextTimer?.cancel();
     _outroHandled = false;
     await controller.seekTo(Duration.zero);
+    _playerPositionMs = 0;
     _lastKnownPosition = 0;
     setState(() {
       _completionShown = false;
@@ -1782,7 +1872,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       }
     }
     final sendSec = math.min(_pendingSec, 20);
-    final position = _controller?.value.position.inSeconds ?? _lastKnownPosition;
+    final position = _positionSec;
     final seq = _seq + 1;
     try {
       // 单机：把最后一段时长结掉（与心跳同一套记账逻辑）。
@@ -1799,7 +1889,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       await _exit();
       return;
     }
-    final elapsed = _controller?.value.position.inSeconds ?? 0;
+    final elapsed = _positionSec;
     final ok = await showConfirmDialog(
       context,
       title: '结束这次观看？',
@@ -1937,8 +2027,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                     !_completionShown &&
                     !_locked &&
                     !_authorizing &&
-                    _controller != null)
-                  _buildSubtitleOverlay(_controller!),
+                    _controller != null &&
+                    _controller!.isReady)
+                  _buildSubtitleOverlay(),
                 // 阶段 1.6：点读词气泡（不锁屏、不弹完成页时显示）
           if (_activePointWord != null && !_locked && !_completionShown && !_authorizing)
             Positioned(
@@ -2018,7 +2109,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         speed: _speed,
       );
     }
-    if (controller == null || !controller.value.isInitialized) {
+    if (controller == null || !controller.isReady) {
       return Stack(
         fit: StackFit.expand,
         children: [
@@ -2037,27 +2128,15 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         ],
       );
     }
-    final aspect = controller.value.aspectRatio <= 0 ? 16 / 9 : controller.value.aspectRatio;
-    final video = VideoPlayer(controller);
-    if (_fillScreen) {
-      // 裁剪填满：无黑边，画面可能被裁掉一部分。
-      return SizedBox.expand(
-        child: FittedBox(
-          fit: BoxFit.cover,
-          child: SizedBox(
-            width: aspect * 1000,
-            height: 1000,
-            child: video,
-          ),
-        ),
-      );
-    }
-    return Center(
-      child: AspectRatio(
-        aspectRatio: aspect,
-        child: video,
-      ),
+    // better_player 自己有一层 AspectRatio + FittedBox，所以填充方式必须通过
+    // controller 告诉它：保持比例用视频自身宽高比；裁剪填满用屏幕宽高比。
+    final size = MediaQuery.sizeOf(context);
+    final screenAspect = size.height > 0 ? size.width / size.height : 16 / 9;
+    controller.setOverriddenFit(_fillScreen ? BoxFit.cover : BoxFit.contain);
+    controller.setOverriddenAspectRatio(
+      _fillScreen ? screenAspect : controller.videoAspectRatio,
     );
+    return SizedBox.expand(child: BetterPlayer(controller: controller));
   }
 
   /// 合并后的全部 cue（来自所有字幕轨）。
@@ -2214,20 +2293,18 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     }
   }
 
-  Widget _buildSubtitleOverlay(VideoPlayerController controller) {
+  Widget _buildSubtitleOverlay() {
     return Positioned(
       left: 20,
       right: 20,
       bottom: _isAudio || _audioOnly ? 200 : 132,
       child: IgnorePointer(
-        child: ValueListenableBuilder<VideoPlayerValue>(
-          valueListenable: controller,
-          builder: (context, value, child) {
+        child: Builder(
+          builder: (context) {
             if (!_subtitlesOn || _subtitleMode == SubtitleMode.off) {
               return const SizedBox.shrink();
             }
-            final ms = value.position.inMilliseconds;
-            final cue = _cueAt(ms);
+            final cue = _cueAt(_playerPositionMs);
             if (cue == null) return const SizedBox.shrink();
             // 单文件双语里中英行在同一个 cue 内，textFor 按档位取行；
             // 双语时两行之间用换行拼接，渲染时按两行处理。
@@ -2372,7 +2449,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     );
   }
 
-  Widget _buildBottomBar(VideoPlayerController? controller) {
+  Widget _buildBottomBar(BetterPlayerController? controller) {
     // 音频走后台 handler，controller 为 null 时也必须渲染控制条，
     // 否则孩子进音频页看不到播放/暂停/进度。
     final hasHandler = _audioHandler != null;
@@ -2391,9 +2468,12 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         children: [
           if (controller != null)
             _PlayerProgress(
-              controller: controller,
-              onSeek: (position) {
+              positionMs: _playerPositionMs,
+              durationMs: _playerDurationMs,
+              onSeek: (position) async {
+                _playerPositionMs = position.inMilliseconds;
                 _lastKnownPosition = position.inSeconds;
+                await controller.seekTo(position);
               },
             )
           else
@@ -3030,9 +3110,15 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   }
 }
 
+/// 视频进度条：位置/时长由 better_player 事件驱动后从父页面传入。
 class _PlayerProgress extends StatefulWidget {
-  const _PlayerProgress({required this.controller, required this.onSeek});
-  final VideoPlayerController controller;
+  const _PlayerProgress({
+    required this.positionMs,
+    required this.durationMs,
+    required this.onSeek,
+  });
+  final int positionMs;
+  final int durationMs;
   final ValueChanged<Duration> onSeek;
 
   @override
@@ -3044,50 +3130,43 @@ class _PlayerProgressState extends State<_PlayerProgress> {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<VideoPlayerValue>(
-      valueListenable: widget.controller,
-      builder: (context, value, _) {
-        final duration = value.duration.inMilliseconds.toDouble();
-        final position = value.position.inMilliseconds.toDouble().clamp(0.0, math.max(0.0, duration));
-        final current = (_dragValue ?? position).clamp(0.0, math.max(0.1, duration)).toDouble();
-        return Column(
-          children: [
-            SliderTheme(
-              data: SliderTheme.of(context).copyWith(
-                trackHeight: 4.6,
-                activeTrackColor: UkidsChildColors.progressGreen,
-                inactiveTrackColor: UkidsChildColors.progressTrack,
-                thumbColor: UkidsChildColors.white,
-                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-                overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
-              ),
-              child: Slider(
-                value: current,
-                max: math.max(1.0, duration),
-                onChanged: duration <= 0 ? null : (v) => setState(() => _dragValue = v),
-                onChangeEnd: duration <= 0
-                    ? null
-                    : (v) async {
-                        final target = Duration(milliseconds: v.round());
-                        await widget.controller.seekTo(target);
-                        widget.onSeek(target);
-                        if (mounted) setState(() => _dragValue = null);
-                      },
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: Row(
-                children: [
-                  Text(_time(current), style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
-                  const Spacer(),
-                  Text(_time(duration), style: const TextStyle(color: Colors.white38, fontSize: 11.5)),
-                ],
-              ),
-            ),
-          ],
-        );
-      },
+    final duration = widget.durationMs.toDouble();
+    final position = widget.positionMs.toDouble().clamp(0.0, math.max(0.0, duration));
+    final current = (_dragValue ?? position).clamp(0.0, math.max(0.1, duration)).toDouble();
+    return Column(
+      children: [
+        SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+            trackHeight: 4.6,
+            activeTrackColor: UkidsChildColors.progressGreen,
+            inactiveTrackColor: UkidsChildColors.progressTrack,
+            thumbColor: UkidsChildColors.white,
+            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+            overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+          ),
+          child: Slider(
+            value: current,
+            max: math.max(1.0, duration),
+            onChanged: duration <= 0 ? null : (v) => setState(() => _dragValue = v),
+            onChangeEnd: duration <= 0
+                ? null
+                : (v) {
+                    widget.onSeek(Duration(milliseconds: v.round()));
+                    if (mounted) setState(() => _dragValue = null);
+                  },
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Row(
+            children: [
+              Text(_time(current), style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
+              const Spacer(),
+              Text(_time(duration), style: const TextStyle(color: Colors.white38, fontSize: 11.5)),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -3101,7 +3180,7 @@ class _PlayerProgressState extends State<_PlayerProgress> {
   }
 }
 
-/// 音频（后台 handler）专用进度条：不依赖 VideoPlayerController。
+/// 音频（后台 handler）专用进度条：不依赖视频控制器。
 class _HandlerProgress extends StatefulWidget {
   const _HandlerProgress({
     required this.positionSec,
