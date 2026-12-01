@@ -183,6 +183,9 @@ class PlanRepo {
 
       var sort = 10;
 
+      /// 今天已经排进计划的 content，后面选「拓展」时不再重复。
+      final usedContentIds = <String>[];
+
       // ---- 看 / 听：严格按官方排课（day_no = 今天第几天） ----
       // 官方一天播几集就生成几条任务，顺序就是官方 seq。
       final scheduled = stages.contains('watch') || stages.contains('listen')
@@ -213,11 +216,11 @@ class PlanRepo {
             'reason': '官方排课 · 第$dayNo天第${s['seq']}集',
             'created_at': nowIso(),
           });
+          usedContentIds.add('${s['contentId']}');
           sort += 10;
         }
       } else {
         // 官方排课缺席时的兼容路径（旧包 / 未导入资源）。
-        final usedContentIds = <String>[];
         for (final item in kDefaultTemplate) {
           final stage = item.mediaType == 'video' ? 'watch' : 'listen';
           if (!stages.contains(stage)) continue;
@@ -265,6 +268,44 @@ class PlanRepo {
             });
             sort += 10;
           }
+        }
+      }
+
+      // ---- 拓展动画（选做）----
+      // 原版 Today 的「拓展动画」卡：官方排课之外再推一集同级别视频。
+      // 不是必做，也不参与今天的完成度判定，纯粹是"还想再看一集"的补充。
+      // 以前完全不生成这类任务，所以 Today 上永远看不到这张卡。
+      if (stages.contains('watch')) {
+        final extra = await _chooseEpisodeTxn(
+          txn,
+          profileId: profileId,
+          mediaType: 'video',
+          role: 'expand',
+          levelId: levelId,
+          targetSec: 300,
+          date: date,
+          excludeContentIds: usedContentIds,
+        );
+        if (extra != null) {
+          usedContentIds.add(extra.contentId);
+          await txn.insert('daily_tasks', <String, Object?>{
+            'id': localUid('task'),
+            'plan_id': planId,
+            'media_type': 'video',
+            'task_kind': 'watch',
+            'role': 'expand',
+            'content_id': extra.contentId,
+            'episode_id': extra.episodeId,
+            'title_snapshot': '${extra.contentTitle} · ${extra.episodeTitle}',
+            'cover_snapshot': extra.coverUrl,
+            'target_sec': extra.durationSec > 0 ? extra.durationSec : 300,
+            'required': 0,
+            'status': 'pending',
+            'sort': sort,
+            'reason': '同级别的拓展动画，想看再看',
+            'created_at': nowIso(),
+          });
+          sort += 10;
         }
       }
 

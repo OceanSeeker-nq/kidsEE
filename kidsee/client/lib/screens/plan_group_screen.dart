@@ -19,12 +19,10 @@ import '../widgets/today_plan_mosaic.dart';
 class PlanGroupScreen extends StatelessWidget {
   const PlanGroupScreen({
     super.key,
-    required this.profileId,
     required this.group,
     required this.onPlay,
   });
 
-  final String profileId;
   final PlanGroup group;
 
   /// 播某一条（队列由调用方按整组塞给播放器）。
@@ -34,6 +32,9 @@ class PlanGroupScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final tasks = group.tasks;
     final accent = _accentOf(group.kind);
+    // 窄屏（<560dp）时右侧两个圆入口要收小，否则会把视频列表挤爆。
+    final compact = MediaQuery.sizeOf(context).width < 560;
+    final entrySize = compact ? 58.0 : 76.0;
 
     PlanTask? listenTask;
     PlanTask? wordTask;
@@ -87,18 +88,20 @@ class PlanGroupScreen extends StatelessWidget {
                         icon: Icons.headphones_rounded,
                         label: '一键熏听',
                         accent: accent,
+                        size: entrySize,
                         onTap: () => onPlay(listenTask!),
                       ),
-                      const SizedBox(width: 18),
+                      SizedBox(width: compact ? 10 : 18),
                     ],
                     if (wordTask != null) ...[
                       _RoundEntry(
                         icon: Icons.abc_rounded,
                         label: '词汇练习',
                         accent: accent,
+                        size: entrySize,
                         onTap: () => onPlay(wordTask!),
                       ),
-                      const SizedBox(width: 18),
+                      SizedBox(width: compact ? 10 : 18),
                     ],
                     if (listenTask != null || wordTask != null)
                       Container(
@@ -320,12 +323,14 @@ class _RoundEntry extends StatelessWidget {
     required this.label,
     required this.accent,
     required this.onTap,
+    this.size = 76,
   });
 
   final IconData icon;
   final String label;
   final Color accent;
   final VoidCallback onTap;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
@@ -333,41 +338,46 @@ class _RoundEntry extends StatelessWidget {
       borderRadius: 99,
       onTap: onTap,
       semanticLabel: label,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 76,
-            height: 76,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: accent.withValues(alpha: 0.16),
-                  blurRadius: 16,
-                  offset: const Offset(0, 6),
-                  spreadRadius: -4,
-                ),
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 3,
-                  offset: const Offset(0, 1),
-                ),
-              ],
+      child: SizedBox(
+        width: size + 12,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: accent.withValues(alpha: 0.16),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                    spreadRadius: -4,
+                  ),
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 3,
+                    offset: const Offset(0, 1),
+                  ),
+                ],
+              ),
+              child: Icon(icon, size: size * 0.45, color: accent),
             ),
-            child: Icon(icon, size: 34, color: accent),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: Color.lerp(accent, Colors.black, 0.35),
+            const SizedBox(height: 8),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: Color.lerp(accent, Colors.black, 0.35),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

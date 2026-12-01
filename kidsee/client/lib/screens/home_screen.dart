@@ -189,8 +189,7 @@ class _HomeScreenState extends State<HomeScreen> {
   /// 点标题行：进这一组的列表页。
   Future<void> _openGroup(PlanGroup group) async {
     final state = AppScope.read(context);
-    final profile = state.activeProfile;
-    if (profile == null) return;
+    if (state.activeProfile == null) return;
     final lead = group.lead;
     // 词汇 / 开口没有"列表"，直接进练习页。
     if (lead.isWordTask || lead.isSpeakTask) {
@@ -200,7 +199,6 @@ class _HomeScreenState extends State<HomeScreen> {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => PlanGroupScreen(
-          profileId: profile.id,
           group: group,
           onPlay: (task) => _playGroupFrom(group, task),
         ),
@@ -340,10 +338,18 @@ class _HomeScreenState extends State<HomeScreen> {
       child: RefreshIndicator(
         onRefresh: _refresh,
         color: UkidsChildColors.brand,
-        // 原版今日页是**固定画布**，没有垂直滚动，只有卡片区横向滑动。
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+        // 原版今日页是固定画布，没有垂直滚动，但 RefreshIndicator
+        // 必须挂在一个可滚动子级上才收得到下拉手势 —— 之前直接套 Column，
+        // 下拉永远是死的。这里用 AlwaysScrollable + minHeight：
+        // 内容不满一屏也不会真的滚起来，只是让刷新手势能用。
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
             // ── 原版 `childHomeItemTitleLayout`（Today + 进度）────
             // 真机实测（px ÷ 3.5 = dp）：
             //   Today  x=51.1..88.3  y=92..108
@@ -405,7 +411,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 onPlayGroup: _playGroup,
                 onSwap: _swapTask,
               ),
-          ],
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
