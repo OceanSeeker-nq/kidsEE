@@ -135,29 +135,32 @@ class _TodayCardState extends State<TodayCard> {
         child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: radius,
+            // 只留一点点明暗差：左上受光亮、右下略沉。
+            // 差值太大会像塑料积木，儿童向的卡片应该是柔和、饱满的色块。
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                Color.lerp(tone.bg, Colors.white, 0.13)!,
+                Color.lerp(tone.bg, Colors.white, 0.06)!,
                 tone.bg,
-                Color.lerp(tone.bg, Colors.black, 0.07)!,
+                Color.lerp(tone.bg, Colors.black, 0.04)!,
               ],
-              stops: const [0, 0.52, 1],
+              stops: const [0, 0.55, 1],
             ),
             boxShadow: [
-              // 彩色投影：用卡片本色压深，比纯黑柔和，儿童向更好看。
+              // 悬浮感靠「一层很淡的彩色柔光 + 一层极浅的贴地影」。
+              // 设计规范里卡片阴影是 E1：blur 20–30、offset 8–12、透明度 ≤8%，
+              // 阴影一重就脏，反而不高级。
               BoxShadow(
-                color: tone.shadow.withValues(alpha: 0.42),
-                blurRadius: 18,
-                offset: const Offset(0, 9),
-                spreadRadius: -4,
+                color: tone.shadow.withValues(alpha: 0.16),
+                blurRadius: 24,
+                offset: const Offset(0, 10),
+                spreadRadius: -6,
               ),
-              // 贴地阴影：让卡「坐」在背景上。
               BoxShadow(
-                color: const Color(0x1F000000),
-                blurRadius: 5,
-                offset: const Offset(0, 2),
+                color: const Color(0x0D000000),
+                blurRadius: 3,
+                offset: const Offset(0, 1),
               ),
             ],
           ),
@@ -172,7 +175,9 @@ class _TodayCardState extends State<TodayCard> {
                 if (_pressed != value) setState(() => _pressed = value);
               },
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 10, 12, 12),
+                // 参考图里图区左右各缩进约 5% 卡宽，留白比常见卡片小，
+                // 图片才是主角。
+                padding: const EdgeInsets.fromLTRB(12, 11, 12, 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -190,13 +195,6 @@ class _TodayCardState extends State<TodayCard> {
                               fontFamily: UkidsChildFont.bold,
                               color: tone.fg,
                               height: 1.15,
-                              shadows: [
-                                Shadow(
-                                  color: Colors.black.withValues(alpha: 0.14),
-                                  blurRadius: 2,
-                                  offset: const Offset(0, 1),
-                                ),
-                              ],
                             ),
                           ),
                         ),
@@ -209,24 +207,12 @@ class _TodayCardState extends State<TodayCard> {
                     ),
                     const SizedBox(height: 8),
 
-                    // ── 内嵌图区：外圈描边 + 自身投影，做出「嵌进去」的层次 ──
+                    // ── 内嵌图区：纯圆角，不加投影。
+                    // 参考图里图片是平贴在卡色上的，多一层影反而把卡切碎了。
                     Expanded(
-                      child: Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(10),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x26000000),
-                              blurRadius: 8,
-                              offset: Offset(0, 3),
-                              spreadRadius: -2,
-                            ),
-                          ],
-                        ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: SizedBox.expand(child: _Cover(task: task)),
-                        ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: SizedBox.expand(child: _Cover(task: task)),
                       ),
                     ),
                     const SizedBox(height: 8),

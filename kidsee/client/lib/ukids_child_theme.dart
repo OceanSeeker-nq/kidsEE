@@ -195,7 +195,7 @@ abstract final class UkidsChildSize {
   ///
   /// 今日卡片是「悬浮」的：卡片底下有一层柔和投影。滚动列表默认按
   /// 卡片外框裁剪，不留出来这块空间，阴影就会被切掉，看着变成平面方块。
-  static const cardShadowRoom = 18.0;
+  static const cardShadowRoom = 22.0;
 
   /// 标题行高 13.4dp（一行小字「成长计划 ›」）。
   static const cardTitleRowHeight = 13.4;
