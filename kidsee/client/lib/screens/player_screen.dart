@@ -1993,7 +1993,8 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   /// 下载 / 删除当前集（「更多」面板的下载按钮）。
   Future<void> _toggleDownload() async {
-    if (_isAudio || _mediaUrl.isEmpty) return;
+    final url = _mediaUrl;
+    if (_isAudio || url == null || url.isEmpty) return;
     try {
       if (_downloaded) {
         await DownloadService.remove(_episodeId);
@@ -2006,7 +2007,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         episodeId: _episodeId,
         title: _title,
         coverUrl: _coverUrl,
-        initialUrl: _mediaUrl,
+        initialUrl: url,
         subtitleUrl: _subtitleTracks.isNotEmpty
             ? _subtitleTracks.first.url
             : null,
