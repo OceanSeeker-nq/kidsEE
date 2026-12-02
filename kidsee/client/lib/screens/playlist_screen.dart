@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 import '../errors.dart';
 import '../local/local_app.dart';
@@ -133,7 +133,9 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                     Expanded(
                       child: Text(
                         '家庭播单',
-                        style: theme.textTheme.headlineMedium,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleLarge,
                       ),
                     ),
                     IconButton(

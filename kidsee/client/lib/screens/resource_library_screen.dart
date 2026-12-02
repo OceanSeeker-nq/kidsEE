@@ -1,4 +1,4 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -607,7 +607,12 @@ class _ResourceLibraryScreenState extends State<ResourceLibraryScreen> {
                 ),
                 const SizedBox(width: 4),
                 Expanded(
-                  child: Text('资源库', style: theme.textTheme.displaySmall),
+                  child: Text(
+                    '资源库',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleLarge,
+                  ),
                 ),
                 if (_busy)
                   const Padding(

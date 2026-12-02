@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 import '../adaptive_overlays.dart';
 import '../local/local_mode.dart';
@@ -793,7 +793,12 @@ class _PlaylistEditScreenState extends State<PlaylistEditScreen> {
             ),
             const SizedBox(width: 4),
             Expanded(
-              child: Text('播单详情', style: theme.textTheme.headlineMedium),
+              child: Text(
+                '播单详情',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleLarge,
+              ),
             ),
             IconButton(
               tooltip: '刷新',

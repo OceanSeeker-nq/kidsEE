@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 int asInt(dynamic v, [int fallback = 0]) {
   if (v is int) return v;

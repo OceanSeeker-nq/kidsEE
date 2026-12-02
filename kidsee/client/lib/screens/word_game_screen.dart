@@ -1,4 +1,4 @@
-﻿import 'dart:math';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 
@@ -323,7 +323,14 @@ class _WordGameScreenState extends State<WordGameScreen> {
                   icon: const Icon(Icons.arrow_back_rounded),
                 ),
                 const SizedBox(width: 4),
-                Expanded(child: Text('单词游戏', style: theme.textTheme.displaySmall)),
+                Expanded(
+                  child: Text(
+                    '单词游戏',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleLarge,
+                  ),
+                ),
                 if (!_finished && _questions.isNotEmpty)
                   Pill(
                     label: '${_index + 1} / ${_questions.length}',

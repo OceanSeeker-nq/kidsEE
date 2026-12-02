@@ -376,11 +376,11 @@ class _TabCell extends StatelessWidget {
           borderRadius: BorderRadius.circular(UkidsChildRadius.pill),
         ),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             UkidsIcon(asset, size: UkidsChildSize.tabIcon),
-            const SizedBox(width: 4),
+            const SizedBox(width: 5),
             Text(
               label,
               maxLines: 1,

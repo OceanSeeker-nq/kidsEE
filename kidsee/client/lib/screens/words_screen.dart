@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 
@@ -325,7 +325,14 @@ class _WordsScreenState extends State<WordsScreen> {
                   icon: const Icon(Icons.arrow_back_rounded),
                 ),
                 const SizedBox(width: 4),
-                Expanded(child: Text('词句库', style: theme.textTheme.displaySmall)),
+                Expanded(
+                  child: Text(
+                    '词句库',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleLarge,
+                  ),
+                ),
                 // P0：单词游戏入口。学完能玩，闭环才成立。
                 TvFocus(
                   borderRadius: 99,

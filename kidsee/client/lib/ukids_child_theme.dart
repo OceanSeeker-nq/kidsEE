@@ -154,8 +154,12 @@ abstract final class UkidsChildSize {
   /// Tab 胶囊内 padding 4dp。
   static const tabBarPadding = 4.0;
 
-  /// Tab 图标 36dp。
-  static const tabIcon = 36.0;
+  /// Tab 图标 24dp。
+  ///
+  /// 原版 dump 里 tab_icon 的 node 边界约 36dp，但那是「图标 + 文字」
+  /// 整块的包围盒；实际图标位图在 50dp 胶囊里大约只占 24dp。
+  /// 此前按 36dp 渲染，图标把胶囊顶满、视觉上贴着边，还压过 16sp 文字。
+  static const tabIcon = 24.0;
 
   /// 搜索 / 家长圆形按钮 46dp。
   static const actionIcon = 46.0;

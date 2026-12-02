@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 import '../adaptive_overlays.dart';
 import '../app_scope.dart';

@@ -1,4 +1,4 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -3262,7 +3262,9 @@ class _ChildProfileEditorScreenState extends State<ChildProfileEditorScreen> {
                           Expanded(
                             child: Text(
                               _isNew ? '添加孩子' : '编辑孩子档案',
-                              style: theme.textTheme.headlineMedium,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleLarge,
                             ),
                           ),
                           AsyncActionButton(
