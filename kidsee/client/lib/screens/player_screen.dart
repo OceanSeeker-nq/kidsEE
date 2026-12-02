@@ -2513,10 +2513,18 @@ class _PlayerScreenState extends State<PlayerScreen>
       }
     }
 
-    // ② 本地文件（离线包 / 已下载的字幕）
+    // ② 本地文件（离线包 / 已下载的字幕）。
+    //
+    // 离线资源包导入时字幕 url 会拼成 `file://<解压目录>/xxx.srt`（且被
+    // URL 编码，空格/中文会变成 %20/%E7...），而 `dart:io` 的 File 不认
+    // `file://` 前缀，必须用 `Uri.parse(...).toFilePath()` 还原成真实路径。
+    // 之前这里直接 `File(path)`，导致离线字幕永远读不到（永远不显示）。
     if (!path.startsWith('http://') && !path.startsWith('https://')) {
       try {
-        return await File(path).readAsString();
+        final localPath = path.startsWith('file://')
+            ? Uri.parse(path).toFilePath()
+            : path;
+        return await File(localPath).readAsString();
       } catch (_) {
         // 读不到就当没字幕
       }
@@ -2713,7 +2721,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     if (controller == null && !hasHandler) return const SizedBox.shrink();
     final hasQueue = _queue.length > 1;
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 34, 12, 14),
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 14),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
@@ -2722,6 +2730,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         ),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           if (hasQueue) ...[
             _circleControl(
@@ -2729,16 +2738,16 @@ class _PlayerScreenState extends State<PlayerScreen>
               tooltip: '上一集',
               onTap: _canGoPrevious ? _playPreviousEpisode : null,
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
           ],
           _circleControl(
             icon: _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
             tooltip: _playing ? '暂停' : '播放',
             onTap: _playPause,
             filled: true,
-            size: 48,
+            size: 40,
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
           Expanded(
             child: controller != null
                 ? _PlayerProgress(
@@ -2763,7 +2772,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                   ),
           ),
           if (hasQueue) ...[
-            const SizedBox(width: 12),
+            const SizedBox(width: 8),
             _circleControl(
               icon: Icons.skip_next_rounded,
               tooltip: '下一集',
@@ -2781,7 +2790,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     required String tooltip,
     required VoidCallback? onTap,
     bool filled = false,
-    double size = 42,
+    double size = 36,
   }) {
     final enabled = onTap != null;
     final fg = filled
@@ -3360,40 +3369,37 @@ class _PlayerProgressState extends State<_PlayerProgress> {
     final current = (_dragValue ?? position)
         .clamp(0.0, math.max(0.1, duration))
         .toDouble();
-    return Column(
+    return Row(
       children: [
-        SliderTheme(
-          data: SliderTheme.of(context).copyWith(
-            trackHeight: 4.6,
-            activeTrackColor: UkidsChildColors.progressGreen,
-            inactiveTrackColor: UkidsChildColors.progressTrack,
-            thumbColor: UkidsChildColors.white,
-            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-            overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
-          ),
-          child: Slider(
-            value: current,
-            max: math.max(1.0, duration),
-            onChanged: duration <= 0
-                ? null
-                : (v) => setState(() => _dragValue = v),
-            onChangeEnd: duration <= 0
-                ? null
-                : (v) {
-                    widget.onSeek(Duration(milliseconds: v.round()));
-                    if (mounted) setState(() => _dragValue = null);
-                  },
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(right: 10, top: 1),
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: Text(
-              '${_time(current)} | ${_time(duration)}',
-              style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+        Expanded(
+          child: SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              trackHeight: 4.6,
+              activeTrackColor: UkidsChildColors.progressGreen,
+              inactiveTrackColor: UkidsChildColors.progressTrack,
+              thumbColor: UkidsChildColors.white,
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+              overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+            ),
+            child: Slider(
+              value: current,
+              max: math.max(1.0, duration),
+              onChanged: duration <= 0
+                  ? null
+                  : (v) => setState(() => _dragValue = v),
+              onChangeEnd: duration <= 0
+                  ? null
+                  : (v) {
+                      widget.onSeek(Duration(milliseconds: v.round()));
+                      if (mounted) setState(() => _dragValue = null);
+                    },
             ),
           ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          '${_time(current)} | ${_time(duration)}',
+          style: const TextStyle(color: Colors.white70, fontSize: 11.5),
         ),
       ],
     );
@@ -3437,40 +3443,37 @@ class _HandlerProgressState extends State<_HandlerProgress> {
     final current = (_dragValue ?? position)
         .clamp(0.0, math.max(0.1, duration))
         .toDouble();
-    return Column(
+    return Row(
       children: [
-        SliderTheme(
-          data: SliderTheme.of(context).copyWith(
-            trackHeight: 4.6,
-            activeTrackColor: UkidsChildColors.progressGreen,
-            inactiveTrackColor: UkidsChildColors.progressTrack,
-            thumbColor: UkidsChildColors.white,
-            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-            overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
-          ),
-          child: Slider(
-            value: current,
-            max: math.max(1.0, duration),
-            onChanged: duration <= 0
-                ? null
-                : (v) => setState(() => _dragValue = v),
-            onChangeEnd: duration <= 0
-                ? null
-                : (v) {
-                    widget.onSeek(v.round());
-                    if (mounted) setState(() => _dragValue = null);
-                  },
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(right: 10, top: 1),
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: Text(
-              '${_time(current)} | ${_time(duration)}',
-              style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+        Expanded(
+          child: SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              trackHeight: 4.6,
+              activeTrackColor: UkidsChildColors.progressGreen,
+              inactiveTrackColor: UkidsChildColors.progressTrack,
+              thumbColor: UkidsChildColors.white,
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+              overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+            ),
+            child: Slider(
+              value: current,
+              max: math.max(1.0, duration),
+              onChanged: duration <= 0
+                  ? null
+                  : (v) => setState(() => _dragValue = v),
+              onChangeEnd: duration <= 0
+                  ? null
+                  : (v) {
+                      widget.onSeek(v.round());
+                      if (mounted) setState(() => _dragValue = null);
+                    },
             ),
           ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          '${_time(current)} | ${_time(duration)}',
+          style: const TextStyle(color: Colors.white70, fontSize: 11.5),
         ),
       ],
     );
