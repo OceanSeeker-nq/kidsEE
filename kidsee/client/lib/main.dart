@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lottie/lottie.dart';
 
 import 'app_scope.dart';
 import 'app_state.dart';
@@ -25,6 +26,7 @@ import 'theme.dart';
 import 'ukids_child_theme.dart';
 import 'widgets.dart';
 import 'widgets/child_home_top_bar.dart';
+import 'widgets/ukids_assets.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -191,40 +193,14 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen>
-    with SingleTickerProviderStateMixin {
-  // LOGO 呼吸是纯粹的装饰，减少动效时应当完全不跑（而不是变快）。
-  // 启动页本身没有进度含义，停在终态即可：缩放回落到 1.0（见 build 里的判断）。
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1600),
-  );
-
+class _SplashScreenState extends State<SplashScreen> {
   /// 系统「移除动画」开关的当前值。
   bool _reduceMotion = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // AnimationController 在 initState 里创建时读不到 MediaQuery，
-    // 只有 didChangeDependencies 能安全拿到 context.motion；
-    // 系统无障碍设置变化时这里也会被再次调用。
-    final reduce = context.motion.reduce;
-    if (reduce == _reduceMotion) return;
-    _reduceMotion = reduce;
-    if (reduce) {
-      // 循环呼吸动画：停掉即可。value 停在 0 不会让 LOGO 消失——
-      // build 里 reduce 时直接用静态 scale 1.0，不走 Tween。
-      _controller.stop();
-    } else {
-      _controller.repeat(reverse: true);
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
+    _reduceMotion = context.motion.reduce;
   }
 
   @override
@@ -276,52 +252,34 @@ class _SplashScreenState extends State<SplashScreen>
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  ScaleTransition(
-                    scale: _reduceMotion
-                        // 减少动效：固定在中值 1.0，LOGO 正常大小、不呼吸。
-                        ? const AlwaysStoppedAnimation<double>(1.0)
-                        : Tween<double>(begin: 0.96, end: 1.03).animate(
-                            CurvedAnimation(
-                              parent: _controller,
-                              curve: Curves.easeInOut,
-                            ),
-                          ),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(34),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.ink.withValues(alpha: 0.16),
-                            blurRadius: 44,
-                            offset: const Offset(0, 20),
-                          ),
-                          // ↑ logo 投影是品牌固定值（图标自带浅色底），不随主题切。
-                        ],
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: Image.asset(
-                        'assets/branding/app-icon.png',
-                        width: 132,
-                        height: 132,
-                        fit: BoxFit.cover,
+                  // 固定用 Lottie 作为启动图：不再依赖静态图标 + 转圈，
+                  // 也避免部分机型出现「空白 / 默认 Flutter logo」。
+                  SizedBox(
+                    width: 220,
+                    height: 220,
+                    child: Lottie.asset(
+                      UkidsLottie.splash,
+                      fit: BoxFit.contain,
+                      repeat: !_reduceMotion,
+                      animate: !_reduceMotion,
+                      errorBuilder: (_, __, ___) => Center(
+                        child: SizedBox(
+                          width: 48,
+                          height: 48,
+                          child: CircularProgressIndicator(strokeWidth: 3),
+                        ),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 26),
-                  const BrandMark(size: 46, compact: false),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 16),
+                  const BrandMark(size: 40, compact: false),
+                  const SizedBox(height: 12),
                   Text(
                     '每天一点点，长成自己的样子',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: p.textSecondary,
                       letterSpacing: 1.2,
                     ),
-                  ),
-                  const SizedBox(height: 38),
-                  const SizedBox(
-                    width: 26,
-                    height: 26,
-                    child: CircularProgressIndicator(strokeWidth: 2.6),
                   ),
                 ],
               ),

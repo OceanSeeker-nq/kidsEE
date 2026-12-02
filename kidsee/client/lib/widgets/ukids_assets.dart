@@ -65,6 +65,9 @@ abstract final class UkidsImages {
 }
 
 abstract final class UkidsLottie {
-  /// 原版首页加载动画（`assets/enbox_load.json`，800×746，9 图层）。
-  static const loading = 'assets/ukids/lottie/loading.json';
+  /// 启动页动画（LottieFiles「Loading animation」，自绘矢量，无外部图片）。
+  static const splash = 'assets/ukids/lottie/splash.json';
+
+  /// 儿童模式加载动画（LottieFiles「Walking Orange」，小橙人走路）。
+  static const loading = 'assets/ukids/lottie/walking_orange.json';
 }

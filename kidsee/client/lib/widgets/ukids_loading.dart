@@ -1,9 +1,9 @@
-/// 儿童模式加载 / 空态组件 —— 直接用原版素材。
+/// 儿童模式加载 / 空态组件。
 ///
-/// 原版资源：
-///   `assets/enbox_load.json`        加载动画（Lottie，800×746）
-///   `empty_data_image.png`          通用空态
-///   `class_item_no_data.png`        列表无数据
+/// 资源：
+///   `assets/ukids/lottie/walking_orange.json`  加载动画（Lottie）
+///   `empty_data_image.png`                     通用空态
+///   `class_item_no_data.png`                   列表无数据
 library;
 
 import 'package:flutter/material.dart';
@@ -12,9 +12,9 @@ import 'package:lottie/lottie.dart';
 import '../ukids_child_theme.dart';
 import 'ukids_assets.dart';
 
-/// 原版加载动画。
+/// 儿童模式加载动画（LottieFiles「Walking Orange」小橙人走路）。
 ///
-/// 用 [Lottie.asset] 播原版 `enbox_load.json`；加载失败退化成一个转圈，
+/// 用 [Lottie.asset] 播 `walking_orange.json`；加载失败退化成一个转圈，
 /// 不会因为资源缺失把页面卡住。
 class UkidsLoading extends StatelessWidget {
   const UkidsLoading({

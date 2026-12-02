@@ -316,7 +316,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final home = state.home;
     if (home != null) _maybeShowChallenge();
     if (state.homeLoading && home == null) {
-      // 原版加载动画（`assets/enbox_load.json`）。
+      // 儿童模式加载动画（Lottie「Walking Orange」）。
       return Container(
         color: UkidsChildColors.bg,
         child: const UkidsLoading(),

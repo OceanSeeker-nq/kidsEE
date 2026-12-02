@@ -386,6 +386,12 @@ class AppState extends ChangeNotifier {
         }
       }
     }
+    // 默认进入儿童模式：只有一个孩子、且没记住上次选中项时，直接选中它，
+    // 不要停在「选孩子」页（单孩家庭没有可选的余地）。
+    if (activeProfile == null && profiles.length == 1) {
+      activeProfile = profiles.first;
+      _activeProfileId = activeProfile!.id;
+    }
 
     // 家长 PIN 是否已设置，决定家长区是「首次设置」还是「输密码」。
     parentPinConfigured = await data.settings.hasParentPin();
