@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -82,7 +82,8 @@ class PlayerScreen extends StatefulWidget {
   State<PlayerScreen> createState() => _PlayerScreenState();
 }
 
-class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver {
+class _PlayerScreenState extends State<PlayerScreen>
+    with WidgetsBindingObserver {
   late String _episodeId = widget.episodeId;
   String? _taskId;
   String? _sessionId;
@@ -155,6 +156,18 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   bool _skipIntro = true;
   bool _skipOutro = true;
   bool _audioOnly = false;
+
+  /// 收藏状态（当前这集所属内容是否已收藏）。
+  bool _favorited = false;
+
+  /// 是否已下载（本集离线文件是否就绪）。
+  bool _downloaded = false;
+
+  /// 「更多」面板里当前选中的画质。
+  String _panelQuality = '';
+
+  /// 「更多」面板里的倍速档位（0.5–1.2）。
+  double _panelSpeed = 1.0;
 
   /// 阶段 1.6：本集的点读词（带 atSec）
   List<Map<String, dynamic>> _pointWords = [];
@@ -292,8 +305,12 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
   Future<void> _prepare() async {
     try {
-      final data = await (await localApp(context)).settings.profileSettings(widget.profileId);
-      final settings = Map<String, dynamic>.from(data['settings'] as Map? ?? {});
+      final data = await (await localApp(
+        context,
+      )).settings.profileSettings(widget.profileId);
+      final settings = Map<String, dynamic>.from(
+        data['settings'] as Map? ?? {},
+      );
       _autoplayNext = _flag(settings['autoplay_next']);
       _subtitlesOn = _flag(settings['show_subtitles']);
       _allowSubtitleToggle = settings['allow_subtitle_toggle'] == null
@@ -301,10 +318,15 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
           : _flag(settings['allow_subtitle_toggle']);
       _defaultSpeed = _speedValue(settings['default_speed']);
       _speed = _defaultSpeed;
+      _panelSpeed = _speed;
       _repeatMode = _repeatValue(settings['repeat_mode']);
       _subtitleLang = '${settings['subtitle_lang'] ?? ''}';
-      _skipIntro = settings['skip_intro'] == null ? true : _flag(settings['skip_intro']);
-      _skipOutro = settings['skip_outro'] == null ? true : _flag(settings['skip_outro']);
+      _skipIntro = settings['skip_intro'] == null
+          ? true
+          : _flag(settings['skip_intro']);
+      _skipOutro = settings['skip_outro'] == null
+          ? true
+          : _flag(settings['skip_outro']);
     } catch (_) {
       // Preferences are optional; playback should still work.
     }
@@ -312,7 +334,11 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   }
 
   bool _flag(dynamic value) =>
-      value == true || value == 1 || value == '1' || value == 'true' || value == 'on';
+      value == true ||
+      value == 1 ||
+      value == '1' ||
+      value == 'true' ||
+      value == 'on';
 
   /// 阶段 2：加载剧集的线路/清晰度/音轨选项。
   ///
@@ -326,7 +352,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     if (_episodeId.isEmpty) return;
     try {
       // 1. 先看本地多版本媒体表。
-      final data = await (await LocalApp.instance()).media.playbackOptions(_episodeId);
+      final data = await (await LocalApp.instance()).media.playbackOptions(
+        _episodeId,
+      );
       var opts = PlaybackOptions.fromJson(
         Map<String, dynamic>.from(data['options'] as Map? ?? {}),
       );
@@ -348,9 +376,26 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         if (opts.audioTracks.isNotEmpty) {
           _selectedTrack = opts.audioTracks.first.code;
         }
+        // 「更多」面板的画质默认同步到当前选中画质。
+        _panelQuality = _selectedQuality;
       });
     } catch (_) {
       // 多版本是可选的，拉不到就用默认单轨
+    }
+  }
+
+  /// 拉取当前内容是否已收藏，用于「更多」面板的心形按钮初始态。
+  Future<void> _loadFavoriteState() async {
+    if (_contentId.isEmpty) return;
+    try {
+      final favorited = await (await LocalApp.instance()).favorites.isFavorite(
+        widget.profileId,
+        _contentId,
+      );
+      if (!mounted) return;
+      setState(() => _favorited = favorited);
+    } catch (_) {
+      /* 收藏状态查不到不阻塞播放 */
     }
   }
 
@@ -371,7 +416,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     // 变体里的 URI 可能是相对路径，相对 m3u8 自身位置解析。
     final base = url.substring(0, url.lastIndexOf('/') + 1);
     String absUri(String uri) {
-      if (uri.startsWith('http://') || uri.startsWith('https://') || uri.startsWith('/')) {
+      if (uri.startsWith('http://') ||
+          uri.startsWith('https://') ||
+          uri.startsWith('/')) {
         return uri;
       }
       return '$base$uri';
@@ -395,9 +442,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     }
 
     return PlaybackOptions(
-      lines: <MediaLine>[
-        MediaLine(no: 1, name: '线路 1', qualities: qualities),
-      ],
+      lines: <MediaLine>[MediaLine(no: 1, name: '线路 1', qualities: qualities)],
       audioTracks: const <AudioTrackOption>[],
       defaultMediaId: null,
       hasVariants: true,
@@ -432,7 +477,11 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
   /// 切换音轨 / 清晰度 / 线路。
   /// 真实切换：找到匹配的媒体版本 → 保持进度 → 重建播放器。
-  Future<void> _selectMedia({String? track, String? quality, int? lineNo}) async {
+  Future<void> _selectMedia({
+    String? track,
+    String? quality,
+    int? lineNo,
+  }) async {
     setState(() {
       if (track != null) _selectedTrack = track;
       if (quality != null) _selectedQuality = quality;
@@ -448,7 +497,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     final parts = <String>[];
     if (track != null) parts.add(_trackLabel(track));
     if (quality != null) parts.add(target.qualityLabel);
-    if (lineNo != null) parts.add(target.lineName.isEmpty ? '线路 $lineNo' : target.lineName);
+    if (lineNo != null)
+      parts.add(target.lineName.isEmpty ? '线路 $lineNo' : target.lineName);
 
     final resumeAt = _positionSec;
     await _switchMedia(target, resumeAt, parts.join(' · '));
@@ -486,14 +536,20 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       if (byTrack.isNotEmpty) candidates = byTrack;
     }
     if (_selectedQuality.isNotEmpty) {
-      final byQuality = candidates.where((m) => m.quality == _selectedQuality).toList();
+      final byQuality = candidates
+          .where((m) => m.quality == _selectedQuality)
+          .toList();
       if (byQuality.isNotEmpty) candidates = byQuality;
     }
     return candidates.first;
   }
 
   /// 切换媒体：拿新地址 → 保持进度 → 重建 controller。
-  Future<void> _switchMedia(MediaVariant target, int resumeAt, String label) async {
+  Future<void> _switchMedia(
+    MediaVariant target,
+    int resumeAt,
+    String label,
+  ) async {
     String? absolute;
     if (target.mediaUrl != null && target.mediaUrl!.isNotEmpty) {
       absolute = _absoluteMediaUrl(target.mediaUrl!);
@@ -653,8 +709,12 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         /* 查不到就当没下载 */
       }
       _mediaType = data['mediaType']?.toString() ?? _mediaType;
-      _quota = data['quota'] is Map ? Quota.fromJson(Map<String, dynamic>.from(data['quota'] as Map)) : _quota;
-      final episode = data['episode'] is Map ? Map<String, dynamic>.from(data['episode'] as Map) : <String, dynamic>{};
+      _quota = data['quota'] is Map
+          ? Quota.fromJson(Map<String, dynamic>.from(data['quota'] as Map))
+          : _quota;
+      final episode = data['episode'] is Map
+          ? Map<String, dynamic>.from(data['episode'] as Map)
+          : <String, dynamic>{};
       final parsedEpisode = Episode.fromJson(episode);
       _title = parsedEpisode.title.isNotEmpty ? parsedEpisode.title : _title;
       _coverUrl = parsedEpisode.coverUrl;
@@ -673,7 +733,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       _subtitleMode = _inferSubtitleMode();
       final resume = asInt(data['resumePositionSec']);
       _lastKnownPosition = resume;
+      _downloaded = _playingLocalFile;
       setState(() => _authorizing = false);
+      unawaited(_loadFavoriteState());
       if (_contentId.isNotEmpty) _loadQueue();
       if (_subtitlesOn && _activeSubtitle != null) {
         unawaited(_loadSubtitle(_activeSubtitle!));
@@ -697,16 +759,25 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   ///
   /// 两种模式共用：联网抛 `ApiException`，单机抛 `LocalPlayException`，
   /// 两者的 `code / message / data` 语义一致。
-  void _handleAuthorizeRejection(String code, String message, Map<String, dynamic>? data) {
+  void _handleAuthorizeRejection(
+    String code,
+    String message,
+    Map<String, dynamic>? data,
+  ) {
     if (!mounted) return;
     setState(() {
       _authorizing = false;
       _error = message;
       _authErrorData = data;
-      _locked = code == 'QUOTA_EXHAUSTED' || code == 'QUIET_HOURS' || code == 'SESSION_LIMIT';
+      _locked =
+          code == 'QUOTA_EXHAUSTED' ||
+          code == 'QUIET_HOURS' ||
+          code == 'SESSION_LIMIT';
       _lockReason = code;
       if (data?['quota'] is Map) {
-        _quota = Quota.fromJson(Map<String, dynamic>.from(data!['quota'] as Map));
+        _quota = Quota.fromJson(
+          Map<String, dynamic>.from(data!['quota'] as Map),
+        );
       }
     });
   }
@@ -728,7 +799,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       );
       if (detail == null || !mounted) return;
       final content = ContentItem.fromJson(Map<String, dynamic>.from(detail));
-      final active = content.episodes.where((e) => e.status == 'active' && e.mediaAvailable).toList();
+      final active = content.episodes
+          .where((e) => e.status == 'active' && e.mediaAvailable)
+          .toList();
       final index = active.indexWhere((e) => e.id == _episodeId);
       setState(() {
         _queue = active;
@@ -829,7 +902,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   }
 
   /// better_player 的事件入口：播放/缓冲/进度/完播/异常统一在这里落地。
-  void _onBetterPlayerEvent(BetterPlayerEvent event, BetterPlayerController controller) {
+  void _onBetterPlayerEvent(
+    BetterPlayerEvent event,
+    BetterPlayerController controller,
+  ) {
     if (!mounted) return;
     switch (event.betterPlayerEventType) {
       case BetterPlayerEventType.initialized:
@@ -934,7 +1010,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       ]).timeout(const Duration(seconds: 20));
       if (!mounted) return;
       if (_playerError != null || controller.hasErrorNow) {
-        throw StateError(_playerError ?? controller.errorDescription ?? '媒体加载失败');
+        throw StateError(
+          _playerError ?? controller.errorDescription ?? '媒体加载失败',
+        );
       }
       // 事件可能没带上时长，这里再对齐一次。
       if (_playerDurationMs <= 0) {
@@ -999,14 +1077,21 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       await _disposeController();
 
       final durationSec = _durationSec;
-      var startAt = resumeSec > 3 && durationSec > resumeSec + 4 ? resumeSec : 0;
-      if (_skipIntro && _introEndSec > 3 && _introEndSec < durationSec - 5 && startAt < _introEndSec) {
+      var startAt = resumeSec > 3 && durationSec > resumeSec + 4
+          ? resumeSec
+          : 0;
+      if (_skipIntro &&
+          _introEndSec > 3 &&
+          _introEndSec < durationSec - 5 &&
+          startAt < _introEndSec) {
         startAt = _introEndSec;
       }
 
       await handler.load(
         // 阶段 2.1：本地文件优先
-        (_playingLocalFile && (_localFilePath ?? '').isNotEmpty) ? _localFilePath! : _mediaUrl!,
+        (_playingLocalFile && (_localFilePath ?? '').isNotEmpty)
+            ? _localFilePath!
+            : _mediaUrl!,
         title: _title,
         coverUrl: _coverUrl,
         initialPosition: Duration(seconds: startAt),
@@ -1054,7 +1139,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
           mediaUrl: url,
           durationSec: _durationSecSafe,
           startSec: startAt,
-          endSec: (startAt + 12).clamp(0, _durationSecSafe > 0 ? _durationSecSafe : 9999),
+          endSec: (startAt + 12).clamp(
+            0,
+            _durationSecSafe > 0 ? _durationSecSafe : 9999,
+          ),
         ),
       ),
     );
@@ -1098,7 +1186,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         );
         if (!mounted) return;
         final items = (all['items'] as List? ?? [])
-            .map((e) => ContentItem.fromJson(Map<String, dynamic>.from(e as Map)))
+            .map(
+              (e) => ContentItem.fromJson(Map<String, dynamic>.from(e as Map)),
+            )
             .toList();
         final match = items.where((c) => c.id == contentId).toList();
         if (match.isNotEmpty) {
@@ -1194,7 +1284,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     final pos = _positionSec;
     // 已经有一个在显示，且仍在窗口内 → 保持不动
     final current = _activePointWord;
-    if (current != null && shouldShowPointWord(current, pos, _dismissedPointWords)) {
+    if (current != null &&
+        shouldShowPointWord(current, pos, _dismissedPointWords)) {
       return;
     }
     // 否则找一个新的
@@ -1241,8 +1332,12 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         _pendingSec += 1;
       }
       // 片尾跳过：原来挂在 controller listener 上，现在由事件 + ticker 兜底。
-      if (!_completionShown && !_locked && _skipOutro && !_outroHandled &&
-          _outroStartSec > 0 && _durationSecSafe > _outroStartSec + 2 &&
+      if (!_completionShown &&
+          !_locked &&
+          _skipOutro &&
+          !_outroHandled &&
+          _outroStartSec > 0 &&
+          _durationSecSafe > _outroStartSec + 2 &&
           _positionSec >= _outroStartSec) {
         _outroHandled = true;
         unawaited(_onPlaybackEnded());
@@ -1370,14 +1465,16 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     if (badges.isEmpty) return;
     _maybeShowNewBadges(
       badges
-          .map((b) => <String, dynamic>{
-                'id': b.id,
-                'code': b.code,
-                'title': b.title,
-                'description': b.description,
-                'icon': b.icon,
-                'earned': true,
-              })
+          .map(
+            (b) => <String, dynamic>{
+              'id': b.id,
+              'code': b.code,
+              'title': b.title,
+              'description': b.description,
+              'icon': b.icon,
+              'earned': true,
+            },
+          )
           .toList(),
     );
   }
@@ -1551,7 +1648,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       final target = handler.position + Duration(seconds: seconds);
       final duration = handler.duration ?? Duration.zero;
       final clamped = Duration(
-        milliseconds: target.inMilliseconds.clamp(0, math.max(0, duration.inMilliseconds)),
+        milliseconds: target.inMilliseconds.clamp(
+          0,
+          math.max(0, duration.inMilliseconds),
+        ),
       );
       await handler.seek(clamped);
       _lastKnownPosition = clamped.inSeconds;
@@ -1567,7 +1667,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     final target = controller.currentPosition + Duration(seconds: seconds);
     final duration = controller.totalDuration;
     final clamped = Duration(
-      milliseconds: target.inMilliseconds.clamp(0, math.max(0, duration.inMilliseconds)),
+      milliseconds: target.inMilliseconds.clamp(
+        0,
+        math.max(0, duration.inMilliseconds),
+      ),
     );
     await controller.seekTo(clamped);
     _playerPositionMs = clamped.inMilliseconds;
@@ -1599,7 +1702,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       if (!mounted) return;
       setState(() {
         if (data['quota'] is Map) {
-          _quota = Quota.fromJson(Map<String, dynamic>.from(data['quota'] as Map));
+          _quota = Quota.fromJson(
+            Map<String, dynamic>.from(data['quota'] as Map),
+          );
         }
         _locked = false;
         _lockReason = null;
@@ -1638,7 +1743,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     return wrap ? _queue.length - 1 : null;
   }
 
-  bool get _canAdvance => _nextIndex(wrap: _repeatMode == 1 || _shuffle) != null;
+  bool get _canAdvance =>
+      _nextIndex(wrap: _repeatMode == 1 || _shuffle) != null;
   bool get _canGoPrevious => _previousIndex(wrap: _repeatMode == 1) != null;
 
   Future<void> _playNextEpisode() async {
@@ -1738,14 +1844,21 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
           children: [
             const ListTile(
               dense: true,
-              title: Text('定时关闭', style: TextStyle(fontWeight: FontWeight.w800)),
+              title: Text(
+                '定时关闭',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
             ),
             for (final m in const [15, 30, 45, 60])
               ListTile(
                 dense: true,
                 title: Text('$m 分钟后暂停'),
                 trailing: _sleepRemainingSec == m * 60
-                    ? const Icon(Icons.check_rounded, size: 20, color: UkidsChildColors.progressGreen)
+                    ? const Icon(
+                        Icons.check_rounded,
+                        size: 20,
+                        color: UkidsChildColors.progressGreen,
+                      )
                     : null,
                 onTap: () => Navigator.of(sheetContext).pop(m),
               ),
@@ -1762,232 +1875,186 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     if (minutes != null && mounted) _setSleepTimer(minutes);
   }
 
-  /// 原版「播放设置」面板（`_screenshots/2.jpg` 右侧白色面板）：
-  /// 倍速 / 字幕 / 音轨 / 清晰度 / 线路统一收在这里，
-  /// 不再平铺在控制条上。
+  /// 原版「更多」右侧抽屉面板（严格对齐 `_original_screenshots/set.jfif`）。
+  ///
+  /// 结构与截图一致：右侧纯白面板 + 半透明遮罩，自上而下是：
+  ///   1. 顶部标题行（「更多」 + 右侧「问题反馈」）
+  ///   2. 五个圆形功能按钮（只听 / 收藏 / 下载 / 循环 / 锁屏）
+  ///   3. 字幕四档胶囊
+  ///   4. 画质四档胶囊
+  ///   5. 倍速横向刻度条
   Future<void> _showPlaySettings() async {
     final sheetCtx = context;
-    await showAppSheet<void>(
-      context: sheetCtx,
-      fallbackTitle: '播放设置',
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const ListTile(
-              dense: true,
-              title: Text('播放设置', style: TextStyle(fontWeight: FontWeight.w800)),
-            ),
+    final screenWidth = MediaQuery.sizeOf(sheetCtx).width;
+    // 面板约占屏宽的 44%，但在大屏（平板）上封顶 420dp，避免又宽又空。
+    final panelWidth = math.min(420.0, screenWidth * 0.44);
 
-            // ── 播放选项（原来平铺在控制条上的那排按钮）──
-            const Divider(height: 1),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: Text('播放选项', style: TextStyle(fontSize: 12, color: Color(0xFF999999))),
+    // 画质：严格用截图里的四档标签；若有真实多版本则按选中项映射。
+    final qualityLabels = const <String>['标清', '高清', '超清', '1080P'];
+    // 字幕四档：中文 / 英文 / 双语 / 无字幕（截图默认选中「双语」）。
+    const subtitleModes = <String, SubtitleMode>{
+      '中文': SubtitleMode.chinese,
+      '英文': SubtitleMode.english,
+      '双语': SubtitleMode.bilingual,
+      '无字幕': SubtitleMode.off,
+    };
+
+    await showGeneralDialog<void>(
+      context: sheetCtx,
+      barrierDismissible: true,
+      barrierLabel: '更多',
+      barrierColor: Colors.black.withValues(alpha: 0.5),
+      transitionDuration: context.motion.medium,
+      pageBuilder: (dialogContext, animation, secondaryAnimation) {
+        return Align(
+          alignment: Alignment.centerRight,
+          child: Material(
+            color: Colors.white,
+            clipBehavior: Clip.antiAlias,
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(26),
+              bottomLeft: Radius.circular(26),
             ),
-            if (!_isAudio)
-              ListTile(
-                dense: true,
-                leading: const Icon(Icons.headphones_outlined, size: 20),
-                title: Text(_audioOnly ? '只听模式（已开启）' : '只听模式'),
-                subtitle: const Text('收起画面只留声音，锁屏也能继续听'),
-                onTap: () {
-                  Navigator.of(sheetContext).pop();
+            child: SizedBox(
+              width: panelWidth,
+              height: double.infinity,
+              child: _PlaySettingsPanel(
+                isAudio: _isAudio,
+                audioOnly: _audioOnly,
+                favorited: _favorited,
+                downloaded: _downloaded,
+                repeatMode: _repeatMode,
+                subtitleMode: _subtitleMode,
+                selectedQuality: _panelQuality,
+                speed: _panelSpeed,
+                qualityOptions: qualityLabels,
+                allowSubtitleToggle: _allowSubtitleToggle,
+                hasSubtitles: _subtitleTracks.isNotEmpty,
+                onClose: () => Navigator.of(dialogContext).pop(),
+                onToggleAudioOnly: () {
+                  Navigator.of(dialogContext).pop();
                   _toggleAudioOnly();
                 },
-              ),
-            if (!_isAudio)
-              ListTile(
-                dense: true,
-                leading: const Icon(Icons.mic_none_rounded, size: 20),
-                title: const Text('给这段配音'),
-                subtitle: const Text('跟读一遍，录下自己的声音'),
-                onTap: () {
-                  Navigator.of(sheetContext).pop();
-                  _openDubbing();
+                onToggleFavorite: () async {
+                  await _toggleFavorite();
+                  if (dialogContext.mounted) {
+                    setState(() {});
+                  }
                 },
+                onToggleDownload: () async {
+                  await _toggleDownload();
+                  if (dialogContext.mounted) {
+                    setState(() {});
+                  }
+                },
+                onCycleRepeat: () {
+                  _cycleRepeat();
+                  if (dialogContext.mounted) setState(() {});
+                },
+                onToggleLock: () {
+                  Navigator.of(dialogContext).pop();
+                  _openSleepSettings();
+                },
+                onSelectSubtitle: (mode) => _applySubtitleMode(mode),
+                onSelectQuality: (label) => _applyQuality(label),
+                onSelectSpeed: (value) => _setSpeed(value),
               ),
-            ListTile(
-              dense: true,
-              leading: Icon(
-                _repeatMode == 2 ? Icons.repeat_one_rounded : Icons.repeat_rounded,
-                size: 20,
-              ),
-              title: const Text('播放循环'),
-              subtitle: Text(switch (_repeatMode) {
-                1 => '列表循环',
-                2 => '单集循环',
-                _ => '不循环',
-              }),
-              onTap: () {
-                Navigator.of(sheetContext).pop();
-                _cycleRepeat();
-              },
             ),
-            if (_queue.length > 1)
-              ListTile(
-                dense: true,
-                leading: const Icon(Icons.shuffle_rounded, size: 20),
-                title: Text(_shuffle ? '随机播放（已开启）' : '随机播放'),
-                onTap: () {
-                  Navigator.of(sheetContext).pop();
-                  _toggleShuffle();
-                },
+          ),
+        );
+      },
+      transitionBuilder: (context, animation, secondaryAnimation, child) {
+        final offset =
+            Tween<Offset>(begin: const Offset(1, 0), end: Offset.zero).animate(
+              CurvedAnimation(
+                parent: animation,
+                curve: Curves.easeOutCubic,
+                reverseCurve: Curves.easeInCubic,
               ),
-            ListTile(
-              dense: true,
-              leading: const Icon(Icons.bedtime_outlined, size: 20),
-              title: const Text('定时关闭'),
-              subtitle: Text(
-                _sleepRemainingSec > 0 ? '还剩 ${durationLabel(_sleepRemainingSec)}' : '到点自动暂停',
-              ),
-              onTap: () async {
-                Navigator.of(sheetContext).pop();
-                await _showSleepPicker();
-              },
-            ),
-            if (!_isAudio)
-              ListTile(
-                dense: true,
-                leading: Icon(
-                  _fillScreen ? Icons.crop_free_rounded : Icons.fullscreen_rounded,
-                  size: 20,
-                ),
-                title: Text(_fillScreen ? '画面：裁剪填满' : '画面：保持比例'),
-                onTap: () {
-                  Navigator.of(sheetContext).pop();
-                  setState(() => _fillScreen = !_fillScreen);
-                },
-              ),
-
-            // ── 倍速 ────────────────────────────────
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: Text('倍速', style: TextStyle(fontSize: 12, color: Color(0xFF999999))),
-            ),
-            for (final speed in const [0.75, 1.0, 1.25, 1.5])
-              ListTile(
-                dense: true,
-                title: Text(_speedLabel(speed)),
-                trailing: _speed == speed
-                    ? const Icon(Icons.check_rounded, size: 20, color: UkidsChildColors.progressGreen)
-                    : null,
-                onTap: () {
-                  Navigator.of(sheetContext).pop();
-                  _setSpeed(speed);
-                },
-              ),
-
-            // ── 字幕 ────────────────────────────────
-            if (_allowSubtitleToggle && _subtitleTracks.isNotEmpty) ...[
-              const Divider(height: 1),
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
-                child: Text('字幕', style: TextStyle(fontSize: 12, color: Color(0xFF999999))),
-              ),
-              for (final mode in _availableSubtitleModes)
-                ListTile(
-                  dense: true,
-                  title: Text(_modeLabel(mode)),
-                  trailing: _subtitleMode == mode
-                      ? const Icon(Icons.check_rounded, size: 20, color: UkidsChildColors.progressGreen)
-                      : null,
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    _applySubtitleMode(mode);
-                  },
-                ),
-            ],
-
-            // ── 音轨 / 清晰度 / 线路（多版本内容才显示）──
-            if (_mediaOptions.hasVariants)
-              Builder(
-                builder: (_) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (_mediaOptions.audioTracks.length > 1) ...[
-                      const Divider(height: 1),
-                      const Padding(
-                        padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
-                        child: Text('音轨', style: TextStyle(fontSize: 12, color: Color(0xFF999999))),
-                      ),
-                      for (final t in _mediaOptions.audioTracks)
-                        ListTile(
-                          dense: true,
-                          title: Text(t.label),
-                          trailing: _selectedTrack == t.code
-                              ? const Icon(Icons.check_rounded, size: 20, color: UkidsChildColors.progressGreen)
-                              : null,
-                          onTap: () {
-                            Navigator.of(sheetContext).pop();
-                            _selectMedia(track: t.code);
-                          },
-                        ),
-                    ],
-                    if (_mediaOptions.lines.length > 1) ...[
-                      const Divider(height: 1),
-                      const Padding(
-                        padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
-                        child: Text('线路', style: TextStyle(fontSize: 12, color: Color(0xFF999999))),
-                      ),
-                      for (final line in _mediaOptions.lines)
-                        ListTile(
-                          dense: true,
-                          title: Text(line.name),
-                          trailing: _selectedLineNo == line.no
-                              ? const Icon(Icons.check_rounded, size: 20, color: UkidsChildColors.progressGreen)
-                              : null,
-                          onTap: () {
-                            Navigator.of(sheetContext).pop();
-                            _selectMedia(lineNo: line.no);
-                          },
-                        ),
-                    ],
-                    // ── 清晰度（跨线路去重）────────────
-                    Builder(builder: (_) {
-                      final qualities = <MediaQuality>[];
-                      for (final line in _mediaOptions.lines) {
-                        for (final q in line.qualities) {
-                          if (!qualities.any((e) => e.quality == q.quality)) {
-                            qualities.add(q);
-                          }
-                        }
-                      }
-                      if (qualities.length <= 1) return const SizedBox.shrink();
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const Divider(height: 1),
-                          const Padding(
-                            padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
-                            child: Text('清晰度', style: TextStyle(fontSize: 12, color: Color(0xFF999999))),
-                          ),
-                          for (final q in qualities)
-                            ListTile(
-                              dense: true,
-                              title: Text(q.label),
-                              trailing: _selectedQuality == q.quality
-                                  ? const Icon(Icons.check_rounded, size: 20, color: UkidsChildColors.progressGreen)
-                                  : null,
-                              onTap: () {
-                                Navigator.of(sheetContext).pop();
-                                _selectMedia(quality: q.quality);
-                              },
-                            ),
-                        ],
-                      );
-                    }),
-                    const Divider(height: 1),
-                  ],
-                ),
-              ),
-
-            const SizedBox(height: 12),
-          ],
-        ),
-      ),
+            );
+        return SlideTransition(position: offset, child: child);
+      },
     );
+  }
+
+  /// 收藏 / 取消收藏当前内容（「更多」面板的心形按钮）。
+  Future<void> _toggleFavorite() async {
+    if (_contentId.isEmpty) return;
+    try {
+      final data = await LocalApp.instance();
+      await data.setFavoriteContent(widget.profileId, _contentId, !_favorited);
+      if (!mounted) return;
+      setState(() => _favorited = !_favorited);
+      showAppSnack(context, _favorited ? '已加入收藏' : '已取消收藏');
+    } catch (e) {
+      if (mounted) showAppSnack(context, friendlyError(e), error: true);
+    }
+  }
+
+  /// 下载 / 删除当前集（「更多」面板的下载按钮）。
+  Future<void> _toggleDownload() async {
+    if (_isAudio || _mediaUrl.isEmpty) return;
+    try {
+      if (_downloaded) {
+        await DownloadService.remove(_episodeId);
+        if (!mounted) return;
+        setState(() => _downloaded = false);
+        showAppSnack(context, '已删除本地文件');
+        return;
+      }
+      await DownloadService.start(
+        episodeId: _episodeId,
+        title: _title,
+        coverUrl: _coverUrl,
+        initialUrl: _mediaUrl,
+        subtitleUrl: _subtitleTracks.isNotEmpty
+            ? _subtitleTracks.first.url
+            : null,
+      );
+      if (!mounted) return;
+      setState(() => _downloaded = true);
+      showAppSnack(context, '开始下载，完成后可在「我的下载」里离线看');
+    } catch (e) {
+      if (mounted) showAppSnack(context, friendlyError(e), error: true);
+    }
+  }
+
+  /// 打开定时关闭（锁屏）二级选择。「更多」面板里的锁屏按钮复用这个入口。
+  Future<void> _openSleepSettings() async {
+    await _showSleepPicker();
+  }
+
+  /// 应用画质选择。若内容有多版本则真实切换，否则仅更新面板选中态。
+  Future<void> _applyQuality(String label) async {
+    setState(() => _panelQuality = label);
+    // 把「标清/超清」这类展示标签映射回真实画质 code 时尽力匹配。
+    if (_mediaOptions.hasVariants) {
+      final target = _qualityCodeForLabel(label);
+      if (target.isNotEmpty) {
+        await _selectMedia(quality: target);
+        return;
+      }
+    }
+    if (mounted) {
+      showAppSnack(context, '已选择 $label');
+    }
+  }
+
+  /// 把面板里展示的画质标签映射到真实 `media.quality` 值（尽力而为）。
+  String _qualityCodeForLabel(String label) {
+    final qs = <String>[];
+    for (final line in _mediaOptions.lines) {
+      for (final q in line.qualities) {
+        if (!qs.contains(q.quality)) qs.add(q.quality);
+      }
+    }
+    for (final code in qs) {
+      if (code.toUpperCase().contains(label.toUpperCase()) ||
+          label.toUpperCase().contains(code.toUpperCase())) {
+        return code;
+      }
+    }
+    return '';
   }
 
   String _speedLabel(double speed) {
@@ -2021,7 +2088,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     final seq = _seq + 1;
     try {
       // 单机：把最后一段时长结掉（与心跳同一套记账逻辑）。
-      await (await LocalApp.instance()).plans.endSession(sessionId, positionSec: position);
+      await (await LocalApp.instance()).plans.endSession(
+        sessionId,
+        positionSec: position,
+      );
       _seq = seq;
       _pendingSec = math.max(0, _pendingSec - sendSec);
     } catch (_) {}
@@ -2086,7 +2156,11 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 ? const LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [Color(0xFF1F352B), Color(0xFF2F5040), Color(0xFF1D2E38)],
+                    colors: [
+                      Color(0xFF1F352B),
+                      Color(0xFF2F5040),
+                      Color(0xFF1D2E38),
+                    ],
                   )
                 : null,
             color: _isAudio ? null : Colors.black,
@@ -2104,9 +2178,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                   child: Semantics(
                     container: true,
                     label: '视频画面',
-                    hint: _audioOnly
-                        ? '轻点显示或隐藏控制条'
-                        : '轻点显示控制条，双击左侧快退，双击右侧快进',
+                    hint: _audioOnly ? '轻点显示或隐藏控制条' : '轻点显示控制条，双击左侧快退，双击右侧快进',
                     onTap: _toggleControls,
                     child: GestureDetector(
                       behavior: HitTestBehavior.translucent,
@@ -2115,7 +2187,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                           ? null
                           : (details) {
                               final w = MediaQuery.sizeOf(context).width;
-                              _doubleTapSeek(forward: details.localPosition.dx >= w / 2);
+                              _doubleTapSeek(
+                                forward: details.localPosition.dx >= w / 2,
+                              );
                             },
                       onDoubleTap: _audioOnly ? null : () {},
                       child: _buildStage(),
@@ -2143,14 +2217,21 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                     child: IgnorePointer(
                       child: Center(
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.black.withValues(alpha: 0.62),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
                             _seekHint!,
-                            style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ),
@@ -2166,7 +2247,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                           children: [
                             CircularProgressIndicator(color: Colors.white),
                             SizedBox(height: 14),
-                            Text('正在准备播放…', style: TextStyle(color: Colors.white70)),
+                            Text(
+                              '正在准备播放…',
+                              style: TextStyle(color: Colors.white70),
+                            ),
                           ],
                         ),
                       ),
@@ -2183,45 +2267,52 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                     _controller!.isReady)
                   _buildSubtitleOverlay(),
                 // 阶段 1.6：点读词气泡（不锁屏、不弹完成页时显示）
-          if (_activePointWord != null && !_locked && !_completionShown && !_authorizing)
-            Positioned(
-              right: 20,
-              bottom: _isAudio || _audioOnly ? 210 : 150,
-              child: PointWordBubble(
-                word: _activePointWord!,
-                onDismiss: () {
-                  final id = (_activePointWord!['id'] ?? '').toString();
-                  setState(() {
-                    _dismissedPointWords.add(id);
-                    _activePointWord = null;
-                  });
-                },
-                onSpeak: () async {
-                  final w = _activePointWord!;
-                  final text = (w['text'] ?? '').toString();
-                  if (text.isEmpty) return;
-                  HapticFeedback.selectionClick();
-                  // 先停掉播放，否则 TTS 和视频声音会叠在一起
-                  final wasPlaying = _playing;
-                  if (wasPlaying) await _pause();
-                  // 有素材音频优先用素材，否则用 TTS
-                  final audioUrl = (w['audioUrl'] ?? '').toString();
-                  var ok = false;
-                  if (audioUrl.isNotEmpty) {
-                    ok = await _playWordAudio(audioUrl);
-                  }
-                  if (!ok) {
-                    ok = await SpeechService.speakWord(text);
-                  }
-                  if (!mounted) return;
-                  if (!ok) {
-                    showAppSnack(context, '这台设备没有语音引擎，暂时读不出来', error: true);
-                  }
-                  if (wasPlaying) await _playPause();
-                },
-              ),
-            ),
-          if (_completionShown) _buildCompletionOverlay(),
+                if (_activePointWord != null &&
+                    !_locked &&
+                    !_completionShown &&
+                    !_authorizing)
+                  Positioned(
+                    right: 20,
+                    bottom: _isAudio || _audioOnly ? 210 : 150,
+                    child: PointWordBubble(
+                      word: _activePointWord!,
+                      onDismiss: () {
+                        final id = (_activePointWord!['id'] ?? '').toString();
+                        setState(() {
+                          _dismissedPointWords.add(id);
+                          _activePointWord = null;
+                        });
+                      },
+                      onSpeak: () async {
+                        final w = _activePointWord!;
+                        final text = (w['text'] ?? '').toString();
+                        if (text.isEmpty) return;
+                        HapticFeedback.selectionClick();
+                        // 先停掉播放，否则 TTS 和视频声音会叠在一起
+                        final wasPlaying = _playing;
+                        if (wasPlaying) await _pause();
+                        // 有素材音频优先用素材，否则用 TTS
+                        final audioUrl = (w['audioUrl'] ?? '').toString();
+                        var ok = false;
+                        if (audioUrl.isNotEmpty) {
+                          ok = await _playWordAudio(audioUrl);
+                        }
+                        if (!ok) {
+                          ok = await SpeechService.speakWord(text);
+                        }
+                        if (!mounted) return;
+                        if (!ok) {
+                          showAppSnack(
+                            context,
+                            '这台设备没有语音引擎，暂时读不出来',
+                            error: true,
+                          );
+                        }
+                        if (wasPlaying) await _playPause();
+                      },
+                    ),
+                  ),
+                if (_completionShown) _buildCompletionOverlay(),
                 if (_taskBadge) _buildTaskBadge(),
                 if (_syncWarning != null) _buildSyncWarning(),
               ],
@@ -2277,7 +2368,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               child: SizedBox(
                 width: 32,
                 height: 32,
-                child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white70),
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.4,
+                  color: Colors.white70,
+                ),
               ),
             ),
         ],
@@ -2386,7 +2480,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   /// 单机模式：字幕地址要么是本机绝对路径，要么是 http(s) 地址（NAS / 网盘）。
   /// 前者直接当文件读，读取失败就当没字幕。
   Future<String> _readSubtitleText(SubtitleTrack track) async {
-    final local = await DownloadService.localSubtitlePathFor(_episodeId, track.lang);
+    final local = await DownloadService.localSubtitlePathFor(
+      _episodeId,
+      track.lang,
+    );
     if (local != null) {
       try {
         return await File(local).readAsString();
@@ -2467,12 +2564,17 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
             if (line.isEmpty) return const SizedBox.shrink();
             final parts = line.split('\n');
             final primary = parts.isNotEmpty ? parts.first : line;
-            final secondary = parts.length > 1 ? parts.sublist(1).join('\n') : null;
+            final secondary = parts.length > 1
+                ? parts.sublist(1).join('\n')
+                : null;
             return Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 820),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 15,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.black.withValues(alpha: 0.6),
                     borderRadius: BorderRadius.circular(10),
@@ -2490,7 +2592,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                           fontSize: 17,
                           height: 1.35,
                           fontWeight: FontWeight.w600,
-                          shadows: [Shadow(color: Colors.black87, blurRadius: 4)],
+                          shadows: [
+                            Shadow(color: Colors.black87, blurRadius: 4),
+                          ],
                         ),
                       ),
                       if (secondary != null) ...[
@@ -2505,7 +2609,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                             fontSize: 14.5,
                             height: 1.3,
                             fontWeight: FontWeight.w500,
-                            shadows: [Shadow(color: Colors.black87, blurRadius: 4)],
+                            shadows: [
+                              Shadow(color: Colors.black87, blurRadius: 4),
+                            ],
                           ),
                         ),
                       ],
@@ -2530,7 +2636,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Colors.black.withValues(alpha: 0.65), Colors.transparent],
+              colors: [
+                Colors.black.withValues(alpha: 0.65),
+                Colors.transparent,
+              ],
             ),
           ),
           child: Row(
@@ -2549,57 +2658,45 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                       _title.isEmpty ? '正在播放' : _title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       _isAudio
                           ? '音频熏听'
                           : _audioOnly
-                              ? '动画时间 · 只听模式'
-                              : '动画时间',
-                      style: const TextStyle(color: Colors.white60, fontSize: 11.5),
+                          ? '动画时间 · 只听模式'
+                          : '动画时间',
+                      style: const TextStyle(
+                        color: Colors.white60,
+                        fontSize: 11.5,
+                      ),
                     ),
                   ],
                 ),
               ),
-              if (_quota != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        _quota!.unlimited ? Icons.all_inclusive_rounded : Icons.timelapse_rounded,
-                        size: 15,
-                        color: context.palette.accent,
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        _quota!.unlimited
-                            ? '不限时'
-                            : '还剩 ${quotaRemainingLabel(_quota!.remainingSec)}',
-                        style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
-                      ),
-                    ],
-                  ),
-                ),
               const SizedBox(width: 4),
               // 原版：倍速 / 字幕 / 音轨 / 画质统一收进「播放设置」面板，
               // 不在控制条上平铺一堆按钮（见 `_screenshots/2.jpg` 右侧白色面板）。
               IconButton(
                 tooltip: '播放设置',
                 onPressed: _showPlaySettings,
-                icon: const Icon(Icons.more_horiz_rounded, color: Colors.white, size: 24),
+                icon: const Icon(
+                  Icons.more_horiz_rounded,
+                  color: Colors.white,
+                  size: 24,
+                ),
               ),
             ],
           ),
         ),
         const Spacer(),
-        if (!_locked && !_completionShown && !_authorizing) _buildBottomBar(controller),
+        if (!_locked && !_completionShown && !_authorizing)
+          _buildBottomBar(controller),
       ],
     );
   }
@@ -2704,7 +2801,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
             border: filled
                 ? null
                 : Border.all(
-                    color: Colors.white.withValues(alpha: enabled ? 0.34 : 0.14),
+                    color: Colors.white.withValues(
+                      alpha: enabled ? 0.34 : 0.14,
+                    ),
                     width: 1.4,
                   ),
           ),
@@ -2727,7 +2826,11 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(_errorIcon(info.kind), size: 44, color: context.palette.error),
+              Icon(
+                _errorIcon(info.kind),
+                size: 44,
+                color: context.palette.error,
+              ),
               const SizedBox(height: 14),
               Text(
                 info.title,
@@ -2748,7 +2851,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                   childrenPadding: EdgeInsets.zero,
                   title: Text(
                     '技术信息',
-                    style: TextStyle(fontSize: 11.5, color: context.palette.textSecondary),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: context.palette.textSecondary,
+                    ),
                   ),
                   children: [
                     Container(
@@ -2760,7 +2866,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                       ),
                       child: SelectableText(
                         _error ?? message,
-                        style: TextStyle(fontSize: 11, color: context.palette.textSecondary),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: context.palette.textSecondary,
+                        ),
                       ),
                     ),
                   ],
@@ -2768,29 +2877,36 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               ],
               if (tasks is List && tasks.isNotEmpty) ...[
                 SizedBox(height: 12),
-                ...tasks.take(4).map(
-                  (t) => Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Row(
-                      children: [
-                        Icon(Icons.radio_button_unchecked, size: 14, color: context.palette.textSecondary),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            '${t is Map ? t['title'] ?? '' : t}',
-                            style: Theme.of(context).textTheme.labelSmall,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                ...tasks
+                    .take(4)
+                    .map(
+                      (t) => Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.radio_button_unchecked,
+                              size: 14,
+                              color: context.palette.textSecondary,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                '${t is Map ? t['title'] ?? '' : t}',
+                                style: Theme.of(context).textTheme.labelSmall,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
               ],
               const SizedBox(height: 18),
               // 网络类额外提供「换线路」——多条线路时才有意义
-              if (info.shouldTryAnotherLine && _mediaOptions.lines.length > 1) ...[
+              if (info.shouldTryAnotherLine &&
+                  _mediaOptions.lines.length > 1) ...[
                 OutlinedButton.icon(
                   onPressed: _tryAnotherLine,
                   icon: const Icon(Icons.swap_horiz_rounded, size: 18),
@@ -2799,7 +2915,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 const SizedBox(height: 8),
               ],
               FilledButton(
-                onPressed: info.retryable ? _authorize : () => Navigator.of(context).maybePop(),
+                onPressed: info.retryable
+                    ? _authorize
+                    : () => Navigator.of(context).maybePop(),
                 child: Text(info.action ?? '重试'),
               ),
               const SizedBox(height: 6),
@@ -2815,14 +2933,14 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   }
 
   IconData _errorIcon(PlaybackErrorKind kind) => switch (kind) {
-        PlaybackErrorKind.network => Icons.wifi_off_rounded,
-        PlaybackErrorKind.notFound => Icons.search_off_rounded,
-        PlaybackErrorKind.format => Icons.videocam_off_rounded,
-        PlaybackErrorKind.auth => Icons.lock_outline_rounded,
-        PlaybackErrorKind.quota => Icons.timer_outlined,
-        PlaybackErrorKind.concurrency => Icons.devices_other_rounded,
-        PlaybackErrorKind.unknown => Icons.movie_filter_outlined,
-      };
+    PlaybackErrorKind.network => Icons.wifi_off_rounded,
+    PlaybackErrorKind.notFound => Icons.search_off_rounded,
+    PlaybackErrorKind.format => Icons.videocam_off_rounded,
+    PlaybackErrorKind.auth => Icons.lock_outline_rounded,
+    PlaybackErrorKind.quota => Icons.timer_outlined,
+    PlaybackErrorKind.concurrency => Icons.devices_other_rounded,
+    PlaybackErrorKind.unknown => Icons.movie_filter_outlined,
+  };
 
   /// 阶段 2.4：换一条线路重试。
   Future<void> _tryAnotherLine() async {
@@ -2838,8 +2956,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   }
 
   Widget _buildLockOverlay(String message) {
-    final canUnlock = _lockReason != 'QUIET_HOURS' && _lockReason != 'CONTENT_UNAVAILABLE';
-    final isTasks = _lockReason == 'TASKS_REQUIRED' || _lockReason == 'FREE_PLAY_DISABLED';
+    final canUnlock =
+        _lockReason != 'QUIET_HOURS' && _lockReason != 'CONTENT_UNAVAILABLE';
+    final isTasks =
+        _lockReason == 'TASKS_REQUIRED' || _lockReason == 'FREE_PLAY_DISABLED';
     final tasks = _authErrorData?['openTasks'];
     return _OverlayScrim(
       child: SoftCard(
@@ -2861,8 +2981,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                   isTasks
                       ? Icons.checklist_rounded
                       : _lockReason == 'QUIET_HOURS'
-                          ? Icons.nightlight_round
-                          : Icons.hourglass_bottom_rounded,
+                      ? Icons.nightlight_round
+                      : Icons.hourglass_bottom_rounded,
                   size: 36,
                   color: context.palette.brandPrimary,
                 ),
@@ -2872,21 +2992,31 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 isTasks
                     ? '先完成今天的小计划'
                     : _lockReason == 'QUIET_HOURS'
-                        ? '该休息啦'
-                        : '今天的时间到啦',
+                    ? '该休息啦'
+                    : '今天的时间到啦',
                 style: Theme.of(context).textTheme.headlineSmall,
                 textAlign: TextAlign.center,
               ),
               SizedBox(height: 8),
-              Text(_error ?? message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+              Text(
+                _error ?? message,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
               if (tasks is List && tasks.isNotEmpty) ...[
                 SizedBox(height: 12),
-                ...tasks.take(5).map(
+                ...tasks
+                    .take(5)
+                    .map(
                       (t) => Padding(
                         padding: const EdgeInsets.only(bottom: 5),
                         child: Row(
                           children: [
-                            Icon(Icons.circle_outlined, size: 14, color: context.palette.textSecondary),
+                            Icon(
+                              Icons.circle_outlined,
+                              size: 14,
+                              color: context.palette.textSecondary,
+                            ),
                             const SizedBox(width: 7),
                             Expanded(
                               child: Text(
@@ -2903,7 +3033,11 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               ],
               if (_quota != null && !_quota!.unlimited) ...[
                 const SizedBox(height: 12),
-                AppProgressBar(value: _quota!.progress, color: mediaColor(_mediaType), height: 7),
+                AppProgressBar(
+                  value: _quota!.progress,
+                  color: mediaColor(_mediaType),
+                  height: 7,
+                ),
                 const SizedBox(height: 5),
                 Text(
                   '${_mediaType == 'video' ? '动画' : '音频'}已用 ${minutesLabel(_quota!.usedSec / 60)} / ${minutesLabel((_quota!.dailySec + _quota!.bonusSec) / 60)}',
@@ -2962,7 +3096,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                   // 完成庆祝徽章：金色渐变是**庆祝动画**语义色，深浅共用。
                   shape: BoxShape.circle,
                   boxShadow: [
-                    BoxShadow(color: context.palette.accent.withValues(alpha: 0.4), blurRadius: 26),
+                    BoxShadow(
+                      color: context.palette.accent.withValues(alpha: 0.4),
+                      blurRadius: 26,
+                    ),
                   ],
                 ),
                 child: Icon(
@@ -2972,7 +3109,11 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 ),
               ),
               const SizedBox(height: 16),
-              Text('这一集完成啦', style: Theme.of(context).textTheme.headlineSmall, textAlign: TextAlign.center),
+              Text(
+                '这一集完成啦',
+                style: Theme.of(context).textTheme.headlineSmall,
+                textAlign: TextAlign.center,
+              ),
               SizedBox(height: 6),
               Text(
                 _isAudio ? '耳朵又旅行了一小段。' : '眼睛和小脑袋都收获满满。',
@@ -3002,7 +3143,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                     ),
                     if (!_quota!.unlimited)
                       Pill(
-                        label: '剩余 ${quotaRemainingLabel(_quota!.remainingSec)}',
+                        label:
+                            '剩余 ${quotaRemainingLabel(_quota!.remainingSec)}',
                         color: context.palette.dataGold,
                         compact: true,
                       ),
@@ -3023,7 +3165,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                       decoration: BoxDecoration(
                         color: AppColors.lilac.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppColors.lilac.withValues(alpha: 0.35)),
+                        border: Border.all(
+                          color: AppColors.lilac.withValues(alpha: 0.35),
+                        ),
                       ),
                       child: Row(
                         children: [
@@ -3047,7 +3191,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  _relatedReason.isEmpty ? '接着听一遍' : _relatedReason,
+                                  _relatedReason.isEmpty
+                                      ? '接着听一遍'
+                                      : _relatedReason,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -3103,10 +3249,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 ],
               ),
               const SizedBox(height: 6),
-              TextButton(
-                onPressed: _exit,
-                child: const Text('收好今天的小进步'),
-              ),
+              TextButton(onPressed: _exit, child: const Text('收好今天的小进步')),
             ],
           ),
         ),
@@ -3136,7 +3279,11 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               color: context.palette.surfaceRaised,
               borderRadius: BorderRadius.circular(14),
               boxShadow: [
-                BoxShadow(color: Colors.black.withValues(alpha: 0.16), blurRadius: 18, offset: Offset(0, 8)),
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.16),
+                  blurRadius: 18,
+                  offset: Offset(0, 8),
+                ),
               ],
             ),
             child: Row(
@@ -3148,7 +3295,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                   size: 20,
                 ),
                 const SizedBox(width: 7),
-                const Text('今天的任务完成一项', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                const Text(
+                  '今天的任务完成一项',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                ),
               ],
             ),
           ),
@@ -3202,8 +3352,13 @@ class _PlayerProgressState extends State<_PlayerProgress> {
   @override
   Widget build(BuildContext context) {
     final duration = widget.durationMs.toDouble();
-    final position = widget.positionMs.toDouble().clamp(0.0, math.max(0.0, duration));
-    final current = (_dragValue ?? position).clamp(0.0, math.max(0.1, duration)).toDouble();
+    final position = widget.positionMs.toDouble().clamp(
+      0.0,
+      math.max(0.0, duration),
+    );
+    final current = (_dragValue ?? position)
+        .clamp(0.0, math.max(0.1, duration))
+        .toDouble();
     return Column(
       children: [
         SliderTheme(
@@ -3218,7 +3373,9 @@ class _PlayerProgressState extends State<_PlayerProgress> {
           child: Slider(
             value: current,
             max: math.max(1.0, duration),
-            onChanged: duration <= 0 ? null : (v) => setState(() => _dragValue = v),
+            onChanged: duration <= 0
+                ? null
+                : (v) => setState(() => _dragValue = v),
             onChangeEnd: duration <= 0
                 ? null
                 : (v) {
@@ -3272,8 +3429,13 @@ class _HandlerProgressState extends State<_HandlerProgress> {
   @override
   Widget build(BuildContext context) {
     final duration = widget.durationSec.toDouble();
-    final position = widget.positionSec.toDouble().clamp(0.0, math.max(0.0, duration)).toDouble();
-    final current = (_dragValue ?? position).clamp(0.0, math.max(0.1, duration)).toDouble();
+    final position = widget.positionSec
+        .toDouble()
+        .clamp(0.0, math.max(0.0, duration))
+        .toDouble();
+    final current = (_dragValue ?? position)
+        .clamp(0.0, math.max(0.1, duration))
+        .toDouble();
     return Column(
       children: [
         SliderTheme(
@@ -3288,7 +3450,9 @@ class _HandlerProgressState extends State<_HandlerProgress> {
           child: Slider(
             value: current,
             max: math.max(1.0, duration),
-            onChanged: duration <= 0 ? null : (v) => setState(() => _dragValue = v),
+            onChanged: duration <= 0
+                ? null
+                : (v) => setState(() => _dragValue = v),
             onChangeEnd: duration <= 0
                 ? null
                 : (v) {
@@ -3361,7 +3525,8 @@ class _AudioStage extends StatefulWidget {
   State<_AudioStage> createState() => _AudioStageState();
 }
 
-class _AudioStageState extends State<_AudioStage> with SingleTickerProviderStateMixin {
+class _AudioStageState extends State<_AudioStage>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _animation = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1800),
@@ -3407,19 +3572,27 @@ class _AudioStageState extends State<_AudioStage> with SingleTickerProviderState
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    final coverSize = math.min(size.width * 0.34, size.height * 0.36).clamp(170.0, 320.0);
+    final coverSize = math
+        .min(size.width * 0.34, size.height * 0.36)
+        .clamp(170.0, 320.0);
     return Stack(
       fit: StackFit.expand,
       children: [
         Positioned(
           left: -120,
           bottom: -140,
-          child: _AudioGlow(size: 380, color: AppColors.lilac.withValues(alpha: 0.16)),
+          child: _AudioGlow(
+            size: 380,
+            color: AppColors.lilac.withValues(alpha: 0.16),
+          ),
         ),
         Positioned(
           right: -100,
           top: -130,
-          child: _AudioGlow(size: 360, color: context.palette.accent.withValues(alpha: 0.12)),
+          child: _AudioGlow(
+            size: 360,
+            color: context.palette.accent.withValues(alpha: 0.12),
+          ),
         ),
         Center(
           child: Column(
@@ -3434,7 +3607,9 @@ class _AudioStageState extends State<_AudioStage> with SingleTickerProviderState
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: context.palette.accent.withValues(alpha: 0.18 + t * 0.18),
+                        color: context.palette.accent.withValues(
+                          alpha: 0.18 + t * 0.18,
+                        ),
                         width: 1.6,
                       ),
                     ),
@@ -3458,9 +3633,17 @@ class _AudioStageState extends State<_AudioStage> with SingleTickerProviderState
                   child: widget.coverUrl.isEmpty
                       ? Container(
                           color: AppColors.lilac.withValues(alpha: 0.4),
-                          child: const Icon(Icons.headphones_rounded, size: 64, color: Colors.white70),
+                          child: const Icon(
+                            Icons.headphones_rounded,
+                            size: 64,
+                            color: Colors.white70,
+                          ),
                         )
-                      : NetworkCover(url: widget.coverUrl, radius: 34, icon: Icons.headphones_rounded),
+                      : NetworkCover(
+                          url: widget.coverUrl,
+                          radius: 34,
+                          icon: Icons.headphones_rounded,
+                        ),
                 ),
               ),
               const SizedBox(height: 28),
@@ -3471,7 +3654,11 @@ class _AudioStageState extends State<_AudioStage> with SingleTickerProviderState
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -3479,7 +3666,10 @@ class _AudioStageState extends State<_AudioStage> with SingleTickerProviderState
               const SizedBox(height: 10),
               Text(
                 widget.playing ? '正在熏听 · 让耳朵慢慢熟悉英语的节奏' : '已暂停',
-                style: TextStyle(color: Colors.white.withValues(alpha: 0.55), fontSize: 12.5),
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.55),
+                  fontSize: 12.5,
+                ),
               ),
             ],
           ),
@@ -3512,7 +3702,8 @@ class _AudioBars extends StatefulWidget {
   State<_AudioBars> createState() => _AudioBarsState();
 }
 
-class _AudioBarsState extends State<_AudioBars> with SingleTickerProviderStateMixin {
+class _AudioBarsState extends State<_AudioBars>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1100),
@@ -3554,7 +3745,9 @@ class _AudioBarsState extends State<_AudioBars> with SingleTickerProviderStateMi
           crossAxisAlignment: CrossAxisAlignment.end,
           children: List.generate(7, (i) {
             final phase = _controller.value * math.pi * 2 + i * 0.9;
-            final height = widget.active ? 7 + (math.sin(phase).abs() * 20) : 8.0;
+            final height = widget.active
+                ? 7 + (math.sin(phase).abs() * 20)
+                : 8.0;
             return Container(
               width: 3.4,
               height: height,
@@ -3569,4 +3762,460 @@ class _AudioBarsState extends State<_AudioBars> with SingleTickerProviderStateMi
       },
     );
   }
+}
+
+/* -------------------------------------------------------------------------- */
+/* 「更多」右侧抽屉面板（严格对齐 `_original_screenshots/set.jfif`）          */
+/* -------------------------------------------------------------------------- */
+
+/// 面板内选中态通用色（截图指定 #606487）。
+const Color _kPanelSelected = Color(0xFF606487);
+
+/// 圆形功能按钮背景色（截图指定 #FF4149）。
+const Color _kPanelCircle = Color(0xFF414A69);
+
+/// 面板主文字深灰、次要文字浅灰。
+const Color _kPanelInk = Color(0xFF3A3A3A);
+const Color _kPanelMuted = Color(0xFF9A9A9A);
+
+/// 播放器「更多」设置面板。
+///
+/// 组件化拆分，方便后续按截图继续微调；所有交互通过回调上抛到 [_PlayerScreenState]。
+class _PlaySettingsPanel extends StatefulWidget {
+  const _PlaySettingsPanel({
+    required this.isAudio,
+    required this.audioOnly,
+    required this.favorited,
+    required this.downloaded,
+    required this.repeatMode,
+    required this.subtitleMode,
+    required this.selectedQuality,
+    required this.speed,
+    required this.qualityOptions,
+    required this.allowSubtitleToggle,
+    required this.hasSubtitles,
+    required this.onClose,
+    required this.onToggleAudioOnly,
+    required this.onToggleFavorite,
+    required this.onToggleDownload,
+    required this.onCycleRepeat,
+    required this.onToggleLock,
+    required this.onSelectSubtitle,
+    required this.onSelectQuality,
+    required this.onSelectSpeed,
+  });
+
+  final bool isAudio;
+  final bool audioOnly;
+  final bool favorited;
+  final bool downloaded;
+  final int repeatMode;
+  final SubtitleMode subtitleMode;
+  final String selectedQuality;
+  final double speed;
+  final List<String> qualityOptions;
+  final bool allowSubtitleToggle;
+  final bool hasSubtitles;
+
+  final VoidCallback onClose;
+  final VoidCallback onToggleAudioOnly;
+  final VoidCallback onToggleFavorite;
+  final VoidCallback onToggleDownload;
+  final VoidCallback onCycleRepeat;
+  final VoidCallback onToggleLock;
+  final void Function(SubtitleMode) onSelectSubtitle;
+  final void Function(String) onSelectQuality;
+  final void Function(double) onSelectSpeed;
+
+  @override
+  State<_PlaySettingsPanel> createState() => _PlaySettingsPanelState();
+}
+
+class _PlaySettingsPanelState extends State<_PlaySettingsPanel> {
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        // 左右留白约 53px（截图要求），顶部标题区再额外上留 32、下留 33。
+        padding: const EdgeInsets.fromLTRB(53, 32, 53, 33),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildHeader(),
+            const SizedBox(height: 32),
+            _buildActionRow(),
+            const SizedBox(height: 40),
+            _buildSubtitleSection(),
+            const SizedBox(height: 40),
+            _buildQualitySection(),
+            const SizedBox(height: 40),
+            _buildSpeedSection(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── 顶部标题：左「更多」，右「问题反馈」──────────────────────
+  Widget _buildHeader() {
+    return Row(
+      children: [
+        const Text(
+          '更多',
+          style: TextStyle(
+            fontSize: 36,
+            fontWeight: FontWeight.w700,
+            color: _kPanelInk,
+          ),
+        ),
+        const Spacer(),
+        GestureDetector(
+          onTap: () {},
+          behavior: HitTestBehavior.opaque,
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.feedback_outlined, size: 22, color: _kPanelMuted),
+              SizedBox(width: 6),
+              Text('问题反馈', style: TextStyle(fontSize: 18, color: _kPanelMuted)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ── 五个圆形功能按钮 ───────────────────────────────────────
+  Widget _buildActionRow() {
+    final actions = <_PanelAction>[
+      _PanelAction(
+        icon: Icons.headphones,
+        label: '只听',
+        active: widget.audioOnly,
+        onTap: widget.onToggleAudioOnly,
+      ),
+      _PanelAction(
+        icon: widget.favorited ? Icons.favorite : Icons.favorite_border,
+        label: '收藏',
+        active: widget.favorited,
+        onTap: widget.onToggleFavorite,
+      ),
+      _PanelAction(
+        icon: widget.downloaded ? Icons.download_done : Icons.download_outlined,
+        label: '下载',
+        active: widget.downloaded,
+        onTap: widget.onToggleDownload,
+      ),
+      _PanelAction(
+        icon: Icons.repeat,
+        label: widget.repeatMode == 0 ? '循环关闭' : '循环',
+        active: widget.repeatMode != 0,
+        showOffMark: widget.repeatMode == 0,
+        onTap: widget.onCycleRepeat,
+      ),
+      _PanelAction(
+        icon: Icons.lock_open,
+        label: '锁屏',
+        active: false,
+        onTap: widget.onToggleLock,
+      ),
+    ];
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [for (final a in actions) _ActionButton(action: a)],
+    );
+  }
+
+  // ── 字幕四档 ──────────────────────────────────────────────
+  Widget _buildSubtitleSection() {
+    return _SectionTitle(
+      title: '字幕',
+      child: Wrap(
+        spacing: 16,
+        runSpacing: 12,
+        children: [
+          for (final entry in _subtitleEntries)
+            _OptionPill(
+              label: entry.$1,
+              selected: widget.subtitleMode == entry.$2,
+              onTap: widget.allowSubtitleToggle && widget.hasSubtitles
+                  ? () => widget.onSelectSubtitle(entry.$2)
+                  : null,
+            ),
+        ],
+      ),
+    );
+  }
+
+  List<(String, SubtitleMode)> get _subtitleEntries => const [
+    ('中文', SubtitleMode.chinese),
+    ('英文', SubtitleMode.english),
+    ('双语', SubtitleMode.bilingual),
+    ('无字幕', SubtitleMode.off),
+  ];
+
+  // ── 画质四档 ──────────────────────────────────────────────
+  Widget _buildQualitySection() {
+    return _SectionTitle(
+      title: '画质',
+      child: Wrap(
+        spacing: 16,
+        runSpacing: 12,
+        children: [
+          for (final label in widget.qualityOptions)
+            _OptionPill(
+              label: label,
+              selected: widget.selectedQuality == label,
+              onTap: () => widget.onSelectQuality(label),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // ── 倍速横向刻度条 ────────────────────────────────────────
+  Widget _buildSpeedSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          '倍速',
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w600,
+            color: _kPanelInk,
+          ),
+        ),
+        const SizedBox(height: 20),
+        _SpeedScale(value: widget.speed, onChanged: widget.onSelectSpeed),
+      ],
+    );
+  }
+}
+
+/// 分区标题 + 内容。
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle({required this.title, required this.child});
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w600,
+            color: _kPanelInk,
+          ),
+        ),
+        const SizedBox(height: 18),
+        child,
+      ],
+    );
+  }
+}
+
+/// 单个圆形功能按钮。
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({required this.action});
+  final _PanelAction action;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: action.onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 86,
+            height: 86,
+            decoration: BoxDecoration(
+              color: _kPanelCircle,
+              shape: BoxShape.circle,
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Icon(action.icon, color: Colors.white, size: 40),
+                if (action.showOffMark)
+                  Positioned(
+                    right: 8,
+                    bottom: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: const Text(
+                        'off',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: _kPanelCircle,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            action.label,
+            style: const TextStyle(fontSize: 24, color: _kPanelMuted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 圆角胶囊选项（字幕 / 画质）。
+class _OptionPill extends StatelessWidget {
+  const _OptionPill({required this.label, required this.selected, this.onTap});
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14),
+        decoration: BoxDecoration(
+          color: selected ? _kPanelSelected : const Color(0xFFF1F1F4),
+          borderRadius: BorderRadius.circular(99),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? Colors.white : const Color(0xFF9A9A9A),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 倍速横向刻度条（0.5–1.2，点击或拖动均可）。
+class _SpeedScale extends StatefulWidget {
+  const _SpeedScale({required this.value, required this.onChanged});
+  final double value;
+  final void Function(double) onChanged;
+
+  @override
+  State<_SpeedScale> createState() => _SpeedScaleState();
+}
+
+class _SpeedScaleState extends State<_SpeedScale> {
+  static const _speeds = <double>[0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2];
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 60,
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final step = c.maxWidth / (_speeds.length - 1);
+          return Stack(
+            children: [
+              // 滑轨
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 8,
+                child: Container(
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEDEDF1),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+              // 刻度点
+              for (var i = 0; i < _speeds.length; i++)
+                Positioned(
+                  left: step * i - 8,
+                  top: 0,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => widget.onChanged(_speeds[i]),
+                    child: SizedBox(
+                      width: 60,
+                      height: 60,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.start,
+                        children: [
+                          _tick(_speeds[i]),
+                          const Spacer(),
+                          Text(
+                            _speeds[i].toStringAsFixed(1),
+                            style: TextStyle(
+                              fontSize: 16,
+                              color: _isCurrent(_speeds[i])
+                                  ? _kPanelSelected
+                                  : const Color(0xFFB9B9C2),
+                              fontWeight: _isCurrent(_speeds[i])
+                                  ? FontWeight.w700
+                                  : FontWeight.w400,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  bool _isCurrent(double v) => (v - widget.value).abs() < 0.001;
+
+  Widget _tick(double v) {
+    final current = _isCurrent(v);
+    return Container(
+      width: current ? 20 : 12,
+      height: current ? 20 : 12,
+      decoration: BoxDecoration(
+        color: current ? _kPanelSelected : const Color(0xFFD0D0D8),
+        shape: BoxShape.circle,
+        boxShadow: current
+            ? [BoxShadow(color: Colors.white, blurRadius: 0, spreadRadius: 4)]
+            : null,
+      ),
+    );
+  }
+}
+
+/// 面板内的一个功能按钮描述。
+class _PanelAction {
+  const _PanelAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.active = false,
+    this.showOffMark = false,
+  });
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool active;
+  final bool showOffMark;
 }
